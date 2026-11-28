@@ -28,3 +28,4 @@
 .dragon-legacy li { color: #cebca6; font-size: .85rem; }
 .dragon-legacy li[data-active="true"] { color: #ffcf98; }
 .dragon-badge { white-space: nowrap; }
+.weapon-reserve { margin: 4px 0; color: #d6c9b5; font-size: .85rem; }

@@ -401,7 +401,7 @@ export class GameEngine {
 
   setTouchMove(x: number, y: number, active: boolean) { this.touchMove = { x, y, active }; }
   setTouchShoot(v: boolean) { this.touchShoot = v; }
-  pressTouchAction(action: 'dash' | 'interact' | 'ultimate') {
+  pressTouchAction(action: 'dash' | 'interact' | 'ultimate' | 'swapWeapon') {
     if (this.running) this.touchActions.add(action);
   }
   private clearTouchInput() {
@@ -686,6 +686,7 @@ export class GameEngine {
       level: p.level, xp: p.xp, xpToNext: p.xpToNext,
       weaponId: p.weaponId, weaponName: w.name, weaponColor: w.color,
       weaponRarity: w.quality,
+      reserveWeaponName: p.reserveWeaponId ? getWeapon(p.reserveWeaponId).name : null,
       weaponAffixName: w.affixName,
       weaponAffixColor: w.affixColor,
       weaponAffixDescription: w.affixDescription,
@@ -1239,6 +1240,7 @@ export class GameEngine {
       isDashing: false, dashTime: 0, dashCooldown: 0, dashCooldownMax: 1.2,
       xp: 0, level: 1, xpToNext: 55,
       weaponId: startWeaponId,
+      reserveWeaponId: null,
       fireCooldown: 0, invuln: 0,
       color: char.sprite.color, glow: char.sprite.glow, name: char.name,
       damageMult: dmgBonus,
@@ -1391,7 +1393,7 @@ export class GameEngine {
     const table = getLootTable(tableId);
     const ctx = this.buildLootContext();
     const { baseId, quality, affixId } = pickDirectedWeapon(table, ctx, this.lootMemory, this.runDirector, this.currentBiome);
-    const gw = generateWeapon(baseId, quality, `gen_${this.nextId++}`, affixId);
+    const gw = generateWeapon(baseId, quality, `gen_${this.cycle}_${this.mapNumber}_${this.nextId++}`, affixId);
     registerGenerated(gw);
     return gw;
   }
@@ -1646,6 +1648,7 @@ export class GameEngine {
     this.stealth = Math.max(0,this.stealth-dt);
     this.energy = Math.min(getCharacter(this.characterId).energy,this.energy+dt*0.25);
     if (this.isPressed('ultimate')) this.activateUltimate();
+    if (this.isPressed('swapWeapon')) this.swapWeapon();
     this.runDirector.update(this.buildRunTelemetry());
     const input = this.pollInput();
     this.enemyDirector.tick(dt);
@@ -3271,14 +3274,18 @@ export class GameEngine {
 
     if (pk.kind === 'weapon') {
       const old = p.weaponId;
-      const genId = pk.weaponId ?? old;
+      const genId = pk.weaponId;
+      if (!genId) return;
       const baseId = getWeapon(genId).baseId ?? genId;
       const previousPieces = this.dragonWeapons.size;
       if (isDragonWeapon(baseId)) this.dragonWeapons.add(baseId);
       p.weaponId = genId;
-      const ow = getWeapon(old);
-      const dropPos = clampToWalkable(p.x - 20, p.y, 14, this.getAccessibleWalkables());
-      this.spawnPickup(dropPos.x, dropPos.y, 'weapon', ow.color, 0, old);
+      this.pendingVolleys = [];
+      if (!p.reserveWeaponId) p.reserveWeaponId = old;
+      else {
+        const dropPos = clampToWalkable(p.x - 20, p.y, 14, this.getAccessibleWalkables());
+        this.spawnPickup(dropPos.x, dropPos.y, 'weapon', getWeapon(old).color, 0, old);
+      }
       pk.life = 0;
       this.pickups = this.pickups.filter((x) => x.life > 0);
       this.nearestWeapon = null;
@@ -3291,6 +3298,16 @@ export class GameEngine {
       this.recalcStats();
       for (const cb of this.onWeaponDiscoverCbs) cb(baseId);
     }
+  }
+
+  private swapWeapon() {
+    const player = this.player;
+    if (!player.reserveWeaponId) return;
+    [player.weaponId, player.reserveWeaponId] = [player.reserveWeaponId, player.weaponId];
+    this.pendingVolleys = [];
+    this.recalcStats();
+    audio.play('button');
+    this.pushStats();
   }
 
   resolveItemPickup(itemId: string, slot: EquipSlot | null) {
@@ -3955,7 +3972,8 @@ export class GameEngine {
       ctx.fillText(`${interactHint}ELEGIR OBJETO (${this.stackedPickupCount})`, targetX, targetY);
     } else if (this.closestPickup?.kind === 'weapon') {
       const weapon = getWeapon(this.closestPickup.weaponId ?? 'pulse_pistol');
-      const label = isDragonWeapon(weapon.baseId) ? 'RECOGER · DRAGÓN' : 'CAMBIAR ARMA';
+      const action = p.reserveWeaponId ? 'SUSTITUIR ACTIVA' : 'RECOGER ARMA';
+      const label = isDragonWeapon(weapon.baseId) ? `${action} · DRAGÓN` : action;
       ctx.fillText(interactHint + label, this.closestPickup.x, this.closestPickup.y - 22);
     } else if (this.closestPickup?.kind === 'item') {
       ctx.fillText(interactHint + 'EQUIPAR OBJETO', this.closestPickup.x, this.closestPickup.y - 22);

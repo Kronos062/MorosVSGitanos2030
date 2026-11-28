@@ -69,6 +69,7 @@ const BINDING_ROWS: Array<{ action: InputAction; label: string }> = [
   { action: 'moveRight', label: 'Derecha' },
   { action: 'attack', label: 'Atacar' },
   { action: 'dash', label: 'Dash' },
+  { action: 'swapWeapon', label: 'Cambiar arma' },
   { action: 'ultimate', label: 'Ultimate' },
   { action: 'interact', label: 'Interactuar' },
   { action: 'pause', label: 'Pausa' },
@@ -164,6 +165,7 @@ function BuildPanel({ build }: { build: BuildStats }) {
           <div className="build-section build-weapon-section" style={{ marginBottom: 14, padding: '10px 12px', background: 'rgba(255,204,0,0.08)', border: '1px solid rgba(255,204,0,0.25)', borderRadius: 4 }}>
             <div style={{ fontWeight: 800, color: build.weaponColor, marginBottom: 6 }}>ARMA EQUIPADA</div>
             <div><strong style={{ color: RARITY_COLORS[build.weaponRarity as keyof typeof RARITY_COLORS] ?? build.weaponColor }}>{build.weaponName}</strong> <span style={{fontSize:'0.7rem', color:'#8891b8'}}>{build.weaponRarity.toUpperCase()}</span></div>
+            <p className="weapon-reserve">Reserva · {build.reserveWeaponName ?? 'Vacía'}</p>
             {build.weaponAffixName && (
               <div style={{ marginTop: 4, padding: '4px 8px', background: 'rgba(0,0,0,0.3)', borderLeft: `3px solid ${build.weaponAffixColor ?? '#fff'}`, borderRadius: 2 }}>
                 <div style={{ fontSize: '0.75rem', fontWeight: 800, color: build.weaponAffixColor ?? '#fff' }}>
@@ -301,6 +303,7 @@ function RunLoadout({ build }: { build: BuildStats }) {
         <span className="dragon-badge"> · <DragonMark /> {Math.min(5, build.dragonWeapons.length)}/5</span>}</summary>
       <div className="run-loadout-body">
         <strong style={{ color: build.weaponColor }}>{build.weaponName}</strong>
+        {build.reserveWeaponName && <p>Reserva · {build.reserveWeaponName}</p>}
         <p>{Math.round(build.weaponDamage * build.damageMult)} daño · {build.armor} armadura</p>
         {build.equippedItems.length > 0 && (
           <ul>{build.equippedItems.map(item => <li key={item.slot}>{item.name}</li>)}</ul>
@@ -767,6 +770,7 @@ export default function App() {
       {screen === 'playing' && (
         <div className="touch-controls">
           <div className="touch-toolbar">
+            {stats.build?.reserveWeaponName && <button type="button" className="touch-btn" onClick={() => engineRef.current?.pressTouchAction('swapWeapon')}>Cambiar arma</button>}
             <button type="button" className="touch-btn" onClick={() => { engineRef.current?.pause(); setScreen('map'); }}>Mapa</button>
             <button type="button" className="touch-btn" onClick={() => { engineRef.current?.pause(); setScreen('paused'); }}>Pausa</button>
           </div>
@@ -825,7 +829,7 @@ export default function App() {
               <h2 className="section-title" style={{ color: '#ffe14a' }}>CÓMO JUGAR</h2>
               <div className="keyboard-settings" style={{ textAlign: 'left', fontSize: '0.85rem', color: '#94a3b8', lineHeight: 1.8, marginBottom: 16 }}>
                 <p style={{ marginBottom: 8 }}><strong style={{ color: '#e2e8f0' }}>Objetivo:</strong> Sobrevive a 10 mapas de salas procedurales, derrota al jefe de cada mapa y desciende al siguiente.</p>
-                <p style={{ marginBottom: 8 }}><strong style={{ color: '#e2e8f0' }}>Controles:</strong> {BINDING_ROWS.filter((r) => ['moveUp','moveDown','moveLeft','moveRight','attack','dash','interact'].includes(r.action)).map((r) => `${r.label}: ${codeLabel(save.bindings[r.action])}`).join(' · ')}</p>
+                <p style={{ marginBottom: 8 }}><strong style={{ color: '#e2e8f0' }}>Controles:</strong> {BINDING_ROWS.filter((r) => ['moveUp','moveDown','moveLeft','moveRight','attack','dash','interact','swapWeapon'].includes(r.action)).map((r) => `${r.label}: ${codeLabel(save.bindings[r.action])}`).join(' · ')}</p>
                 <p style={{ marginBottom: 8 }}><strong style={{ color: '#e2e8f0' }}>Cofres y eventos:</strong> Las salas pueden contener cofres con armas y equipo, eventos interactivos con decisiones de riesgo/recompensa, o combates con oleadas de enemigos.</p>
                 <p style={{ marginBottom: 8 }}><strong style={{ color: '#e2e8f0' }}>Build:</strong> Al subir de nivel eliges mejoras. Equipa armaduras de set para desbloquear sinergias. Consulta tu build con la tecla B.</p>
                 <p><strong style={{ color: '#e2e8f0' }}>Modo sin fin:</strong> Tras la victoria puedes continuar con dificultad creciente. Tu puntuación y build se conservan.</p>

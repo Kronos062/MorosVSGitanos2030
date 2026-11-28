@@ -55,6 +55,7 @@ export const DEFAULT_BINDINGS: KeyBindings = {
   dash: 'ShiftLeft',
   ultimate: 'KeyQ',
   interact: 'KeyE',
+  swapWeapon: 'KeyR',
   pause: 'KeyP',
   openBuild: 'KeyB',
   openMap: 'Tab',
@@ -122,6 +123,11 @@ function mergeBindingsSafe(raw: unknown): KeyBindings {
   for (const action of Object.keys(DEFAULT_BINDINGS) as InputAction[]) {
     const code = raw[action];
     if (typeof code === 'string' && code.length > 0 && code.length < 32) out[action] = code;
+  }
+  const used = new Set(Object.keys(out).filter(action => action !== 'swapWeapon').map(action => out[action as InputAction]));
+  if (used.has(out.swapWeapon)) {
+    out.swapWeapon = ['KeyR', 'KeyX', 'Digit2', 'KeyC', 'KeyV', 'KeyF', 'KeyG', 'KeyJ', 'KeyK', 'KeyL', 'KeyU', 'KeyI']
+      .find(code => !used.has(code))!;
   }
   return out;
 }
