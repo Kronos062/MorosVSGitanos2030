@@ -418,6 +418,8 @@ export interface BuildStats {
   dragonWeapons: string[];
   voidWeapons: string[];
   hunterWeapons: string[];
+  berserkerWeapons: string[];
+  berserkerRage: boolean;
   upgrades: string[];
 }
 

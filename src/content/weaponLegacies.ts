@@ -47,6 +47,20 @@ const hunterWeapons = new Set([
   'honey_badger', 'hunting_rifle', 'antimateriel', 'cutter', 'blade_launcher',
 ]);
 
+export const BERSERKER_COLOR = '#ef806b';
+export const BERSERKER_DAMAGE_MULT = 1.12;
+export const BERSERKER_SPEED_MULT = 1.12;
+export const BERSERKER_ULTIMATE_DURATION_MULT = 1.5;
+export const BERSERKER_FRENZY_DURATION = 3;
+export const BERSERKER_FRENZY_DAMAGE_MULT = 1.2;
+export const BERSERKER_LOW_HP = .3;
+export const BERSERKER_LOW_HP_DAMAGE_MULT = 1.55;
+
+const berserkerWeapons = new Set([
+  'bat', 'axe_heavy', 'judgment', 'lmg_pork', 'mg_beltfed',
+  'minigun', 'bfg_minigun', 'sawed_spas', 'ak_milspec', 'vector_x',
+]);
+
 export const WEAPON_LEGACIES = {
   dragon: { name: DRAGON_NAME, shortName: 'Dragón', color: DRAGON_COLOR, bonuses: DRAGON_BONUSES },
   void: { name: VOID_NAME, shortName: 'Vacío', color: VOID_COLOR, bonuses: VOID_BONUSES },
@@ -61,6 +75,17 @@ export const WEAPON_LEGACIES = {
       { pieces: 5, name: 'Cada impacto crítico lanza un proyectil adicional' },
     ],
   },
+  berserker: {
+    name: 'Legado del Berserker',
+    shortName: 'Berserker',
+    color: BERSERKER_COLOR,
+    bonuses: [
+      { pieces: 2, name: '+12 % de daño base' },
+      { pieces: 3, name: '+12 % de velocidad de movimiento base' },
+      { pieces: 4, name: 'Definitivas un 50 % más largas, una carga o sala adicional, o 3 s de Furia (+20 % de daño) si son instantáneas' },
+      { pieces: 5, name: '+55 % de daño al quedarte con el 30 % de vida o menos' },
+    ],
+  },
 } as const;
 
 export type WeaponLegacyKind = keyof typeof WEAPON_LEGACIES;
@@ -69,4 +94,5 @@ export function getWeaponLegacyKind(baseId: string): WeaponLegacyKind | undefine
   if (isDragonWeapon(baseId)) return 'dragon';
   if (isVoidWeapon(baseId)) return 'void';
   if (hunterWeapons.has(baseId)) return 'hunter';
+  if (berserkerWeapons.has(baseId)) return 'berserker';
 }

@@ -164,6 +164,7 @@ function BuildPanel({ build }: { build: BuildStats }) {
           <LegacyProgress kind="dragon" weapons={build.dragonWeapons} />
           <LegacyProgress kind="void" weapons={build.voidWeapons} />
           <LegacyProgress kind="hunter" weapons={build.hunterWeapons} />
+          <LegacyProgress kind="berserker" weapons={build.berserkerWeapons} />
           <div className="build-section build-weapon-section" style={{ marginBottom: 14, padding: '10px 12px', background: 'rgba(255,204,0,0.08)', border: '1px solid rgba(255,204,0,0.25)', borderRadius: 4 }}>
             <div style={{ fontWeight: 800, color: build.weaponColor, marginBottom: 6 }}>ARMA EQUIPADA</div>
             <div><strong style={{ color: RARITY_COLORS[build.weaponRarity as keyof typeof RARITY_COLORS] ?? build.weaponColor }}>{build.weaponName}</strong> <span style={{fontSize:'0.7rem', color:'#8891b8'}}>{build.weaponRarity.toUpperCase()}</span></div>
@@ -304,7 +305,8 @@ function RunLoadout({ build }: { build: BuildStats }) {
       <summary>Build · {build.equippedItems.length}/{build.maxItemSlots}{build.dragonWeapons.length > 0 &&
         <span className="dragon-badge"> · <DragonMark /> {Math.min(5, build.dragonWeapons.length)}/5</span>}
         {build.voidWeapons.length > 0 && <span className="void-badge"> · <VoidMark /> {Math.min(5, build.voidWeapons.length)}/5</span>}
-        {build.hunterWeapons.length > 0 && <span className="hunter-badge"> · <LegacyMark kind="hunter" /> {Math.min(5, build.hunterWeapons.length)}/5</span>}</summary>
+        {build.hunterWeapons.length > 0 && <span className="hunter-badge"> · <LegacyMark kind="hunter" /> {Math.min(5, build.hunterWeapons.length)}/5</span>}
+        {build.berserkerWeapons.length > 0 && <span className="berserker-badge"> · <LegacyMark kind="berserker" /> {Math.min(5, build.berserkerWeapons.length)}/5{build.berserkerRage && ' Furia'}</span>}</summary>
       <div className="run-loadout-body">
         <strong style={{ color: build.weaponColor }}>{build.weaponName}</strong>
         {build.reserveWeaponName && <p>Reserva · {build.reserveWeaponName}</p>}

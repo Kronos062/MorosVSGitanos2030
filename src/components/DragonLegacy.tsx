@@ -11,9 +11,7 @@ export function VoidMark() {
 }
 
 export function LegacyMark({ kind }: { kind: WeaponLegacyKind }) {
-  if (kind === 'dragon') return <DragonMark />;
-  if (kind === 'void') return <VoidMark />;
-  return <span className="hunter-mark" aria-hidden="true" />;
+  return <span className={kind + '-mark'} aria-hidden="true" />;
 }
 
 export function LegacyProgress({ weapons, kind }: { weapons: string[]; kind: WeaponLegacyKind }) {

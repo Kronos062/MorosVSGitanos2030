@@ -55,3 +55,15 @@
 .dragon-legacy[data-kind="hunter"] { border-left-color: #718359; background: #293226; }
 .dragon-legacy[data-kind="hunter"] h3, .hunter-badge { color: #bfd695; }
 .dragon-legacy[data-kind="hunter"] li[data-active="true"] { color: #d6e6b6; }
+
+.berserker-mark {
+  display: inline-block;
+  width: 14px;
+  height: 16px;
+  vertical-align: -3px;
+  background: #ef806b;
+  clip-path: polygon(43% 0, 86% 0, 86% 25%, 57% 25%, 57% 38%, 100% 38%, 100% 63%, 71% 63%, 71% 75%, 43% 75%, 43% 88%, 14% 88%, 14% 100%, 0 100%, 0 63%, 29% 63%, 29% 50%, 0 50%, 0 25%, 29% 25%, 29% 13%, 43% 13%);
+}
+.dragon-legacy[data-kind="berserker"] { border-left-color: #b36556; background: #3a2725; }
+.dragon-legacy[data-kind="berserker"] h3, .berserker-badge { color: #ef9b83; }
+.dragon-legacy[data-kind="berserker"] li[data-active="true"] { color: #ffbd9f; }
