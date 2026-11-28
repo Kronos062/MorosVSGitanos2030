@@ -6,9 +6,10 @@ Revisión del GDD de 204 páginas frente al flujo actual del juego. Las decision
 | --- | --- |
 | 6.7–6.8 y 6.22 · Enemigos y jefes | Ampliar la IA con anticipación de ataques, esquivas defensivas y comportamientos propios de cada jefe. El motor ya distingue perseguidores, atacantes a distancia y bombarderos, y contempla fases de jefe. |
 | 8.6–8.18 · Reliquias | Completar el catálogo de reliquias ancestrales, las reglas de aparición y la colección consultable. Ya existen reliquias que se recogen y aplican efectos durante la partida. |
-| 8.19–8.20 · Progreso permanente | Añadir logros y estadísticas acumuladas de partidas, tiempo y preferencias. Ya hay puntuaciones, descubrimientos de armería y bajas del bestiario. |
-| 9.2–9.18 · Legados y resonancias | Dragón, Vacío y Cazador cuentan armas distintas recogidas en la partida y activan sus cuatro umbrales. Se pueden llevar dos armas, una activa y otra de reserva. Quedan los otros tres legados, las reliquias exclusivas y las resonancias ancestrales. |
+| 8.19–8.20 y 9.14–9.16 · Progreso permanente | Añadir logros, dominio de cada legado y estadísticas acumuladas de partidas, tiempo y preferencias. Ya hay puntuaciones, descubrimientos de armería y bajas del bestiario. |
+| 9.2–9.18 · Legados y resonancias | Dragón, Vacío, Cazador y Berserker cuentan armas distintas recogidas en la partida y activan sus cuatro umbrales. Se pueden llevar dos armas, una activa y otra de reserva. Quedan los legados Arcano y Coloso, las reliquias exclusivas y las resonancias ancestrales. |
 | 9.15 · Museo | Completar las colecciones de reliquias, legados y jefes en el vestíbulo. Armería, bestiario y mascotas ya cubren parte de la consulta. |
 | 10.1–10.14 · Variaciones de la partida | Añadir eventos mundiales que cambian las reglas de toda una partida, salas o portales secretos, y el registro de descubrimientos. Ya hay eventos de sala y un director de partida. |
+| Pulido y balance | Comprobar la economía, la curación y los encuentros a lo largo de una partida completa. Pulir los sprites y las animaciones que aún requieren revisión, y probar los controles en móvil horizontal. |
 
 El cooperativo figura en el capítulo 10.12 como expansión futura. Los cambios recientes del vestíbulo y la partida se siguen en la sección 8 de CONTEXTO_PARA_CONTINUAR.md.

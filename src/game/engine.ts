@@ -5,6 +5,8 @@ import { spriteAtlas } from './sprites/spriteAtlas';
 import { drawHostileShot, drawRoomDoors } from './sprites/roomDoors';
 import { drawDragonHorns, drawDragonWings } from './sprites/dragonLegacy';
 import {
+  BERSERKER_COLOR, BERSERKER_DAMAGE_MULT, BERSERKER_FRENZY_DAMAGE_MULT, BERSERKER_FRENZY_DURATION,
+  BERSERKER_LOW_HP, BERSERKER_LOW_HP_DAMAGE_MULT, BERSERKER_SPEED_MULT, BERSERKER_ULTIMATE_DURATION_MULT,
   DRAGON_COLOR, HUNTER_COLOR, HUNTER_CRIT_CHANCE, HUNTER_CRIT_DAMAGE, HUNTER_ULTIMATE_REFUND,
   getWeaponLegacyKind, isDragonWeapon, VOID_COLOR, WEAPON_LEGACIES,
 } from '../content/weaponLegacies';
@@ -201,6 +203,9 @@ export class GameEngine {
   private nextDragonEmber = 0;
   private voidWeapons = new Set<string>();
   private hunterWeapons = new Set<string>();
+  private berserkerWeapons = new Set<string>();
+  private berserkerRoomCarry = false;
+  private berserkerFrenzyUntil = 0;
   private voidRift: { x: number; y: number; next: number; expires: number } | null = null;
   private voidWave: { x: number; y: number; time: number } | null = null;
 
@@ -214,31 +219,40 @@ export class GameEngine {
       this.energy -= 25;
     }
     this.ultimateCooldown = 60;
+    const extended = this.berserkerWeapons.size >= 4;
+    const durationMult = extended ? BERSERKER_ULTIMATE_DURATION_MULT : 1;
+    const charges = extended ? 4 : 3;
+    if (extended && (id === 'ziryab' || id === 'alhambra' || id === 'patriarca')) {
+      this.berserkerFrenzyUntil = this.worldTime + BERSERKER_FRENZY_DURATION;
+    }
     switch (id) {
-      case 'bronce': case 'tariq': this.ultimateShield = 3; break;
-      case 'rayo': case 'hechicera_lola': this.ultimateRoom = this.currentRoomId; break;
-      case 'bailaor_furia': this.tripleDash = 3; break;
-      case 'sombra': this.stealth = 5; break;
-      case 'benghazi': for (const e of this.enemies) if (!e.dead && Math.hypot(e.x-p.x,e.y-p.y)<=220) this.stunUntil.set(e.id,this.worldTime+5); break;
+      case 'bronce': case 'tariq': this.ultimateShield = charges; break;
+      case 'rayo': case 'hechicera_lola':
+        this.ultimateRoom = this.currentRoomId;
+        this.berserkerRoomCarry = extended;
+        break;
+      case 'bailaor_furia': this.tripleDash = charges; break;
+      case 'sombra': this.stealth = 5 * durationMult; break;
+      case 'benghazi': for (const e of this.enemies) if (!e.dead && Math.hypot(e.x-p.x,e.y-p.y)<=220) this.stunUntil.set(e.id,this.worldTime+5 * durationMult); break;
       case 'ziryab': p.hp = Math.min(p.maxHp,p.hp+p.maxHp*0.25); break;
       case 'alhambra': for (const e of this.enemies) if (!e.dead && !(e.phaseInvuln && e.phaseInvuln>0) && Math.hypot(e.x-p.x,e.y-p.y)<=180) { e.hp *= 0.5; e.hitFlash=0.15; } break;
     }
-    this.burst(p.x,p.y,p.color,24);
+    this.burst(p.x, p.y, extended ? BERSERKER_COLOR : p.color, 24);
     if (this.dragonWeapons.size >= 4) {
-      this.dragonTrailUntil = this.worldTime + 3;
+      this.dragonTrailUntil = this.worldTime + 3 * durationMult;
       this.nextDragonEmber = this.worldTime;
-      this.explodeAt(p.x, p.y, 75, 20 * p.damageMult, DRAGON_COLOR, true);
+      this.explodeAt(p.x, p.y, 75, 20 * this.attackDamageMult(), DRAGON_COLOR, true);
     }
     if (this.voidWeapons.size >= 4) {
       const { x, y } = clampToWalkable(p.x + p.facingX * 42, p.y + p.facingY * 42, 14, this.getAccessibleWalkables());
-      this.voidRift = { x, y, next: this.worldTime, expires: this.worldTime + 2.3 };
+      this.voidRift = { x, y, next: this.worldTime, expires: this.worldTime + 2.3 * durationMult };
     }
   }
   private daggerStrike() {
     const p=this.player;
     const e=this.findNearestEnemy(p.x,p.y,65);
     if (!e || e.dead || (e.phaseInvuln && e.phaseInvuln>0)) return;
-    e.hp -= getBaseWeapon('cutter').damage * p.damageMult;
+    e.hp -= getBaseWeapon('cutter').damage * this.attackDamageMult();
     e.hitFlash=0.15;
     if(e.hp<=0) this.killEnemy(e);
   }
@@ -690,7 +704,7 @@ export class GameEngine {
       hp: p.hp, maxHp: p.maxHp, shield: p.shield,
       speed: p.speed, armor: p.armor, critChance: p.critChance,
       critDamageMult: p.critDamageMult,
-      damageMult: p.damageMult, speedMult: p.speedMult,
+      damageMult: this.attackDamageMult(), speedMult: p.speedMult,
       pierceBonus: p.pierceBonus, countBonus: p.countBonus,
       lifesteal: p.lifesteal, fireRateMult: p.fireRateMult,
       projectileSizeBonus: p.projectileSizeBonus, bounceBonus: p.bounceBonus,
@@ -716,6 +730,8 @@ export class GameEngine {
       dragonWeapons: [...this.dragonWeapons],
       voidWeapons: [...this.voidWeapons],
       hunterWeapons: [...this.hunterWeapons],
+      berserkerWeapons: [...this.berserkerWeapons],
+      berserkerRage: this.hasBerserkerLowHp() || this.worldTime < this.berserkerFrenzyUntil,
       upgrades: this.acquiredSkills.map(skill => skill.name),
     };
   }
@@ -1274,6 +1290,8 @@ export class GameEngine {
 
   private newMapLayout() {
     this.ultimateRoom = -1;
+    this.berserkerRoomCarry = false;
+    this.berserkerFrenzyUntil = 0;
     this.dragonTrailUntil = this.nextDragonEmber = 0;
     this.voidRift = this.voidWave = null;
     this.stunUntil.clear();
@@ -1484,6 +1502,7 @@ export class GameEngine {
     this.dragonWeapons.clear();
     this.voidWeapons.clear();
     this.hunterWeapons.clear();
+    this.berserkerWeapons.clear();
     this.runSeed = runRandom.getSeed();
     this.lootMemory.reset();
     this.enemyDirector.reset();
@@ -1675,7 +1694,7 @@ export class GameEngine {
     if (rift && this.worldTime >= rift.expires) this.voidRift = null;
     else if (rift && this.worldTime >= rift.next) {
       rift.next = this.worldTime + .75;
-      this.damageEnemiesInRadius(rift.x, rift.y, 70, 11 * this.player.damageMult);
+      this.damageEnemiesInRadius(rift.x, rift.y, 70, 11 * this.attackDamageMult());
       this.burst(rift.x, rift.y, VOID_COLOR, 10);
     }
     if (this.voidWave && this.worldTime - this.voidWave.time >= .4) this.voidWave = null;
@@ -1718,7 +1737,7 @@ export class GameEngine {
       this.burst(p.x, p.y, p.color, 8);
       if (this.voidWeapons.size >= 5) {
         this.voidWave = { x: p.x, y: p.y, time: this.worldTime };
-        this.damageEnemiesInRadius(p.x, p.y, 62, 14 * p.damageMult);
+        this.damageEnemiesInRadius(p.x, p.y, 62, 14 * this.attackDamageMult());
       }
     }
 
@@ -1854,6 +1873,10 @@ export class GameEngine {
       if (rectsOverlapPoint(r.bounds, p.x, p.y, -20)) {
         if (this.currentRoomId !== r.id) {
           this.ultimateRoom = -1;
+          if (this.berserkerRoomCarry && r.status === 'locked' && (r.kind === 'combat' || r.kind === 'boss')) {
+            this.ultimateRoom = r.id;
+            this.berserkerRoomCarry = false;
+          }
           this.currentRoomId = r.id;
           r.discovered = true;
           if (this.petRevealBonus() > 0) {
@@ -2261,9 +2284,22 @@ export class GameEngine {
     if (this.dragonWeapons.size >= 2) this.player.damageMult *= 1.15;
     if (this.hunterWeapons.size >= 2) this.player.critChance += HUNTER_CRIT_CHANCE;
     if (this.hunterWeapons.size >= 3) this.player.critDamageMult += HUNTER_CRIT_DAMAGE;
+    if (this.berserkerWeapons.size >= 2) this.player.damageMult *= BERSERKER_DAMAGE_MULT;
+    if (this.berserkerWeapons.size >= 3) this.player.speedMult *= BERSERKER_SPEED_MULT;
     const weapon = getWeapon(this.player.weaponId);
     if (this.voidWeapons.size >= 3 && weapon.projectileSpeed > 0 && !weapon.tags.includes('melee')) this.player.pierceBonus += 2;
     this.applyStatBalance();
+  }
+
+  private hasBerserkerLowHp() {
+    const p = this.player;
+    return this.berserkerWeapons.size >= 5 && p.hp > 0 && p.hp <= p.maxHp * BERSERKER_LOW_HP;
+  }
+
+  private attackDamageMult() {
+    const lowHp = this.hasBerserkerLowHp() ? BERSERKER_LOW_HP_DAMAGE_MULT : 1;
+    const frenzy = this.worldTime < this.berserkerFrenzyUntil ? BERSERKER_FRENZY_DAMAGE_MULT : 1;
+    return this.player.damageMult * lowHp * frenzy;
   }
 
   private applyStatBalance() {
@@ -2388,7 +2424,7 @@ export class GameEngine {
       this.projectiles.push({
         id: this.nextId++, owner: 'player', sprite: 'flame_thrower',
         x: p.x + x * 18, y: p.y + y * 18, vx: x * 560, vy: y * 560,
-        size: 6, damage: 7 * p.damageMult, life: .65, pierce: 1, pierced: new Set(),
+        size: 6, damage: 7 * this.attackDamageMult(), life: .65, pierce: 1, pierced: new Set(),
         color: DRAGON_COLOR, _element: 'fire', _elementChance: 1,
       });
     }
@@ -2421,6 +2457,7 @@ export class GameEngine {
 
   private spawnVolley(p: PlayerState, w: ReturnType<typeof getWeapon>, baseAngle: number, effectiveSpread: number) {
     const count = w.count + p.countBonus;
+    const damageMult = this.attackDamageMult();
     const half = (count - 1) / 2;
     const dragonBurn = !w.element && this.dragonWeapons.size >= 3 && isDragonWeapon(w.baseId);
     const voidRange = this.voidWeapons.size >= 2 && w.projectileSpeed > 0 && !w.tags.includes('melee') ? 1.2 : 1;
@@ -2431,7 +2468,7 @@ export class GameEngine {
       const ang = baseAngle + spread;
       const crit = runRandom.next('combat') < p.critChance;
       const unstableMult = w.unstable ? 0.75 + runRandom.next('combat') : 1;
-      const dmg = w.damage * p.damageMult * (crit ? p.critDamageMult : 1) * unstableMult;
+      const dmg = w.damage * damageMult * (crit ? p.critDamageMult : 1) * unstableMult;
       const size = (w.projectileSize + p.projectileSizeBonus + (crit ? 2 : 0)) * (w.sizeMult ?? 1);
       this.projectiles.push({
         id: this.nextId++,
@@ -2998,14 +3035,15 @@ export class GameEngine {
       }
     }
     if (this.dragonWeapons.size >= 3 && (e.burnTimer ?? 0) > 0) {
-      this.explodeAt(e.x, e.y, 52, 15 * this.player.damageMult, DRAGON_COLOR, true);
+      this.explodeAt(e.x, e.y, 52, 15 * this.attackDamageMult(), DRAGON_COLOR, true);
     }
   }
 
   private getLegacyWeapons(kind: keyof typeof WEAPON_LEGACIES) {
     if (kind === 'dragon') return this.dragonWeapons;
     if (kind === 'void') return this.voidWeapons;
-    return this.hunterWeapons;
+    if (kind === 'hunter') return this.hunterWeapons;
+    return this.berserkerWeapons;
   }
 
   private weaponPickupLabel(id?: string) {
@@ -3359,7 +3397,7 @@ export class GameEngine {
       audio.play('pickup');
       if (kind && ledger && ledger.size > previousPieces && ledger.size <= 5) {
         this.burst(p.x, p.y, WEAPON_LEGACIES[kind].color, 12);
-        const effect = kind === 'dragon' ? 'impact_fire' : kind === 'void' ? 'impact_dark' : 'impact_crit';
+        const effect = kind === 'void' ? 'impact_dark' : kind === 'hunter' ? 'impact_crit' : 'impact_fire';
         spriteAtlas.spawnEffect(effect, p.x, p.y, this.worldTime);
         if (ledger.size >= 2) audio.play('levelup');
       }
@@ -3945,6 +3983,15 @@ export class GameEngine {
     const dragonForm = this.dragonWeapons.size >= 5 && p.hp > 0 && !blink;
     if (this.voidWeapons.size >= 5 && p.hp > 0 && !blink) drawVoidMantle(ctx, p.x, p.y, this.worldTime);
     if (dragonForm) drawDragonWings(ctx, p.x, p.y, this.worldTime);
+    if (p.hp > 0 && (this.hasBerserkerLowHp() || this.worldTime < this.berserkerFrenzyUntil)) {
+      for (let i = 0; i < 6; i++) {
+        const rise = Math.floor((this.worldTime * 26 + i * 9) % 24);
+        const x = Math.round(p.x + (i % 2 ? 1 : -1) * (14 + (i % 3) * 4));
+        const y = Math.round(p.y + 13 - rise);
+        ctx.fillStyle = rise < 14 ? BERSERKER_COLOR : '#fbd391';
+        ctx.fillRect(x, y, 3, 3);
+      }
+    }
     const playerSprite = spriteAtlas.hasCharacter(this.characterId) && spriteAtlas.drawCharacter(ctx, this.characterId, p, p.x, p.y, {
       now: this.worldTime,
       faceX: p.facingX,
