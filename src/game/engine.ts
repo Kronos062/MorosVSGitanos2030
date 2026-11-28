@@ -4,7 +4,10 @@ import { drawEventNpc, EVENT_NPC_DEPARTURE_DURATION, getEventNpc } from './sprit
 import { spriteAtlas } from './sprites/spriteAtlas';
 import { drawHostileShot, drawRoomDoors } from './sprites/roomDoors';
 import { drawDragonHorns, drawDragonWings } from './sprites/dragonLegacy';
-import { DRAGON_COLOR, isDragonWeapon, isVoidWeapon, VOID_COLOR } from '../content/weaponLegacies';
+import {
+  DRAGON_COLOR, HUNTER_COLOR, HUNTER_CRIT_CHANCE, HUNTER_CRIT_DAMAGE, HUNTER_ULTIMATE_REFUND,
+  getWeaponLegacyKind, isDragonWeapon, VOID_COLOR, WEAPON_LEGACIES,
+} from '../content/weaponLegacies';
 import { drawVoidMantle, drawVoidRift, drawVoidWave } from './sprites/voidLegacy';
 import {
   getWeapon,
@@ -197,6 +200,7 @@ export class GameEngine {
   private dragonTrailUntil = 0;
   private nextDragonEmber = 0;
   private voidWeapons = new Set<string>();
+  private hunterWeapons = new Set<string>();
   private voidRift: { x: number; y: number; next: number; expires: number } | null = null;
   private voidWave: { x: number; y: number; time: number } | null = null;
 
@@ -711,6 +715,7 @@ export class GameEngine {
       activeSets: this.buildActiveSets(),
       dragonWeapons: [...this.dragonWeapons],
       voidWeapons: [...this.voidWeapons],
+      hunterWeapons: [...this.hunterWeapons],
       upgrades: this.acquiredSkills.map(skill => skill.name),
     };
   }
@@ -1235,8 +1240,8 @@ export class GameEngine {
     const hpBonus = this.upgrades.permHpLevel * 10;
     const dmgBonus = 1 + this.upgrades.permDamageLevel * 0.05;
     const startWeaponId = getBaseWeapon(char.startingWeapon).id;
-    if (isDragonWeapon(startWeaponId)) this.dragonWeapons.add(startWeaponId);
-    if (isVoidWeapon(startWeaponId)) this.voidWeapons.add(startWeaponId);
+    const legacy = getWeaponLegacyKind(startWeaponId);
+    if (legacy) this.getLegacyWeapons(legacy).add(startWeaponId);
     this.player = {
       x: 0, y: 0,
       hp: char.stats.hp + hpBonus,
@@ -1478,6 +1483,7 @@ export class GameEngine {
     this.pendingVolleys = [];
     this.dragonWeapons.clear();
     this.voidWeapons.clear();
+    this.hunterWeapons.clear();
     this.runSeed = runRandom.getSeed();
     this.lootMemory.reset();
     this.enemyDirector.reset();
@@ -2253,6 +2259,8 @@ export class GameEngine {
     }
 
     if (this.dragonWeapons.size >= 2) this.player.damageMult *= 1.15;
+    if (this.hunterWeapons.size >= 2) this.player.critChance += HUNTER_CRIT_CHANCE;
+    if (this.hunterWeapons.size >= 3) this.player.critDamageMult += HUNTER_CRIT_DAMAGE;
     const weapon = getWeapon(this.player.weaponId);
     if (this.voidWeapons.size >= 3 && weapon.projectileSpeed > 0 && !weapon.tags.includes('melee')) this.player.pierceBonus += 2;
     this.applyStatBalance();
@@ -2829,6 +2837,7 @@ export class GameEngine {
   }
 
   private handleCombat() {
+    const followUps: Projectile[] = [];
     for (const pr of this.projectiles) {
       if (pr.owner !== 'player') continue;
       for (const e of this.enemies) {
@@ -2845,6 +2854,17 @@ export class GameEngine {
           if (isCrit) {
             this.burstJuice(pr.x, pr.y, '#ffe14a', 10, 1.3, 0.15);
             this.camera.shake = Math.max(this.camera.shake, 0.15);
+            if (this.hunterWeapons.size >= 5) {
+              const { x, y, facingX, facingY } = this.player;
+              const dx = e.x - x, dy = e.y - y;
+              const angle = dx || dy ? Math.atan2(dy, dx) : Math.atan2(facingY, facingX);
+              followUps.push({
+                id: this.nextId++, owner: 'player', hunterFollowUp: true,
+                x, y, vx: Math.cos(angle) * 900, vy: Math.sin(angle) * 900,
+                damage: pr.damage * .35, color: HUNTER_COLOR, size: 4,
+                pierce: 0, pierced: new Set(), life: .65,
+              });
+            }
           } else {
             this.burst(pr.x, pr.y, pr.color, 4);
           }
@@ -2873,7 +2893,7 @@ export class GameEngine {
         pr.life = 0;
       }
     }
-    this.projectiles = this.projectiles.filter((pr) => pr.life > 0);
+    this.projectiles = this.projectiles.filter((pr) => pr.life > 0).concat(followUps);
     this.enemies = this.enemies.filter((e) => e.hp > 0 && !e.dead);
   }
 
@@ -2886,6 +2906,13 @@ export class GameEngine {
     this.combo += 1;
     this.comboTimer = 3;
     this.enemyDirector.onKill();
+    if (this.hunterWeapons.size >= 4 && this.ultimateCooldown > 0) {
+      const def = getEnemy(e.defId);
+      if (def?.tags.includes('elite') || def?.role === 'miniboss') {
+        this.ultimateCooldown = Math.max(0, this.ultimateCooldown - HUNTER_ULTIMATE_REFUND);
+        this.burst(e.x, e.y, HUNTER_COLOR, 12);
+      }
+    }
     if (e.isBoss) {
       this.bossesDefeated += 1;
       this.enemyDirector.onBossDefeated();
@@ -2975,10 +3002,16 @@ export class GameEngine {
     }
   }
 
+  private getLegacyWeapons(kind: keyof typeof WEAPON_LEGACIES) {
+    if (kind === 'dragon') return this.dragonWeapons;
+    if (kind === 'void') return this.voidWeapons;
+    return this.hunterWeapons;
+  }
+
   private weaponPickupLabel(id?: string) {
     const weapon = getWeapon(id ?? 'pulse_pistol');
-    const legacy = isDragonWeapon(weapon.baseId) ? 'Dragón' : isVoidWeapon(weapon.baseId) ? 'Vacío' : '';
-    return legacy ? `${weapon.name} · ${legacy}` : weapon.name;
+    const kind = getWeaponLegacyKind(weapon.baseId);
+    return kind ? `${weapon.name} · ${WEAPON_LEGACIES[kind].shortName}` : weapon.name;
   }
 
   private grantXp(amount: number) {
@@ -3309,8 +3342,8 @@ export class GameEngine {
       const genId = pk.weaponId;
       if (!genId) return;
       const baseId = getWeapon(genId).baseId ?? genId;
-      const dragon = isDragonWeapon(baseId);
-      const ledger = dragon ? this.dragonWeapons : isVoidWeapon(baseId) ? this.voidWeapons : null;
+      const kind = getWeaponLegacyKind(baseId);
+      const ledger = kind ? this.getLegacyWeapons(kind) : null;
       const previousPieces = ledger?.size ?? 0;
       ledger?.add(baseId);
       p.weaponId = genId;
@@ -3324,9 +3357,10 @@ export class GameEngine {
       this.pickups = this.pickups.filter((x) => x.life > 0);
       this.nearestWeapon = null;
       audio.play('pickup');
-      if (ledger && ledger.size > previousPieces && ledger.size <= 5) {
-        spriteAtlas.spawnEffect(dragon ? 'impact_fire' : 'impact_dark', p.x, p.y, this.worldTime);
-        this.burst(p.x, p.y, dragon ? DRAGON_COLOR : VOID_COLOR, 12);
+      if (kind && ledger && ledger.size > previousPieces && ledger.size <= 5) {
+        this.burst(p.x, p.y, WEAPON_LEGACIES[kind].color, 12);
+        const effect = kind === 'dragon' ? 'impact_fire' : kind === 'void' ? 'impact_dark' : 'impact_crit';
+        spriteAtlas.spawnEffect(effect, p.x, p.y, this.worldTime);
         if (ledger.size >= 2) audio.play('levelup');
       }
       this.recalcStats();
@@ -3879,6 +3913,19 @@ export class GameEngine {
         drawHostileShot(ctx, pr.x, pr.y, pr.size, pr.color);
         continue;
       }
+      if (pr.hunterFollowUp) {
+        ctx.save();
+        ctx.translate(Math.round(pr.x), Math.round(pr.y));
+        ctx.rotate(Math.atan2(pr.vy, pr.vx));
+        ctx.fillStyle = '#394a34';
+        ctx.fillRect(-9, -3, 15, 6);
+        ctx.fillStyle = HUNTER_COLOR;
+        ctx.fillRect(-7, -2, 12, 4);
+        ctx.fillStyle = '#f0eecc';
+        ctx.fillRect(2, -1, 5, 2);
+        ctx.restore();
+        continue;
+      }
       if (spriteAtlas.drawProjectile(ctx, pr.sprite, pr.x, pr.y, Math.atan2(pr.vy, pr.vx), this.worldTime)) continue;
       ctx.shadowColor = pr.color;
       ctx.shadowBlur = 10;
@@ -4010,8 +4057,8 @@ export class GameEngine {
     } else if (this.closestPickup?.kind === 'weapon') {
       const weapon = getWeapon(this.closestPickup.weaponId ?? 'pulse_pistol');
       const action = p.reserveWeaponId ? 'SUSTITUIR ACTIVA' : 'RECOGER ARMA';
-      const legacy = isDragonWeapon(weapon.baseId) ? ' · DRAGÓN' : isVoidWeapon(weapon.baseId) ? ' · VACÍO' : '';
-      const label = action + legacy;
+      const kind = getWeaponLegacyKind(weapon.baseId);
+      const label = kind ? `${action} · ${WEAPON_LEGACIES[kind].shortName.toUpperCase()}` : action;
       ctx.fillText(interactHint + label, this.closestPickup.x, this.closestPickup.y - 22);
     } else if (this.closestPickup?.kind === 'item') {
       ctx.fillText(interactHint + 'EQUIPAR OBJETO', this.closestPickup.x, this.closestPickup.y - 22);

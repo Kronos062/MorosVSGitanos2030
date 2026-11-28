@@ -28,6 +28,7 @@ export interface Projectile {
   _chainChance?: number;
   /** Set when this projectile is a critical hit — used by the bleed skill. */
   _isCrit?: boolean;
+  hunterFollowUp?: boolean;
 }
 
 export interface EnemyEntity {
@@ -416,6 +417,7 @@ export interface BuildStats {
   activeSets: ActiveSetInfo[];
   dragonWeapons: string[];
   voidWeapons: string[];
+  hunterWeapons: string[];
   upgrades: string[];
 }
 

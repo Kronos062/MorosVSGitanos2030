@@ -30,13 +30,43 @@ export function isVoidWeapon(baseId: string) {
   return voidWeapons.has(baseId);
 }
 
-export function weaponLegacyName(baseId: string) {
-  return isDragonWeapon(baseId) ? DRAGON_NAME : isVoidWeapon(baseId) ? VOID_NAME : undefined;
-}
-
 export const VOID_BONUSES = [
   { pieces: 2, name: '+20 % de alcance en proyectiles' },
   { pieces: 3, name: '+2 de perforación en proyectiles' },
   { pieces: 4, name: 'La definitiva abre un portal que daña a los enemigos cercanos' },
   { pieces: 5, name: 'Forma del Vacío. El dash emite una onda oscura' },
 ] as const;
+
+export const HUNTER_COLOR = '#bfd695';
+export const HUNTER_CRIT_CHANCE = .10;
+export const HUNTER_CRIT_DAMAGE = .5;
+export const HUNTER_ULTIMATE_REFUND = 8;
+
+const hunterWeapons = new Set([
+  'crimson_sidearm', 'street_judge', 'iron_python', 'six_shooter_v2', 'mk_carbine',
+  'honey_badger', 'hunting_rifle', 'antimateriel', 'cutter', 'blade_launcher',
+]);
+
+export const WEAPON_LEGACIES = {
+  dragon: { name: DRAGON_NAME, shortName: 'Dragón', color: DRAGON_COLOR, bonuses: DRAGON_BONUSES },
+  void: { name: VOID_NAME, shortName: 'Vacío', color: VOID_COLOR, bonuses: VOID_BONUSES },
+  hunter: {
+    name: 'Legado del Cazador',
+    shortName: 'Cazador',
+    color: HUNTER_COLOR,
+    bonuses: [
+      { pieces: 2, name: '+10 puntos de probabilidad de crítico' },
+      { pieces: 3, name: '+0,5 al multiplicador de daño crítico' },
+      { pieces: 4, name: 'Derrotar a un élite o minijefe adelanta la definitiva 8 s' },
+      { pieces: 5, name: 'Cada impacto crítico lanza un proyectil adicional' },
+    ],
+  },
+} as const;
+
+export type WeaponLegacyKind = keyof typeof WEAPON_LEGACIES;
+
+export function getWeaponLegacyKind(baseId: string): WeaponLegacyKind | undefined {
+  if (isDragonWeapon(baseId)) return 'dragon';
+  if (isVoidWeapon(baseId)) return 'void';
+  if (hunterWeapons.has(baseId)) return 'hunter';
+}

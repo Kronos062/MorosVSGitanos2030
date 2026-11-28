@@ -41,3 +41,17 @@
 .dragon-legacy[data-kind="void"] { border-left-color: #8063ac; background: #302741; }
 .dragon-legacy[data-kind="void"] h3, .void-badge { color: #c9aff4; }
 .dragon-legacy[data-kind="void"] li[data-active="true"] { color: #e1c9fa; }
+
+.hunter-mark {
+  display: inline-block;
+  width: 16px;
+  height: 16px;
+  vertical-align: -3px;
+  background:
+    linear-gradient(#bfd695, #bfd695) center / 4px 16px no-repeat,
+    linear-gradient(#bfd695, #bfd695) center / 16px 4px no-repeat;
+  clip-path: polygon(38% 0, 62% 0, 62% 25%, 75% 25%, 75% 38%, 100% 38%, 100% 62%, 75% 62%, 75% 75%, 62% 75%, 62% 100%, 38% 100%, 38% 75%, 25% 75%, 25% 62%, 0 62%, 0 38%, 25% 38%, 25% 25%, 38% 25%);
+}
+.dragon-legacy[data-kind="hunter"] { border-left-color: #718359; background: #293226; }
+.dragon-legacy[data-kind="hunter"] h3, .hunter-badge { color: #bfd695; }
+.dragon-legacy[data-kind="hunter"] li[data-active="true"] { color: #d6e6b6; }
