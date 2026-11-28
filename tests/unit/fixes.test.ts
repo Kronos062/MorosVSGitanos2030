@@ -14,8 +14,8 @@ import { EventDirector, EVENT_DEFS } from '../../src/game/eventDirector';
 import { CHESTS, getChest } from '../../src/content/chests';
 import { pickSkillChoices, skillWeight, SKILLS } from '../../src/content/skills';
 import { buyUpgrade, changeWallet, discoverWeapon, drawPet, importSaveFromJson, loadSave, setBinding, writeSave, recordKills } from '../../src/game/persistence';
-import { blackjackPayout, blackjackResult, handScore, roulettePayout, shuffledDeck } from '../../src/game/casino';
-import { PET_DUPLICATE_REFUND, PET_ROLL_PRICE, UPGRADES, upgradeCost } from '../../src/game/lobbyEconomy';
+import { blackjackPayout, blackjackResult, finishDealer, handScore, roulettePayout, shuffledDeck } from '../../src/game/casino';
+import { PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, PET_ROLL_PRICE, UPGRADES, upgradeCost } from '../../src/game/lobbyEconomy';
 
 {
   const original = { ...loadSave(), gold: 100_000 };
@@ -27,6 +27,8 @@ import { PET_DUPLICATE_REFUND, PET_ROLL_PRICE, UPGRADES, upgradeCost } from '../
   assert.equal(repeat.next.gold, fresh.next.gold - PET_ROLL_PRICE / 2);
   assert.deepEqual(repeat.next.pets, fresh.next.pets);
   assert.equal(drawPet({ ...original, gold: PET_ROLL_PRICE - 1 }), null);
+  assert.equal(PET_GACHA_TOTAL, 100);
+  assert.equal(new Set(PET_GACHA_POOL.flatMap(group => group.pets.map(pet => pet.id))).size, 15);
   assert.equal(changeWallet({ ...original, gold: 10 }, -11), null);
   for (const kind of ['hp', 'damage', 'armor', 'dash'] as const) {
     const { field, cap } = UPGRADES[kind];
@@ -53,6 +55,16 @@ import { PET_DUPLICATE_REFUND, PET_ROLL_PRICE, UPGRADES, upgradeCost } from '../
   assert.equal(roulettePayout(0, 'green', 10), 360);
   assert.equal(roulettePayout(0, 'red', 10), 0);
   assert.equal(roulettePayout(36, 'red', 10), 20);
+  assert.equal(roulettePayout(17, 17, 10), 360);
+  assert.equal(roulettePayout(0, 'even', 10), 0);
+  assert.equal(roulettePayout(19, 'odd', 10), 20);
+  assert.equal(roulettePayout(12, 'first', 10), 30);
+  assert.equal(roulettePayout(13, 'first', 10), 0);
+  assert.equal(roulettePayout(24, 'second', 10), 30);
+  assert.equal(roulettePayout(36, 'third', 10), 30);
+  assert.equal(handScore(finishDealer(cards(10, 6), cards(5))), 21);
+  assert.equal(handScore(finishDealer(cards(10, 6), cards(9))), 25);
+  assert.deepEqual(finishDealer(cards(1, 6), cards(9)), cards(1, 6));
   assert.equal(new Set(shuffledDeck().map(card => card.suit * 13 + card.rank)).size, 52);
 }
 

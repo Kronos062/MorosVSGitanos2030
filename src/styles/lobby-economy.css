@@ -42,8 +42,27 @@
   box-shadow: inset 0 0 0 2px #2b292b;
 }
 .casino-table p, .gacha-result p { margin: 0; }
-.casino-roulette { grid-template-columns: auto minmax(0, 1fr); align-items: center; }
 .casino-roulette > div { display: grid; gap: 8px; }
+.casino-roulette .roulette-board {
+  grid-template-columns: 34px repeat(12, minmax(30px, 1fr));
+  grid-template-rows: repeat(3, minmax(36px, auto));
+  grid-auto-flow: column;
+  gap: 2px;
+  overflow-x: auto;
+}
+.roulette-number {
+  padding: 2px;
+  color: #fff2dc;
+  border: 2px solid #796d5b;
+  font: inherit;
+  cursor: pointer;
+}
+.roulette-number[data-color="red"] { background: #8c3d49; }
+.roulette-number[data-color="black"] { background: #303744; }
+.roulette-number[data-color="green"] { background: #3c725b; grid-row: span 3; }
+.roulette-number[aria-pressed="true"] { border-color: #ffda8a; box-shadow: inset 0 0 0 1px #ffda8a; }
+.roulette-result { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.roulette-result p { margin-top: 5px; }
 .casino-wheel { width: clamp(66px, 15vw, 128px); height: auto; image-rendering: pixelated; }
 .casino-color[data-color="red"] { border-bottom-color: #a94858; }
 .casino-color[data-color="black"] { border-bottom-color: #536179; }
@@ -69,7 +88,12 @@
 .casino-pip i[data-ink="true"] { background: currentColor; }
 .gacha-result { grid-template-columns: auto 1fr; align-items: center; }
 .gacha-result .pixel-icon { width: 48px; height: 48px; }
-.gacha-odds { margin: 0; color: #d2c2a7; font-size: .85rem; }
+.gacha-catalog summary { color: #eac78e; cursor: pointer; padding: 10px 0; }
+.gacha-catalog section { padding: 5px 0; }
+.gacha-catalog h3 { margin: 0 0 4px; }
+.gacha-catalog ul { margin: 0; padding: 0; list-style: none; display: grid; gap: 3px; }
+.gacha-catalog li { display: grid; grid-template-columns: 26px 1fr auto; gap: 8px; align-items: center; }
+.gacha-catalog .pixel-icon { width: 24px; height: 24px; }
 
 .map-arrival {
   position: fixed;

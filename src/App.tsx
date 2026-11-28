@@ -6,15 +6,15 @@ import { PetPortrait } from './components/PetPortrait';
 import { TouchJoystick } from './components/TouchJoystick';
 import { BusLobby, type BusService } from './components/BusLobby';
 import { BusCasino } from './components/BusCasino';
-import { DragonLegacy, DragonMark } from './components/DragonLegacy';
-import { isDragonWeapon } from './content/weaponLegacies';
+import { DragonMark, LegacyProgress, VoidMark } from './components/DragonLegacy';
+import { isDragonWeapon, weaponLegacyName } from './content/weaponLegacies';
 import { CHARACTERS, getCharacter, getCharactersByFaction, factionColor, factionName, formatPassiveMod } from './content/characters';
 import type { Faction } from './content/characters';
 import { getBaseWeapon, RARITY_COLORS, WEAPON_BASES } from './content/weapons';
 import { ASCENSION_LEVELS } from './content/ascension';
 import { BESTIARY_LORE } from './content/enemies';
 import { PET_DEFS, getPet, PET_RARITY_COLORS } from './content/pets';
-import { PET_DUPLICATE_REFUND, PET_ODDS, PET_ROLL_PRICE, UPGRADES, upgradeCost, type UpgradeKind } from './game/lobbyEconomy';
+import { PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, PET_ROLL_PRICE, UPGRADES, upgradeCost, type UpgradeKind } from './game/lobbyEconomy';
 import { GameEngine } from './game/engine';
 import { audio } from './game/audio';
 import { music, MENU_TRACKS } from './game/music';
@@ -161,7 +161,8 @@ function BuildPanel({ build }: { build: BuildStats }) {
         </div>
 
         <div className="build-column build-loadout-column" hidden={section !== 'loadout'}>
-          <DragonLegacy weapons={build.dragonWeapons} />
+          <LegacyProgress kind="dragon" weapons={build.dragonWeapons} />
+          <LegacyProgress kind="void" weapons={build.voidWeapons} />
           <div className="build-section build-weapon-section" style={{ marginBottom: 14, padding: '10px 12px', background: 'rgba(255,204,0,0.08)', border: '1px solid rgba(255,204,0,0.25)', borderRadius: 4 }}>
             <div style={{ fontWeight: 800, color: build.weaponColor, marginBottom: 6 }}>ARMA EQUIPADA</div>
             <div><strong style={{ color: RARITY_COLORS[build.weaponRarity as keyof typeof RARITY_COLORS] ?? build.weaponColor }}>{build.weaponName}</strong> <span style={{fontSize:'0.7rem', color:'#8891b8'}}>{build.weaponRarity.toUpperCase()}</span></div>
@@ -300,7 +301,8 @@ function RunLoadout({ build }: { build: BuildStats }) {
   return (
     <details className="run-loadout">
       <summary>Build · {build.equippedItems.length}/{build.maxItemSlots}{build.dragonWeapons.length > 0 &&
-        <span className="dragon-badge"> · <DragonMark /> {Math.min(5, build.dragonWeapons.length)}/5</span>}</summary>
+        <span className="dragon-badge"> · <DragonMark /> {Math.min(5, build.dragonWeapons.length)}/5</span>}
+        {build.voidWeapons.length > 0 && <span className="void-badge"> · <VoidMark /> {Math.min(5, build.voidWeapons.length)}/5</span>}</summary>
       <div className="run-loadout-body">
         <strong style={{ color: build.weaponColor }}>{build.weaponName}</strong>
         {build.reserveWeaponName && <p>Reserva · {build.reserveWeaponName}</p>}
@@ -971,6 +973,7 @@ export default function App() {
               <div className="list-scroll armory-grid">
                 {WEAPON_BASES.map((w) => {
                   const discovered = !!save.armory[w.id];
+                  const legacy = discovered ? weaponLegacyName(w.id) : undefined;
                   return (
                     <div key={w.id} className={`item-card ${discovered ? '' : 'dim'}`} style={{ borderColor: discovered ? w.color : 'rgba(255,255,255,0.1)' }}>
                       {discovered && (
@@ -978,7 +981,8 @@ export default function App() {
                           alt="" loading="lazy" draggable={false} />
                       )}
                       <div style={{ fontWeight: 800, color: discovered ? w.color : '#888' }}>{discovered ? w.name : '???????'}</div>
-                      {discovered && isDragonWeapon(w.id) && <span className="dragon-badge"><DragonMark /> Legado del Dragón</span>}
+                      {legacy && (isDragonWeapon(w.id) ? <span className="dragon-badge"><DragonMark /> {legacy}</span>
+                        : <span className="void-badge"><VoidMark /> {legacy}</span>)}
                       <div style={{ fontSize: '0.75rem', color: '#8891b8', marginTop: 4 }}>
                         {discovered ? (<><div>Daño base: <strong>{w.damage}</strong> · Cadencia: {w.fireRate}/s</div><div>Proy: {w.count} · Perf: {w.pierce} · Tags: {w.tags.join(', ')}</div><div style={{ marginTop: 2, opacity: 0.7 }}>La calidad se determina al generar el arma.</div></>) : (<div>Arma desconocida</div>)}
                       </div>
@@ -1078,6 +1082,45 @@ export default function App() {
 
         {screen === 'casino' && <BusCasino gold={save.gold} onWallet={onCasinoWallet} onClose={returnToBus} />}
 
+        {screen === 'gacha' && (
+          <div className="screen">
+            <div className="screen-content economy-screen">
+              <header className="economy-header">
+                <h2 className="section-title">Gacha de mascotas</h2>
+                <span className="economy-balance"><CoinMark /> {save.gold.toLocaleString()} monedas</span>
+              </header>
+              <div className="economy-actions">
+                <button className="menu-btn primary" type="button" disabled={save.gold < PET_ROLL_PRICE} onClick={onDrawPet}>
+                  Tirar · <CoinMark /> {PET_ROLL_PRICE}
+                </button>
+                <span>Repetida · devolución de {PET_DUPLICATE_REFUND} monedas</span>
+              </div>
+              {petRoll && <div className="gacha-result" aria-live="polite">
+                <PetPortrait pet={petRoll.pet} />
+                <div>
+                  <strong style={{ color: PET_RARITY_COLORS[petRoll.pet.rarity] }}>{petRoll.pet.name}</strong>
+                  <p>{petRoll.refund ? `Repetida · +${petRoll.refund} monedas` : 'Nueva mascota'}</p>
+                  <p>{petRoll.pet.ability}</p>
+                </div>
+              </div>}
+              <details className="gacha-catalog">
+                <summary>Mascotas y probabilidades por tirada</summary>
+                {PET_GACHA_POOL.map(({ rarity, label, odds, pets }) => {
+                  const chance = odds / pets.length / PET_GACHA_TOTAL;
+                  return <section key={rarity}>
+                    <h3 style={{ color: PET_RARITY_COLORS[rarity] }}>{label}</h3>
+                    <ul>{pets.map(pet => <li key={pet.id}>
+                      <PetPortrait pet={pet} /><span>{pet.name}</span>
+                      <strong>{chance.toLocaleString('es', { style: 'percent', maximumFractionDigits: 2 })}</strong>
+                    </li>)}</ul>
+                  </section>;
+                })}
+              </details>
+              <button type="button" className="menu-btn full-width" onClick={returnToBus}>Volver al autobús</button>
+            </div>
+          </div>
+        )}
+
         {screen === 'pets' && (() => {
           const eqPet = save.equippedPet ? getPet(save.equippedPet) : undefined;
           const owned = PET_DEFS.filter((p) => save.pets[p.id]);
@@ -1088,22 +1131,6 @@ export default function App() {
                   <h2 className="section-title">Mascotas</h2>
                   <span className="economy-balance"><CoinMark /> {save.gold.toLocaleString()} monedas</span>
                 </header>
-
-                <div className="economy-actions">
-                  <button className="menu-btn primary" type="button" disabled={save.gold < PET_ROLL_PRICE} onClick={onDrawPet}>
-                    Tirar · <CoinMark /> {PET_ROLL_PRICE}
-                  </button>
-                  <span>Repetida · devolución de {PET_DUPLICATE_REFUND} monedas</span>
-                </div>
-                <p className="gacha-odds">{PET_ODDS.map(([, rarity, odds]) => `${rarity} ${odds} %`).join(' · ')}</p>
-                {petRoll && <div className="gacha-result" aria-live="polite">
-                  <PetPortrait pet={petRoll.pet} />
-                  <div>
-                    <strong style={{ color: PET_RARITY_COLORS[petRoll.pet.rarity] }}>{petRoll.pet.name}</strong>
-                    <p>{petRoll.refund ? `Repetida · +${petRoll.refund} monedas` : 'Nueva mascota'}</p>
-                    <p>{petRoll.pet.ability}</p>
-                  </div>
-                </div>}
 
                 <div className="detail-box" style={{ borderColor: eqPet ? `${eqPet.color}55` : undefined }}>
                   <div style={{ fontSize: '0.7rem', color: '#8891b8', marginBottom: 4 }}>EQUIPADA</div>

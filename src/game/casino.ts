@@ -1,12 +1,18 @@
 export type RouletteColor = 'red' | 'black' | 'green';
+export type RouletteBet = RouletteColor | 'even' | 'odd' | 'first' | 'second' | 'third' | number;
 const RED = new Set([1, 3, 5, 7, 9, 12, 14, 16, 18, 19, 21, 23, 25, 27, 30, 32, 34, 36]);
 
 export function rouletteColor(number: number): RouletteColor {
   return number === 0 ? 'green' : RED.has(number) ? 'red' : 'black';
 }
 
-export function roulettePayout(number: number, bet: RouletteColor, wager: number) {
-  return rouletteColor(number) === bet ? wager * (bet === 'green' ? 36 : 2) : 0;
+export function roulettePayout(number: number, bet: RouletteBet, wager: number) {
+  if (typeof bet === 'number') return number === bet ? wager * 36 : 0;
+  if (bet === 'green') return number === 0 ? wager * 36 : 0;
+  if (number === 0) return 0;
+  if (bet === 'even' || bet === 'odd') return number % 2 === (bet === 'even' ? 0 : 1) ? wager * 2 : 0;
+  if (bet === 'red' || bet === 'black') return rouletteColor(number) === bet ? wager * 2 : 0;
+  return Math.ceil(number / 12) === ({ first: 1, second: 2, third: 3 }[bet]) ? wager * 3 : 0;
 }
 
 export type Card = { rank: number; suit: number };
@@ -42,4 +48,11 @@ export function blackjackResult(player: readonly Card[], dealer: readonly Card[]
 
 export function blackjackPayout(result: BlackjackResult, wager: number) {
   return wager * ({ blackjack: 2.5, win: 2, tie: 1, lose: 0 }[result]);
+}
+
+export function finishDealer(dealer: readonly Card[], deck: readonly Card[]) {
+  const cards = [...dealer];
+  let drawn = 0;
+  while (handScore(cards) < 17 && drawn < deck.length) cards.push(deck[deck.length - 1 - drawn++]);
+  return cards;
 }
