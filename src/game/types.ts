@@ -415,6 +415,7 @@ export interface BuildStats {
   maxItemSlots: number;
   activeSets: ActiveSetInfo[];
   dragonWeapons: string[];
+  voidWeapons: string[];
   upgrades: string[];
 }
 
@@ -449,6 +450,7 @@ export type GameScreen =
   | 'shop'
   | 'casino'
   | 'pets'
+  | 'gacha'
   | 'controls'
   | 'scores'
   | 'options'

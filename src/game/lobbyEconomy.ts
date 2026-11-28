@@ -21,13 +21,17 @@ export const PET_ODDS = [
   ['epic', 'Épica', 6], ['legendary', 'Legendaria', 2],
 ] as const satisfies ReadonlyArray<readonly [Rarity, string, number]>;
 
+export const PET_GACHA_POOL = PET_ODDS.map(([rarity, label, odds]) => ({
+  rarity, label, odds, pets: PET_DEFS.filter(pet => pet.rarity === rarity),
+})).filter(group => group.pets.length > 0);
+export const PET_GACHA_TOTAL = PET_GACHA_POOL.reduce((sum, group) => sum + group.odds, 0);
+
 export function pickGachaPet(random = Math.random) {
-  let roll = random() * 100;
-  for (const [rarity, , odds] of PET_ODDS) {
+  let roll = random() * PET_GACHA_TOTAL;
+  for (const { odds, pets } of PET_GACHA_POOL) {
     roll -= odds;
     if (roll < 0) {
-      const candidates = PET_DEFS.filter(pet => pet.rarity === rarity);
-      return candidates[Math.floor(random() * candidates.length)];
+      return pets[Math.floor(random() * pets.length)];
     }
   }
   return undefined;

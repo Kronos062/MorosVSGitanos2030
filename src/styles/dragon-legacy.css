@@ -29,3 +29,15 @@
 .dragon-legacy li[data-active="true"] { color: #ffcf98; }
 .dragon-badge { white-space: nowrap; }
 .weapon-reserve { margin: 4px 0; color: #d6c9b5; font-size: .85rem; }
+.void-mark {
+  display: inline-block;
+  width: 12px;
+  height: 16px;
+  vertical-align: -3px;
+  background: #b49aee;
+  box-shadow: inset 0 0 0 3px #8266ac, inset 0 0 0 6px #29213d;
+  clip-path: polygon(25% 0, 75% 0, 75% 13%, 100% 13%, 100% 87%, 75% 87%, 75% 100%, 25% 100%, 25% 87%, 0 87%, 0 13%, 25% 13%);
+}
+.dragon-legacy[data-kind="void"] { border-left-color: #8063ac; background: #302741; }
+.dragon-legacy[data-kind="void"] h3, .void-badge { color: #c9aff4; }
+.dragon-legacy[data-kind="void"] li[data-active="true"] { color: #e1c9fa; }
