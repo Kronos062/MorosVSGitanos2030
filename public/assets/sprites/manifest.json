@@ -2995,6 +2995,104 @@
           }
         ]
       }
+    },
+    "ait_ben_haddou": {
+      "pixelScale": 2,
+      "tile": 32,
+      "islandMargin": {
+        "x": 15,
+        "y": 17
+      },
+      "floor": {
+        "main": [
+          "worlds/ait_ben_haddou/patio_0.png",
+          "worlds/ait_ben_haddou/patio_1.png",
+          "worlds/ait_ben_haddou/patio_2.png"
+        ],
+        "worn": [
+          "worlds/ait_ben_haddou/piedra_0.png",
+          "worlds/ait_ben_haddou/piedra_1.png"
+        ]
+      },
+      "sea": [
+        "worlds/ait_ben_haddou/valle_0.png",
+        "worlds/ait_ben_haddou/valle_1.png"
+      ],
+      "shore": {
+        "n": "worlds/ait_ben_haddou/muralla_n.png",
+        "e": "worlds/ait_ben_haddou/muralla_e.png",
+        "s": "worlds/ait_ben_haddou/muralla_s.png",
+        "w": "worlds/ait_ben_haddou/muralla_o.png",
+        "nw": "worlds/ait_ben_haddou/muralla_no.png",
+        "ne": "worlds/ait_ben_haddou/muralla_ne.png",
+        "sw": "worlds/ait_ben_haddou/muralla_so.png",
+        "se": "worlds/ait_ben_haddou/muralla_se.png"
+      },
+      "bridge": {
+        "ew": [
+          "worlds/ait_ben_haddou/camino_eo.png"
+        ],
+        "ns": [
+          "worlds/ait_ben_haddou/camino_ns.png"
+        ],
+        "railN": "worlds/ait_ben_haddou/pretil_n.png",
+        "railW": "worlds/ait_ben_haddou/pretil_o.png",
+        "railE": "worlds/ait_ben_haddou/pretil_e.png",
+        "fascia": "worlds/ait_ben_haddou/pretil_s.png",
+        "pile": "worlds/ait_ben_haddou/estribo.png",
+        "gateH": "worlds/ait_ben_haddou/reja_eo.png",
+        "gateV": "worlds/ait_ben_haddou/reja_ns.png"
+      },
+      "props": {
+        "cornerTop": [
+          {
+            "image": "worlds/ait_ben_haddou/alcazaba.png",
+            "foot": [
+              44,
+              66
+            ]
+          },
+          {
+            "image": "worlds/ait_ben_haddou/recinto.png",
+            "foot": [
+              43,
+              66
+            ]
+          }
+        ],
+        "cornerBottom": [
+          {
+            "image": "worlds/ait_ben_haddou/escalones.png",
+            "foot": [
+              22,
+              23
+            ]
+          },
+          {
+            "image": "worlds/ait_ben_haddou/palmera.png",
+            "foot": [
+              23,
+              38
+            ]
+          }
+        ],
+        "edge": [
+          {
+            "image": "worlds/ait_ben_haddou/brasero.png",
+            "foot": [
+              14,
+              29
+            ]
+          },
+          {
+            "image": "worlds/ait_ben_haddou/tinajas.png",
+            "foot": [
+              17,
+              20
+            ]
+          }
+        ]
+      }
     }
   },
   "characters": {
