@@ -2,6 +2,7 @@ import { getCharacter, getCharactersByFaction, type CharacterDef } from '../cont
 import { drawPetSprite } from './sprites/petSprites';
 import { drawEventNpc, EVENT_NPC_DEPARTURE_DURATION, getEventNpc } from './sprites/eventNpcs';
 import { spriteAtlas } from './sprites/spriteAtlas';
+import { drawHostileShot, drawRoomDoors } from './sprites/roomDoors';
 import {
   getWeapon,
   generateWeapon,
@@ -1737,12 +1738,17 @@ export class GameEngine {
     this.updateCorridorState();
   }
 
+  private isPointInCorridor(x: number, y: number): boolean {
+    return !this.rooms.some(room => rectsOverlapPoint(room.bounds, x, y, -1)) &&
+      this.corridors.some(corridor => rectsOverlapPoint(corridor.bounds, x, y));
+  }
+
   private isPlayerInCorridor(): boolean {
-    const p = this.player;
-    for (const c of this.corridors) {
-      if (rectsOverlapPoint(c.bounds, p.x, p.y, 0)) return true;
-    }
-    return false;
+    return this.isPointInCorridor(this.player.x, this.player.y);
+  }
+
+  private isConnectionOpen(a: RoomNode, b: RoomNode): boolean {
+    return a.status !== 'active' && b.status !== 'active' && (a.status === 'cleared' || b.status === 'cleared');
   }
 
   private updateCorridorState() {
@@ -1751,15 +1757,15 @@ export class GameEngine {
       this.player.invuln = Math.max(this.player.invuln, 0.15);
       this.projectiles = this.projectiles.filter((pr) => {
         if (pr.owner !== 'enemy') return true;
-        for (const c of this.corridors) {
-          if (rectsOverlapPoint(c.bounds, pr.x, pr.y, pr.size)) return false;
-        }
-        return true;
+        return !this.isPointInCorridor(pr.x, pr.y);
       });
     }
   }
 
   private getAccessibleWalkables(): RoomBounds[] {
+    const active = this.rooms.find(room => room.id === this.activeCombatRoomId && room.status === 'active');
+    if (active && rectsOverlapPoint(active.bounds, this.player.x, this.player.y)) return [active.bounds];
+
     const result: RoomBounds[] = [];
     const pushUnique = (b: RoomBounds) => {
       if (!result.includes(b)) result.push(b);
@@ -1774,18 +1780,16 @@ export class GameEngine {
     for (const c of this.corridors) {
       const a = this.rooms.find((r) => r.id === c.from)!;
       const b = this.rooms.find((r) => r.id === c.to)!;
-      const blocked = a.status === 'active' || b.status === 'active';
-      if (blocked) continue;
-      if (a.status === 'cleared' || b.status === 'cleared') {
+      if (this.isConnectionOpen(a, b)) {
         pushUnique(c.bounds);
         if (a.status === 'cleared') pushUnique(b.bounds);
         if (b.status === 'cleared') pushUnique(a.bounds);
       }
     }
 
-    for (const c of this.corridors) {
-      if (rectsOverlapPoint(c.bounds, this.player.x, this.player.y, 0)) {
-        pushUnique(c.bounds);
+    if (this.isPlayerInCorridor()) {
+      for (const c of this.corridors) {
+        if (rectsOverlapPoint(c.bounds, this.player.x, this.player.y)) pushUnique(c.bounds);
       }
     }
 
@@ -2046,7 +2050,7 @@ export class GameEngine {
 
     this.player.maxHp = char.stats.hp + hpPerUpgrade;
     this.player.speed = char.stats.speed;
-    this.player.armor = char.stats.armor;
+    this.player.armor = char.stats.armor + (this.upgrades.permArmorLevel ?? 0);
     this.player.critChance = char.stats.critChance;
     this.player.critDamageMult = 2;
     this.player.damageMult = permDmg;
@@ -2061,7 +2065,7 @@ export class GameEngine {
     this.player.bounceBonus = 0;
     this.player.explosionBonus = 0;
     this.player.maxShield = 0;
-    this.player.dashCooldownMax = 1.2;
+    this.player.dashCooldownMax = 1.2 - (this.upgrades.permDashLevel ?? 0) * 0.06;
     this.player.burnDpsMult = 1;
     this.player.poisonDpsMult = 1;
 
@@ -2601,19 +2605,20 @@ export class GameEngine {
         e.x += nx * spd * dt;
         e.y += ny * spd * dt;
       } else if (e.aiProfile === 'ranged_kiter') {
-        const ideal = e.attackRange * 0.7;
+        const ideal = e.attackRange * 0.85;
         if (dist < ideal * 0.6) {
           e.x -= nx * spd * dt;
           e.y -= ny * spd * dt;
-        } else if (dist > ideal) {
+        } else if (dist > e.attackRange * .95) {
           e.x += nx * spd * 0.7 * dt;
           e.y += ny * spd * 0.7 * dt;
         } else {
           e.x += -ny * spd * 0.5 * dt;
           e.y += nx * spd * 0.5 * dt;
         }
-        if (dist < e.attackRange && e.attackTimer <= 0 && e.projectile) {
+        if (dist <= e.attackRange && e.attackTimer <= 0 && e.projectile) {
           e.attackTimer = e.attackCooldown;
+          this.muzzleFlash(e.x + nx * e.size, e.y + ny * e.size, Math.atan2(ny, nx), e.projectile.color);
           this.projectiles.push({
             id: this.nextId++,
             x: e.x,
@@ -2627,7 +2632,6 @@ export class GameEngine {
             pierced: new Set(),
             life: 3,
             owner: 'enemy',
-            sprite: e.weaponId,
           });
         }
       } else if (e.aiProfile === 'bomber_rush') {
@@ -3772,6 +3776,10 @@ export class GameEngine {
     }
 
     for (const pr of this.projectiles) {
+      if (pr.owner === 'enemy') {
+        drawHostileShot(ctx, pr.x, pr.y, pr.size, pr.color);
+        continue;
+      }
       if (spriteAtlas.drawProjectile(ctx, pr.sprite, pr.x, pr.y, Math.atan2(pr.vy, pr.vx), this.worldTime)) continue;
       ctx.shadowColor = pr.color;
       ctx.shadowBlur = 10;
@@ -3920,11 +3928,6 @@ export class GameEngine {
 
     ctx.restore();
 
-    const grd = ctx.createRadialGradient(w / 2, h / 2, h * 0.2, w / 2, h / 2, h * 0.75);
-    grd.addColorStop(0, 'rgba(0,0,0,0)');
-    grd.addColorStop(1, theme?.ambientLight ?? 'rgba(0,0,0,0.45)');
-    ctx.fillStyle = grd;
-    ctx.fillRect(0, 0, w, h);
   }
 
   private drawChest(ctx: CanvasRenderingContext2D, c: ChestEntity) {
@@ -4000,31 +4003,13 @@ export class GameEngine {
     }
     const allBounds = [...this.rooms.map((r) => r.bounds), ...this.corridors.map((c) => c.bounds)];
     for (const c of this.corridors) {
-      const from = this.rooms.find((r) => r.id === c.from)!;
-      const to = this.rooms.find((r) => r.id === c.to)!;
-      const open = !(from.status === 'active' || to.status === 'active') && (from.status === 'cleared' || to.status === 'cleared');
       const b = c.bounds;
       const others = allBounds.filter((x) => x !== b);
       spriteAtlas.drawWorldBridge(ctx, worldId, b, others);
-      if (!open) {
-        spriteAtlas.drawWorldGate(ctx, worldId, b, others);
-        ctx.fillStyle = 'rgba(255,42,75,0.35)';
-        if (b.h > b.w) ctx.fillRect(b.x, b.y + b.h * 0.4, b.w, b.h * 0.2);
-        else ctx.fillRect(b.x + b.w * 0.4, b.y, b.w * 0.2, b.h);
-      }
     }
-    const theme = this.currentBiome?.theme;
     for (const r of this.rooms) {
       const b = r.bounds;
       const lit = r.discovered || r.status !== 'locked';
-      let border = 'rgba(100,100,120,0.4)';
-      if (r.status === 'active') border = 'rgba(255,85,0,0.75)';
-      else if (r.status === 'cleared') border = theme?.wallColor ?? 'rgba(57,255,136,0.45)';
-      else if (r.kind === 'boss') border = 'rgba(255,43,214,0.5)';
-      else if (r.kind === 'event') border = 'rgba(176,77,255,0.4)';
-      ctx.strokeStyle = border;
-      ctx.lineWidth = 5;
-      ctx.strokeRect(b.x + 3, b.y + 3, b.w - 6, b.h - 6);
       if (lit && r.kind !== 'portal') {
         ctx.fillStyle = 'rgba(226,232,240,0.35)';
         ctx.font = 'bold 16px monospace';
@@ -4035,9 +4020,22 @@ export class GameEngine {
     return true;
   }
 
+  private drawDoors(ctx: CanvasRenderingContext2D) {
+    for (const corridor of this.corridors) {
+      const from = this.rooms.find(room => room.id === corridor.from)!;
+      const to = this.rooms.find(room => room.id === corridor.to)!;
+      const open = this.isConnectionOpen(from, to);
+      drawRoomDoors(ctx, corridor.bounds, from.bounds, open);
+      drawRoomDoors(ctx, corridor.bounds, to.bounds, open);
+    }
+  }
+
   private drawWorld(ctx: CanvasRenderingContext2D) {
     const artId = this.worldArtId();
-    if (artId && this.drawWorldArt(ctx, artId)) return;
+    if (artId && this.drawWorldArt(ctx, artId)) {
+      this.drawDoors(ctx);
+      return;
+    }
 
     const bt = this.currentBiome?.theme;
     ctx.fillStyle = '#07090e';
@@ -4046,8 +4044,7 @@ export class GameEngine {
     for (const c of this.corridors) {
       const from = this.rooms.find((r) => r.id === c.from)!;
       const to = this.rooms.find((r) => r.id === c.to)!;
-      const combatLock = from.status === 'active' || to.status === 'active';
-      const open = !combatLock && (from.status === 'cleared' || to.status === 'cleared');
+      const open = this.isConnectionOpen(from, to);
       const b = c.bounds;
       const vertical = b.h > b.w;
       ctx.fillStyle = open ? (bt?.corridorColor ?? '#12161f') : '#0b0d12';
@@ -4068,13 +4065,6 @@ export class GameEngine {
         }
         ctx.stroke();
         ctx.setLineDash([]);
-      } else {
-        ctx.fillStyle = 'rgba(255,42,75,0.35)';
-        if (vertical) {
-          ctx.fillRect(b.x, b.y + b.h * 0.4, b.w, b.h * 0.2);
-        } else {
-          ctx.fillRect(b.x + b.w * 0.4, b.y, b.w * 0.2, b.h);
-        }
       }
     }
 
@@ -4101,15 +4091,6 @@ export class GameEngine {
         }
       }
 
-      let border = 'rgba(100,100,120,0.4)';
-      if (room.status === 'active') border = 'rgba(255,85,0,0.75)';
-      else if (room.status === 'cleared') border = bt?.wallColor ?? 'rgba(57,255,136,0.45)';
-      else if (room.kind === 'boss') border = 'rgba(255,43,214,0.5)';
-      else if (room.kind === 'event') border = 'rgba(176,77,255,0.4)';
-      ctx.strokeStyle = border;
-      ctx.lineWidth = 5;
-      ctx.strokeRect(b.x + 3, b.y + 3, b.w - 6, b.h - 6);
-
       if (lit && room.kind !== 'portal' && room.kind !== 'boss') {
         ctx.fillStyle = bt?.wallFillColor ?? '#1a1e2e';
         const blocks = [
@@ -4133,6 +4114,7 @@ export class GameEngine {
         ctx.fillText(room.label.toUpperCase(), b.x + 16, b.y + 28);
       }
     }
+    this.drawDoors(ctx);
   }
 
   private drawShape(ctx: CanvasRenderingContext2D, shape: string, size: number) {

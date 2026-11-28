@@ -1,5 +1,6 @@
 import type { InputAction, KeyBindings } from './types';
 import type { Faction } from '../content/characters';
+import { PET_DUPLICATE_REFUND, PET_ROLL_PRICE, pickGachaPet, UPGRADES, upgradeCost, type UpgradeKind } from './lobbyEconomy';
 
 export interface HighScore {
   score: number;
@@ -12,6 +13,8 @@ export interface HighScore {
 export interface PermanentUpgrades {
   permHpLevel: number;
   permDamageLevel: number;
+  permArmorLevel?: number;
+  permDashLevel?: number;
 }
 
 export interface SaveData {
@@ -135,6 +138,8 @@ function normalizeSave(input: unknown): SaveData {
     upgrades: {
       permHpLevel: int(up.permHpLevel, 0, 0, 1000),
       permDamageLevel: int(up.permDamageLevel, 0, 0, 1000),
+      permArmorLevel: int(up.permArmorLevel, 0, 0, UPGRADES.armor.cap),
+      permDashLevel: int(up.permDashLevel, 0, 0, UPGRADES.dash.cap),
     },
     highScores: sanitizeHighScores(parsed.highScores),
     volume,
@@ -222,11 +227,12 @@ export function addGold(data: SaveData, amount: number): SaveData {
   return next;
 }
 
-export function buyUpgrade(data: SaveData, kind: 'hp' | 'damage', cost: number): SaveData | null {
-  if (data.gold < cost) return null;
-  const upgrades = { ...data.upgrades };
-  if (kind === 'hp') upgrades.permHpLevel += 1;
-  else upgrades.permDamageLevel += 1;
+export function buyUpgrade(data: SaveData, kind: UpgradeKind): SaveData | null {
+  const { field, cap } = UPGRADES[kind];
+  const level = data.upgrades[field] ?? 0;
+  const cost = upgradeCost(kind, level);
+  if (level >= cap || data.gold < cost) return null;
+  const upgrades = { ...data.upgrades, [field]: level + 1 };
   const next = { ...data, gold: data.gold - cost, upgrades };
   writeSave(next);
   return next;
@@ -281,10 +287,6 @@ export function resetBindings(data: SaveData): SaveData {
   return setBindings(data, { ...DEFAULT_BINDINGS });
 }
 
-export function upgradeCost(level: number): number {
-  return 50 + level * 40;
-}
-
 export function setFaction(data: SaveData, faction: Faction): SaveData {
   const next = { ...data, faction };
   writeSave(next);
@@ -315,15 +317,23 @@ export function switchFaction(data: SaveData, faction: Faction): SaveData {
   return next;
 }
 
-/** Buy a pet permanently. Returns null if not enough gold or already owned. */
-export function buyPet(data: SaveData, petId: string, cost: number): SaveData | null {
-  if (data.pets[petId]) return null;
-  if (data.gold < cost) return null;
+export function drawPet(data: SaveData, random = Math.random) {
+  if (data.gold < PET_ROLL_PRICE) return null;
+  const pet = pickGachaPet(random);
+  if (!pet) return null;
+  const refund = data.pets[pet.id] ? PET_DUPLICATE_REFUND : 0;
   const next: SaveData = {
     ...data,
-    gold: data.gold - cost,
-    pets: { ...data.pets, [petId]: true },
+    gold: data.gold - PET_ROLL_PRICE + refund,
+    pets: refund ? data.pets : { ...data.pets, [pet.id]: true },
   };
+  writeSave(next);
+  return { next, pet, refund };
+}
+
+export function changeWallet(data: SaveData, delta: number): SaveData | null {
+  if (!Number.isSafeInteger(delta) || data.gold + delta < 0) return null;
+  const next = { ...data, gold: Math.min(Number.MAX_SAFE_INTEGER, data.gold + delta) };
   writeSave(next);
   return next;
 }
