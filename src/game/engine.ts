@@ -1743,12 +1743,16 @@ export class GameEngine {
       this.corridors.some(corridor => rectsOverlapPoint(corridor.bounds, x, y));
   }
 
+  private isPlayerInCorridor(): boolean {
+    return this.isPointInCorridor(this.player.x, this.player.y);
+  }
+
   private isConnectionOpen(a: RoomNode, b: RoomNode): boolean {
     return a.status !== 'active' && b.status !== 'active' && (a.status === 'cleared' || b.status === 'cleared');
   }
 
   private updateCorridorState() {
-    this.inCorridor = this.isPointInCorridor(this.player.x, this.player.y);
+    this.inCorridor = this.isPlayerInCorridor();
     if (this.inCorridor) {
       this.player.invuln = Math.max(this.player.invuln, 0.15);
       this.projectiles = this.projectiles.filter((pr) => {
@@ -1783,7 +1787,7 @@ export class GameEngine {
       }
     }
 
-    if (this.isPointInCorridor(this.player.x, this.player.y)) {
+    if (this.isPlayerInCorridor()) {
       for (const c of this.corridors) {
         if (rectsOverlapPoint(c.bounds, this.player.x, this.player.y)) pushUnique(c.bounds);
       }
@@ -2614,7 +2618,7 @@ export class GameEngine {
         }
         if (dist <= e.attackRange && e.attackTimer <= 0 && e.projectile) {
           e.attackTimer = e.attackCooldown;
-          this.muzzleFlash(e.x + nx * e.size, e.y + ny * e.size, Math.atan2(ny, nx));
+          this.muzzleFlash(e.x + nx * e.size, e.y + ny * e.size, Math.atan2(ny, nx), e.projectile.color);
           this.projectiles.push({
             id: this.nextId++,
             x: e.x,
