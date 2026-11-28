@@ -6,6 +6,8 @@ import { PetPortrait } from './components/PetPortrait';
 import { TouchJoystick } from './components/TouchJoystick';
 import { BusLobby, type BusService } from './components/BusLobby';
 import { BusCasino } from './components/BusCasino';
+import { DragonLegacy, DragonMark } from './components/DragonLegacy';
+import { isDragonWeapon } from './content/weaponLegacies';
 import { CHARACTERS, getCharacter, getCharactersByFaction, factionColor, factionName, formatPassiveMod } from './content/characters';
 import type { Faction } from './content/characters';
 import { getBaseWeapon, RARITY_COLORS, WEAPON_BASES } from './content/weapons';
@@ -158,6 +160,7 @@ function BuildPanel({ build }: { build: BuildStats }) {
         </div>
 
         <div className="build-column build-loadout-column" hidden={section !== 'loadout'}>
+          <DragonLegacy weapons={build.dragonWeapons} />
           <div className="build-section build-weapon-section" style={{ marginBottom: 14, padding: '10px 12px', background: 'rgba(255,204,0,0.08)', border: '1px solid rgba(255,204,0,0.25)', borderRadius: 4 }}>
             <div style={{ fontWeight: 800, color: build.weaponColor, marginBottom: 6 }}>ARMA EQUIPADA</div>
             <div><strong style={{ color: RARITY_COLORS[build.weaponRarity as keyof typeof RARITY_COLORS] ?? build.weaponColor }}>{build.weaponName}</strong> <span style={{fontSize:'0.7rem', color:'#8891b8'}}>{build.weaponRarity.toUpperCase()}</span></div>
@@ -294,7 +297,8 @@ function BuildPanel({ build }: { build: BuildStats }) {
 function RunLoadout({ build }: { build: BuildStats }) {
   return (
     <details className="run-loadout">
-      <summary>Build · {build.equippedItems.length}/{build.maxItemSlots}</summary>
+      <summary>Build · {build.equippedItems.length}/{build.maxItemSlots}{build.dragonWeapons.length > 0 &&
+        <span className="dragon-badge"> · <DragonMark /> {Math.min(5, build.dragonWeapons.length)}/5</span>}</summary>
       <div className="run-loadout-body">
         <strong style={{ color: build.weaponColor }}>{build.weaponName}</strong>
         <p>{Math.round(build.weaponDamage * build.damageMult)} daño · {build.armor} armadura</p>
@@ -970,6 +974,7 @@ export default function App() {
                           alt="" loading="lazy" draggable={false} />
                       )}
                       <div style={{ fontWeight: 800, color: discovered ? w.color : '#888' }}>{discovered ? w.name : '???????'}</div>
+                      {discovered && isDragonWeapon(w.id) && <span className="dragon-badge"><DragonMark /> Legado del Dragón</span>}
                       <div style={{ fontSize: '0.75rem', color: '#8891b8', marginTop: 4 }}>
                         {discovered ? (<><div>Daño base: <strong>{w.damage}</strong> · Cadencia: {w.fireRate}/s</div><div>Proy: {w.count} · Perf: {w.pierce} · Tags: {w.tags.join(', ')}</div><div style={{ marginTop: 2, opacity: 0.7 }}>La calidad se determina al generar el arma.</div></>) : (<div>Arma desconocida</div>)}
                       </div>

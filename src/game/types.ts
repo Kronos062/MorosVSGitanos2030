@@ -411,6 +411,7 @@ export interface BuildStats {
   equippedItems: BuildItemEntry[];
   maxItemSlots: number;
   activeSets: ActiveSetInfo[];
+  dragonWeapons: string[];
   upgrades: string[];
 }
 
