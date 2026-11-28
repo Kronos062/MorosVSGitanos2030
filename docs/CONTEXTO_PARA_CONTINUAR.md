@@ -54,7 +54,7 @@ Los scripts se encadenan: `make_world_sprites` importa `make_ui_icons`; armas y 
 
 ## 6. Fases pendientes (personajes y enemigos al final)
 - **Fase 5 · Efectos**: explosiones (gancho `spawnEffect('explosion')` ya existe), impactos, fogonazos, tesla, fuego, hielo, veneno.
-- **Fase 6 · Mundo**: suelos, paredes y decoración por bioma. Pregunta abierta: ¿aclarar también el mundo de juego (hoy muy oscuro, lo dibuja el motor con colores de bioma)?
+- **Fase 6 · Mundo**: los diez mapas del recorrido ya tienen un atlas propio, de Ceuta a Aït Ben Haddou. La revisión de puertas y auras de sala se recoge en los pendientes del vestíbulo y la partida.
 - **Fase 7 · Interfaz pendiente**: pantallas de evento y victoria no vistas renderizadas; mapa/minimapa con verdes planos fuera de paleta; iconos de UI generados con Pixel Engine si se desbloquea.
 - **Fase 8 · Personajes**: Bombeta primero (8 orientaciones aprobadas + idle/walk/roll/hurt/death), luego los otros 9. La animación `death` no se llega a ver porque la derrota es inmediata; retrasar el fin de partida ~0,6–1 s requiere autorización del usuario (cambia el flujo).
 - **Fase 9 · Enemigos**: 20 + 3 jefes.
