@@ -12,6 +12,7 @@ const SERVICES = {
   bestiary: 'Bestiario',
   shop: 'Tienda',
   pets: 'Mascotas',
+  casino: 'Casino',
   scores: 'Puntuaciones',
 };
 
@@ -21,7 +22,7 @@ const STATIONS: { point: BusPoint; services: BusService[] }[] = [
   { point: { x: .04, depth: .42 }, services: ['armory'] },
   { point: { x: .25, depth: .51 }, services: ['bestiary'] },
   { point: { x: -.035, depth: .65 }, services: ['shop', 'pets'] },
-  { point: { x: .58, depth: .85 }, services: ['scores'] },
+  { point: { x: .58, depth: .85 }, services: ['scores', 'casino'] },
 ];
 
 const DIRECTIONS = [

@@ -443,6 +443,7 @@ export type GameScreen =
   | 'armory'
   | 'bestiary'
   | 'shop'
+  | 'casino'
   | 'pets'
   | 'controls'
   | 'scores'

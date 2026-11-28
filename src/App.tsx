@@ -5,12 +5,14 @@ import { eventNpcPortrait } from './game/sprites/eventNpcs';
 import { PetPortrait } from './components/PetPortrait';
 import { TouchJoystick } from './components/TouchJoystick';
 import { BusLobby, type BusService } from './components/BusLobby';
+import { BusCasino } from './components/BusCasino';
 import { CHARACTERS, getCharacter, getCharactersByFaction, factionColor, factionName, formatPassiveMod } from './content/characters';
 import type { Faction } from './content/characters';
 import { getBaseWeapon, RARITY_COLORS, WEAPON_BASES } from './content/weapons';
 import { ASCENSION_LEVELS } from './content/ascension';
 import { BESTIARY_LORE } from './content/enemies';
 import { PET_DEFS, getPet, PET_RARITY_COLORS } from './content/pets';
+import { PET_DUPLICATE_REFUND, PET_ODDS, PET_ROLL_PRICE, UPGRADES, upgradeCost, type UpgradeKind } from './game/lobbyEconomy';
 import { GameEngine } from './game/engine';
 import { audio } from './game/audio';
 import { music, MENU_TRACKS } from './game/music';
@@ -31,9 +33,9 @@ import {
   resetBindings,
   setFaction,
   switchFaction,
-  buyPet,
+  changeWallet,
+  drawPet,
   equipPet,
-  upgradeCost,
   codeLabel,
   factionLabel,
   DEFAULT_BINDINGS,
@@ -318,6 +320,11 @@ export default function App() {
   const [bestiarySection, setBestiarySection] = useState<Faction | 'profiles'>('bando_moros');
   const [showCharacterSheet, setShowCharacterSheet] = useState(false);
   const [save, setSave] = useState<SaveData>(() => loadSave());
+  const economySave = useRef(save);
+  economySave.current = save;
+  const [petRoll, setPetRoll] = useState<{ pet: (typeof PET_DEFS)[number]; refund: number } | null>(null);
+  const mapShown = useRef(0);
+  const [arrival, setArrival] = useState<{ name: string; skills: boolean } | null>(null);
   const [selectedChar, setSelectedChar] = useState('tariq');
   const [stats, setStats] = useState<GameStats>(emptyStats);
   const [skillChoices, setSkillChoices] = useState<SkillChoice[]>([]);
@@ -414,7 +421,16 @@ export default function App() {
     window.addEventListener('pagehide', flushKills);
 
     const offStats = engine.onStats((s) => setStats(s));
-    const offLevel = engine.onLevelUp((choices) => { setSkillChoices(choices); setScreen('levelup'); });
+    const offLevel = engine.onLevelUp((choices) => {
+      setSkillChoices(choices);
+      const { mapNumber, biomeName } = engine.getStats();
+      if (mapNumber !== mapShown.current) {
+        mapShown.current = mapNumber;
+        setArrival({ name: biomeName, skills: true });
+        return;
+      }
+      setScreen('levelup');
+    });
     const offEnd = engine.onEnd((result, s) => {
       flushKills(); // el bestiario debe estar al día antes de calcular los desbloqueos de la partida
       setEndResult(result); setStats(s);
@@ -492,6 +508,7 @@ export default function App() {
       if (e.code === 'Enter' && screen === 'menu' && !e.repeat && !(e.target instanceof HTMLButtonElement)) {
         setScreen(save.faction ? 'chars' : 'faction'); audio.play('button');
       }
+      if (arrival) return;
       const pauseCode = save.bindings.pause;
       const mapCode = save.bindings.openMap;
       const buildCode = save.bindings.openBuild;
@@ -530,7 +547,17 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [screen, save.bindings, save.faction, save.tutorialSeen, rebinding, showQuitConfirm, pickupChoice, optionsOrigin]);
+  }, [screen, save.bindings, save.faction, save.tutorialSeen, rebinding, showQuitConfirm, pickupChoice, optionsOrigin, arrival]);
+
+  useEffect(() => {
+    if (!arrival) return;
+    const timeout = window.setTimeout(() => {
+      setArrival(null);
+      if (arrival.skills) setScreen('levelup');
+      else engineRef.current?.resume();
+    }, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 600 : 1700);
+    return () => window.clearTimeout(timeout);
+  }, [arrival]);
 
   const startGame = useCallback(() => {
     audio.play('button'); audio.resume();
@@ -543,7 +570,14 @@ export default function App() {
     };
     goldAwardedRef.current = 0;
     runIdRef.current = new Date().toISOString();
-    engineRef.current?.start(selectedChar, save.upgrades, save.bindings, save.equippedPet, seedInput.trim() || undefined, save.activeAscension, save.assistMode);
+    const engine = engineRef.current;
+    if (engine) {
+      engine.start(selectedChar, save.upgrades, save.bindings, save.equippedPet, seedInput.trim() || undefined, save.activeAscension, save.assistMode);
+      const { mapNumber, biomeName } = engine.getStats();
+      mapShown.current = mapNumber;
+      engine.pause();
+      setArrival({ name: biomeName, skills: false });
+    }
     setSeedInput('');
     setEndResult(null); setSkillChoices([]); setScreen('playing');
   }, [selectedChar, save.upgrades, save.bindings, save.equippedPet, save.activeAscension, save.assistMode, save.armory, save.bestiary, save.highestAscension, save.highScores, seedInput]);
@@ -557,9 +591,13 @@ export default function App() {
     setScreen(hasFaction ? 'chars' : 'faction');
   };
 
-  const onBuyPet = (petId: string, cost: number) => {
-    const next = buyPet(save, petId, cost);
-    if (next) { audio.play('pickup'); setSave(next); } else { audio.play('hurt'); }
+  const onDrawPet = () => {
+    const result = drawPet(economySave.current);
+    if (!result) return;
+    economySave.current = result.next;
+    setSave(result.next);
+    setPetRoll({ pet: result.pet, refund: result.refund });
+    audio.play('pickup');
   };
   const onEquipPet = (petId: string | null) => {
     audio.play('button');
@@ -581,10 +619,20 @@ export default function App() {
     setScreen('playing');
   };
 
-  const onBuy = (kind: 'hp' | 'damage') => {
-    const level = kind === 'hp' ? save.upgrades.permHpLevel : save.upgrades.permDamageLevel;
-    const cost = upgradeCost(level); const next = buyUpgrade(save, kind, cost);
-    if (next) { audio.play('pickup'); setSave(next); } else { audio.play('hurt'); }
+  const onBuy = (kind: UpgradeKind) => {
+    const next = buyUpgrade(economySave.current, kind);
+    if (!next) return;
+    economySave.current = next;
+    setSave(next);
+    audio.play('pickup');
+  };
+  const onCasinoWallet = (delta: number, minimum = 0) => {
+    if (economySave.current.gold < minimum) return false;
+    const next = changeWallet(economySave.current, delta);
+    if (!next) return false;
+    economySave.current = next;
+    setSave(next);
+    return true;
   };
   const onVolume = (v: number) => { music.setVolume(v); setSave((prev) => setVolume(prev, v)); };
   const onSfxVolume = (v: number) => { audio.setVolume(v); setSave((prev) => setSfxVolume(prev, v)); };
@@ -636,6 +684,7 @@ export default function App() {
   return (
     <div id="game-root">
       <canvas ref={canvasRef} className="game-canvas" />
+      {arrival && <div className="map-arrival" role="status">{arrival.name}</div>}
 
       {inGame && (
         <div className="hud">
@@ -995,49 +1044,57 @@ export default function App() {
 
         {screen === 'shop' && (
           <div className="screen">
-            <div className="screen-content">
-              <h2 className="section-title" style={{ color: '#ffe14a' }}>TIENDA PERMANENTE</h2>
-              <div className="gold-box"><div className="label">SALDO</div><div className="value"><CoinMark /> {save.gold.toLocaleString()}</div></div>
-              <div className="shop-row"><div><div style={{ fontWeight: 800 }}>NÚCLEO DE VITALIDAD (HP)</div><div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Nivel {save.upgrades.permHpLevel} (+{save.upgrades.permHpLevel * 10} HP)</div></div><button type="button" className="menu-btn primary" onClick={() => onBuy('hp')}><CoinMark /> {upgradeCost(save.upgrades.permHpLevel)}</button></div>
-              <div className="shop-row"><div><div style={{ fontWeight: 800 }}>POTENCIA DE DAÑO</div><div style={{ fontSize: '0.8rem', color: '#94a3b8' }}>Nivel {save.upgrades.permDamageLevel} (+{save.upgrades.permDamageLevel * 5}%)</div></div><button type="button" className="menu-btn primary" onClick={() => onBuy('damage')}><CoinMark /> {upgradeCost(save.upgrades.permDamageLevel)}</button></div>
-
-              <h3 style={{ color: '#b04dff', letterSpacing: '0.12em', margin: '14px 0 8px' }}>MASCOTAS</h3>
-              <div className="list-scroll" style={{ maxHeight: 240 }}>
-                {PET_DEFS.map((pet) => {
-                  const owned = !!save.pets[pet.id];
-                  const equipped = save.equippedPet === pet.id;
-                  return (
-                    <div key={pet.id} className="shop-row" style={{ borderColor: `${PET_RARITY_COLORS[pet.rarity]}55` }}>
-                      <div>
-                        <div style={{ fontWeight: 800, color: PET_RARITY_COLORS[pet.rarity] }}>
-                          <PetPortrait pet={pet} /> {pet.name} <span style={{ fontSize: '0.65rem', color: '#8891b8' }}>{pet.rarity.toUpperCase()}</span>
-                        </div>
-                        <div style={{ fontSize: '0.75rem', color: '#94a3b8' }}>{pet.ability}</div>
-                      </div>
-                      {owned ? (
-                        <button type="button" className={`menu-btn ${equipped ? 'primary' : ''}`} onClick={() => onEquipPet(equipped ? null : pet.id)}>
-                          {equipped ? 'Equipada' : 'Equipar'}
-                        </button>
-                      ) : (
-                        <button type="button" className="menu-btn primary" onClick={() => onBuyPet(pet.id, pet.cost)}><CoinMark /> {pet.cost}</button>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-
+            <div className="screen-content economy-screen">
+              <header className="economy-header">
+                <h2 className="section-title">Tienda de mejoras</h2>
+                <span className="economy-balance"><CoinMark /> {save.gold.toLocaleString()} monedas</span>
+              </header>
+              {(Object.keys(UPGRADES) as UpgradeKind[]).map(kind => {
+                const upgrade = UPGRADES[kind];
+                const level = save.upgrades[upgrade.field] ?? 0;
+                const maxed = level >= upgrade.cap;
+                const cost = upgradeCost(kind, level);
+                return <div className="shop-row" key={kind}>
+                  <div><strong>{upgrade.name}</strong><div>{upgrade.effect}</div>
+                    <small>{level > upgrade.cap ? `Nivel ${level} · mejora conservada` : `Nivel ${level} de ${upgrade.cap}`}</small></div>
+                  <button className="menu-btn primary" type="button" disabled={maxed || save.gold < cost} onClick={() => onBuy(kind)}>
+                    {maxed ? 'Límite alcanzado' : <><CoinMark /> {cost.toLocaleString()}</>}
+                  </button>
+                </div>;
+              })}
               <button type="button" className="menu-btn full-width" onClick={returnToBus}>Volver al autobús</button>
             </div>
           </div>
         )}
+
+        {screen === 'casino' && <BusCasino gold={save.gold} onWallet={onCasinoWallet} onClose={returnToBus} />}
 
         {screen === 'pets' && (() => {
           const eqPet = save.equippedPet ? getPet(save.equippedPet) : undefined;
           const owned = PET_DEFS.filter((p) => save.pets[p.id]);
           return (
             <div className="screen">
-              <div className="screen-content">
-                <h2 className="section-title" style={{ color: '#b04dff' }}>MASCOTAS</h2>
+              <div className="screen-content economy-screen">
+                <header className="economy-header">
+                  <h2 className="section-title">Mascotas</h2>
+                  <span className="economy-balance"><CoinMark /> {save.gold.toLocaleString()} monedas</span>
+                </header>
+
+                <div className="economy-actions">
+                  <button className="menu-btn primary" type="button" disabled={save.gold < PET_ROLL_PRICE} onClick={onDrawPet}>
+                    Tirar · <CoinMark /> {PET_ROLL_PRICE}
+                  </button>
+                  <span>Repetida · devolución de {PET_DUPLICATE_REFUND} monedas</span>
+                </div>
+                <p className="gacha-odds">{PET_ODDS.map(([, rarity, odds]) => `${rarity} ${odds} %`).join(' · ')}</p>
+                {petRoll && <div className="gacha-result" aria-live="polite">
+                  <PetPortrait pet={petRoll.pet} />
+                  <div>
+                    <strong style={{ color: PET_RARITY_COLORS[petRoll.pet.rarity] }}>{petRoll.pet.name}</strong>
+                    <p>{petRoll.refund ? `Repetida · +${petRoll.refund} monedas` : 'Nueva mascota'}</p>
+                    <p>{petRoll.pet.ability}</p>
+                  </div>
+                </div>}
 
                 <div className="detail-box" style={{ borderColor: eqPet ? `${eqPet.color}55` : undefined }}>
                   <div style={{ fontSize: '0.7rem', color: '#8891b8', marginBottom: 4 }}>EQUIPADA</div>
@@ -1058,7 +1115,7 @@ export default function App() {
                 </h3>
                 <div className="list-scroll" style={{ maxHeight: 320 }}>
                   {owned.length === 0 && (
-                    <p style={{ opacity: 0.7, fontSize: '0.85rem' }}>Aún no tienes mascotas. Cómpralas en la Tienda.</p>
+                    <p style={{ opacity: 0.7, fontSize: '0.85rem' }}>Aún no tienes mascotas.</p>
                   )}
                   {owned.map((pet) => {
                     const isEq = save.equippedPet === pet.id;

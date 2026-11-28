@@ -77,3 +77,5 @@ Los scripts se encadenan: `make_world_sprites` importa `make_ui_icons`; armas y 
 - [ ] Añadir sprites de puertas para las salas y sustituir la franja roja de bloqueo por el aspecto de la puerta cerrada.
 - [ ] Quitar el aura visual de las salas.
 - [ ] Mostrar el nombre del mapa al bajar del autobús o cruzar un portal. Usar fondo negro y letras rojas, con un fundido que revele el mapa, al estilo de las transiciones de Dark Souls.
+
+La primera implementación de estos ocho puntos añade también blackjack. Queda probar el balance de la economía y de los enemigos en partidas completas. El [contraste con el GDD](REVISION_GDD.md) recoge los sistemas mayores que siguen pendientes.

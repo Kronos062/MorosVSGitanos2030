@@ -1,0 +1,14 @@
+# Pendientes identificados en el GDD
+
+Revisión del GDD de 204 páginas frente al flujo actual del juego. Las decisiones recientes del proyecto sustituyen las versiones anteriores del vestíbulo, la adquisición de mascotas y los mapas.
+
+| Sección del GDD | Qué falta |
+| --- | --- |
+| 6.7–6.8 y 6.22 · Enemigos y jefes | Ampliar la IA con anticipación de ataques, esquivas defensivas y comportamientos propios de cada jefe. El motor ya distingue perseguidores, atacantes a distancia y bombarderos, y contempla fases de jefe. |
+| 8.6–8.18 · Reliquias | Completar el catálogo de reliquias ancestrales, las reglas de aparición y la colección consultable. Ya existen reliquias que se recogen y aplican efectos durante la partida. |
+| 8.19–8.20 · Progreso permanente | Añadir logros y estadísticas acumuladas de partidas, tiempo y preferencias. Ya hay puntuaciones, descubrimientos de armería y bajas del bestiario. |
+| 9.2–9.18 · Legados y resonancias | Integrar legados de armas, sus umbrales, transformaciones y resonancias ancestrales. Hay bonificaciones de conjuntos de equipamiento y sinergias, y existen datos de legados y resonancias. |
+| 9.15 · Museo | Completar las colecciones de reliquias, legados y jefes en el vestíbulo. Armería, bestiario y mascotas ya cubren parte de la consulta. |
+| 10.1–10.14 · Variaciones de la partida | Añadir eventos mundiales que cambian las reglas de toda una partida, salas o portales secretos, y el registro de descubrimientos. Ya hay eventos de sala y un director de partida. |
+
+El cooperativo figura en el capítulo 10.12 como expansión futura. Los cambios recientes del vestíbulo y la partida se siguen en la sección 8 de CONTEXTO_PARA_CONTINUAR.md.

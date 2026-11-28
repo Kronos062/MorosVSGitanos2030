@@ -13,7 +13,48 @@ import { EnemyDirector, EncounterMemory } from '../../src/game/enemyDirector';
 import { EventDirector, EVENT_DEFS } from '../../src/game/eventDirector';
 import { CHESTS, getChest } from '../../src/content/chests';
 import { pickSkillChoices, skillWeight, SKILLS } from '../../src/content/skills';
-import { importSaveFromJson, loadSave, setBinding, writeSave, recordKills, discoverWeapon } from '../../src/game/persistence';
+import { buyUpgrade, changeWallet, discoverWeapon, drawPet, importSaveFromJson, loadSave, setBinding, writeSave, recordKills } from '../../src/game/persistence';
+import { blackjackPayout, blackjackResult, handScore, roulettePayout, shuffledDeck } from '../../src/game/casino';
+import { PET_DUPLICATE_REFUND, PET_ROLL_PRICE, UPGRADES, upgradeCost } from '../../src/game/lobbyEconomy';
+
+{
+  const original = { ...loadSave(), gold: 100_000 };
+  const fresh = drawPet(original, () => 0)!;
+  assert.equal(fresh.next.gold, original.gold - PET_ROLL_PRICE);
+  assert.ok(fresh.next.pets[fresh.pet.id]);
+  const repeat = drawPet(fresh.next, () => 0)!;
+  assert.equal(repeat.refund, PET_DUPLICATE_REFUND);
+  assert.equal(repeat.next.gold, fresh.next.gold - PET_ROLL_PRICE / 2);
+  assert.deepEqual(repeat.next.pets, fresh.next.pets);
+  assert.equal(drawPet({ ...original, gold: PET_ROLL_PRICE - 1 }), null);
+  assert.equal(changeWallet({ ...original, gold: 10 }, -11), null);
+  for (const kind of ['hp', 'damage', 'armor', 'dash'] as const) {
+    const { field, cap } = UPGRADES[kind];
+    let account = { ...original, upgrades: { ...original.upgrades, [field]: 0 } };
+    for (let level = 0; level < cap; level++) {
+      const next = buyUpgrade(account, kind)!;
+      assert.equal(next.gold, account.gold - upgradeCost(kind, level));
+      assert.equal(next.upgrades[field], level + 1);
+      account = next;
+    }
+    assert.equal(buyUpgrade(account, kind), null);
+  }
+  store.clear();
+}
+
+{
+  const cards = (...ranks: number[]) => ranks.map(rank => ({ rank, suit: 0 }));
+  assert.equal(handScore(cards(1, 1, 9)), 21);
+  assert.equal(handScore(cards(1, 6, 12)), 17);
+  assert.equal(blackjackResult(cards(1, 11), cards(10, 5, 6)), 'blackjack');
+  assert.equal(blackjackResult(cards(1, 11), cards(1, 13)), 'tie');
+  assert.equal(blackjackResult(cards(8, 7, 8), cards(10, 10, 6)), 'lose');
+  assert.equal(blackjackPayout('blackjack', 20), 50);
+  assert.equal(roulettePayout(0, 'green', 10), 360);
+  assert.equal(roulettePayout(0, 'red', 10), 0);
+  assert.equal(roulettePayout(36, 'red', 10), 20);
+  assert.equal(new Set(shuffledDeck().map(card => card.suit * 13 + card.rank)).size, 52);
+}
 
 // 1) Semilla: el número mostrado y el mismo número escrito como texto dan la misma partida
 runRandom.setSeed(123456789);
