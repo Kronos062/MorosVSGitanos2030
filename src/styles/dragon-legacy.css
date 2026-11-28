@@ -1,0 +1,31 @@
+.dragon-mark {
+  display: inline-block;
+  width: 18px;
+  height: 16px;
+  vertical-align: -3px;
+  background: #f3a668;
+  clip-path: polygon(0 0, 22% 0, 22% 26%, 44% 26%, 44% 13%, 66% 13%, 66% 39%, 88% 39%, 88% 53%, 100% 53%, 100% 75%, 66% 75%, 66% 87%, 44% 87%, 44% 100%, 11% 100%, 11% 61%, 0 61%);
+  position: relative;
+}
+.dragon-mark::after {
+  content: "";
+  position: absolute;
+  inset: 6px auto auto 10px;
+  width: 3px;
+  height: 2px;
+  background: #492c37;
+}
+.dragon-legacy {
+  margin: 10px 0 14px;
+  padding: 8px 12px;
+  border-left: 3px solid #a46049;
+  background: #382923;
+  color: #ead6bc;
+}
+.dragon-legacy h3, .dragon-legacy p { margin: 0 0 4px; }
+.dragon-legacy h3, .dragon-badge { color: #f3a668; }
+.dragon-legacy ul { padding: 0; margin: 0; list-style: none; }
+.dragon-legacy li { color: #cebca6; font-size: .85rem; }
+.dragon-legacy li[data-active="true"] { color: #ffcf98; }
+.dragon-badge { white-space: nowrap; }
+.weapon-reserve { margin: 4px 0; color: #d6c9b5; font-size: .85rem; }

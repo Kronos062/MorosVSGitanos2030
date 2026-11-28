@@ -3,6 +3,8 @@ import { drawPetSprite } from './sprites/petSprites';
 import { drawEventNpc, EVENT_NPC_DEPARTURE_DURATION, getEventNpc } from './sprites/eventNpcs';
 import { spriteAtlas } from './sprites/spriteAtlas';
 import { drawHostileShot, drawRoomDoors } from './sprites/roomDoors';
+import { drawDragonHorns, drawDragonWings } from './sprites/dragonLegacy';
+import { DRAGON_COLOR, isDragonWeapon } from '../content/weaponLegacies';
 import {
   getWeapon,
   generateWeapon,
@@ -190,6 +192,9 @@ export class GameEngine {
   private ultimateRoom = -1;
   private tripleDash = 0;
   private stunUntil = new Map<number, number>();
+  private dragonWeapons = new Set<string>();
+  private dragonTrailUntil = 0;
+  private nextDragonEmber = 0;
 
   private activateUltimate() {
     const p = this.player;
@@ -211,6 +216,11 @@ export class GameEngine {
       case 'alhambra': for (const e of this.enemies) if (!e.dead && !(e.phaseInvuln && e.phaseInvuln>0) && Math.hypot(e.x-p.x,e.y-p.y)<=180) { e.hp *= 0.5; e.hitFlash=0.15; } break;
     }
     this.burst(p.x,p.y,p.color,24);
+    if (this.dragonWeapons.size >= 4) {
+      this.dragonTrailUntil = this.worldTime + 3;
+      this.nextDragonEmber = this.worldTime;
+      this.explodeAt(p.x, p.y, 75, 20 * p.damageMult, DRAGON_COLOR, true);
+    }
   }
   private daggerStrike() {
     const p=this.player;
@@ -391,7 +401,7 @@ export class GameEngine {
 
   setTouchMove(x: number, y: number, active: boolean) { this.touchMove = { x, y, active }; }
   setTouchShoot(v: boolean) { this.touchShoot = v; }
-  pressTouchAction(action: 'dash' | 'interact' | 'ultimate') {
+  pressTouchAction(action: 'dash' | 'interact' | 'ultimate' | 'swapWeapon') {
     if (this.running) this.touchActions.add(action);
   }
   private clearTouchInput() {
@@ -541,7 +551,7 @@ export class GameEngine {
         return { name: boss.name, hp: boss.hp, maxHp: boss.maxHp, phase: phases[idx]?.name };
       })() : null,
       weaponPrompt: cp?.kind === 'weapon'
-        ? { name: getWeapon(cp.weaponId ?? 'pulse_pistol').name, color: cp.color }
+        ? { name: this.weaponPickupLabel(cp.weaponId), color: cp.color }
         : null,
       itemPrompt: cp?.kind === 'item'
         ? { name: getEquipment(cp.itemId ?? EQUIP_SLOTS[0]).name, color: cp.color }
@@ -676,6 +686,7 @@ export class GameEngine {
       level: p.level, xp: p.xp, xpToNext: p.xpToNext,
       weaponId: p.weaponId, weaponName: w.name, weaponColor: w.color,
       weaponRarity: w.quality,
+      reserveWeaponName: p.reserveWeaponId ? getWeapon(p.reserveWeaponId).name : null,
       weaponAffixName: w.affixName,
       weaponAffixColor: w.affixColor,
       weaponAffixDescription: w.affixDescription,
@@ -690,6 +701,7 @@ export class GameEngine {
       equippedItems: this.buildEquippedItemEntries(),
       maxItemSlots: EQUIP_SLOTS.length,
       activeSets: this.buildActiveSets(),
+      dragonWeapons: [...this.dragonWeapons],
       upgrades: this.acquiredSkills.map(skill => skill.name),
     };
   }
@@ -1214,6 +1226,7 @@ export class GameEngine {
     const hpBonus = this.upgrades.permHpLevel * 10;
     const dmgBonus = 1 + this.upgrades.permDamageLevel * 0.05;
     const startWeaponId = getBaseWeapon(char.startingWeapon).id;
+    if (isDragonWeapon(startWeaponId)) this.dragonWeapons.add(startWeaponId);
     this.player = {
       x: 0, y: 0,
       hp: char.stats.hp + hpBonus,
@@ -1227,6 +1240,7 @@ export class GameEngine {
       isDashing: false, dashTime: 0, dashCooldown: 0, dashCooldownMax: 1.2,
       xp: 0, level: 1, xpToNext: 55,
       weaponId: startWeaponId,
+      reserveWeaponId: null,
       fireCooldown: 0, invuln: 0,
       color: char.sprite.color, glow: char.sprite.glow, name: char.name,
       damageMult: dmgBonus,
@@ -1245,6 +1259,7 @@ export class GameEngine {
 
   private newMapLayout() {
     this.ultimateRoom = -1;
+    this.dragonTrailUntil = this.nextDragonEmber = 0;
     this.stunUntil.clear();
     // El mapa depende solo de (semilla, ciclo, nº de mapa): no de los eventos visitados antes.
     runRandom.reseed('map', `layout:${this.cycle}:${this.mapNumber}`);
@@ -1378,7 +1393,7 @@ export class GameEngine {
     const table = getLootTable(tableId);
     const ctx = this.buildLootContext();
     const { baseId, quality, affixId } = pickDirectedWeapon(table, ctx, this.lootMemory, this.runDirector, this.currentBiome);
-    const gw = generateWeapon(baseId, quality, `gen_${this.nextId++}`, affixId);
+    const gw = generateWeapon(baseId, quality, `gen_${this.cycle}_${this.mapNumber}_${this.nextId++}`, affixId);
     registerGenerated(gw);
     return gw;
   }
@@ -1450,6 +1465,7 @@ export class GameEngine {
     this.cycle = 1;
     this.scoreMultBaseline = 0;
     this.pendingVolleys = [];
+    this.dragonWeapons.clear();
     this.runSeed = runRandom.getSeed();
     this.lootMemory.reset();
     this.enemyDirector.reset();
@@ -1632,6 +1648,7 @@ export class GameEngine {
     this.stealth = Math.max(0,this.stealth-dt);
     this.energy = Math.min(getCharacter(this.characterId).energy,this.energy+dt*0.25);
     if (this.isPressed('ultimate')) this.activateUltimate();
+    if (this.isPressed('swapWeapon')) this.swapWeapon();
     this.runDirector.update(this.buildRunTelemetry());
     const input = this.pollInput();
     this.enemyDirector.tick(dt);
@@ -1704,6 +1721,10 @@ export class GameEngine {
       }
       p.x = pos.x;
       p.y = pos.y;
+      if (this.worldTime < this.dragonTrailUntil && this.worldTime >= this.nextDragonEmber) {
+        this.nextDragonEmber = this.worldTime + .12;
+        spriteAtlas.spawnEffect('impact_fire', p.x - mx * 16, p.y - my * 16, this.worldTime);
+      }
       if (!p.isDashing) {
         p.facingX = mx;
         p.facingY = my;
@@ -2207,6 +2228,7 @@ export class GameEngine {
       }
     }
 
+    if (this.dragonWeapons.size >= 2) this.player.damageMult *= 1.15;
     this.applyStatBalance();
   }
 
@@ -2326,6 +2348,16 @@ export class GameEngine {
     const effectiveSpread = w.spread * p.spreadMult;
 
     this.spawnVolley(p, w, baseAngle, effectiveSpread);
+    if (this.dragonWeapons.size >= 5) {
+      const x = Math.cos(baseAngle);
+      const y = Math.sin(baseAngle);
+      this.projectiles.push({
+        id: this.nextId++, owner: 'player', sprite: 'flame_thrower',
+        x: p.x + x * 18, y: p.y + y * 18, vx: x * 560, vy: y * 560,
+        size: 6, damage: 7 * p.damageMult, life: .65, pierce: 1, pierced: new Set(),
+        color: DRAGON_COLOR, _element: 'fire', _elementChance: 1,
+      });
+    }
     // Las ráfagas lanzan el resto de disparos con un retardo real entre ellos.
     for (let b = 1; b < burstN; b++) {
       this.pendingVolleys.push({ delay: b * BURST_INTERVAL, angle: baseAngle, spread: effectiveSpread, weaponId: p.weaponId });
@@ -2356,6 +2388,7 @@ export class GameEngine {
   private spawnVolley(p: PlayerState, w: ReturnType<typeof getWeapon>, baseAngle: number, effectiveSpread: number) {
     const count = w.count + p.countBonus;
     const half = (count - 1) / 2;
+    const dragonBurn = !w.element && this.dragonWeapons.size >= 3 && isDragonWeapon(w.baseId);
     for (let i = 0; i < count; i++) {
       const spread =
         (i - half) * effectiveSpread +
@@ -2383,8 +2416,8 @@ export class GameEngine {
         _bounceCount: (w.bounceCount ?? 0) + p.bounceBonus,
         _explosionRadius: (w.explosionRadius ?? 0) + p.explosionBonus,
         _lifesteal: w.lifesteal,
-        _element: w.element,
-        _elementChance: w.elementChance,
+        _element: dragonBurn ? 'fire' : w.element,
+        _elementChance: dragonBurn ? .18 : w.elementChance,
         _chain: w.chain,
         _chainChance: w.chainChance,
         _isCrit: crit,
@@ -2502,7 +2535,7 @@ export class GameEngine {
     }
   }
 
-  private explodeAt(x: number, y: number, radius: number, damage: number, color: string) {
+  private explodeAt(x: number, y: number, radius: number, damage: number, color: string, friendly = false) {
     audio.play('explosion');
     spriteAtlas.spawnExplosion(x, y, radius, this.worldTime);
     this.burst(x, y, color, 16);
@@ -2515,7 +2548,7 @@ export class GameEngine {
         if (e.hp <= 0) this.killEnemy(e);
       }
     }
-    if (Math.hypot(this.player.x - x, this.player.y - y) < radius + 14) {
+    if (!friendly && Math.hypot(this.player.x - x, this.player.y - y) < radius + 14) {
       this.damagePlayer(damage * 0.3);
     }
   }
@@ -2572,8 +2605,9 @@ export class GameEngine {
       if (e.isBoss) this.checkBossPhase(e);
 
       if (e.burnTimer && e.burnTimer > 0) {
-        e.burnTimer -= dt;
         e.hp -= (e.burnDps ?? 0) * dt;
+        if (e.hp <= 0) { this.killEnemy(e); continue; }
+        e.burnTimer -= dt;
         if (runRandom.next('visual') < dt * 6) this.burst(e.x, e.y, '#ff6a00', 1);
       }
       if (e.poisonTimer && e.poisonTimer > 0) {
@@ -2905,6 +2939,14 @@ export class GameEngine {
         this.spawnPickup(e.x + 10, e.y, 'score', '#ffe14a', 50);
       }
     }
+    if (this.dragonWeapons.size >= 3 && (e.burnTimer ?? 0) > 0) {
+      this.explodeAt(e.x, e.y, 52, 15 * this.player.damageMult, DRAGON_COLOR, true);
+    }
+  }
+
+  private weaponPickupLabel(id?: string) {
+    const weapon = getWeapon(id ?? 'pulse_pistol');
+    return isDragonWeapon(weapon.baseId) ? `${weapon.name} · Dragón` : weapon.name;
   }
 
   private grantXp(amount: number) {
@@ -3149,7 +3191,7 @@ export class GameEngine {
           return {
             id: pk.id,
             kind: 'weapon',
-            name: w.name,
+            name: this.weaponPickupLabel(pk.weaponId),
             color: w.color,
             rarity: w.quality,
             description: `Daño ${w.damage} · ${w.fireRate}/s · Proy ${w.count}`,
@@ -3232,19 +3274,40 @@ export class GameEngine {
 
     if (pk.kind === 'weapon') {
       const old = p.weaponId;
-      const genId = pk.weaponId ?? old;
+      const genId = pk.weaponId;
+      if (!genId) return;
       const baseId = getWeapon(genId).baseId ?? genId;
+      const previousPieces = this.dragonWeapons.size;
+      if (isDragonWeapon(baseId)) this.dragonWeapons.add(baseId);
       p.weaponId = genId;
-      const ow = getWeapon(old);
-      const dropPos = clampToWalkable(p.x - 20, p.y, 14, this.getAccessibleWalkables());
-      this.spawnPickup(dropPos.x, dropPos.y, 'weapon', ow.color, 0, old);
+      this.pendingVolleys = [];
+      if (!p.reserveWeaponId) p.reserveWeaponId = old;
+      else {
+        const dropPos = clampToWalkable(p.x - 20, p.y, 14, this.getAccessibleWalkables());
+        this.spawnPickup(dropPos.x, dropPos.y, 'weapon', getWeapon(old).color, 0, old);
+      }
       pk.life = 0;
       this.pickups = this.pickups.filter((x) => x.life > 0);
       this.nearestWeapon = null;
       audio.play('pickup');
+      if (this.dragonWeapons.size > previousPieces && this.dragonWeapons.size <= 5) {
+        spriteAtlas.spawnEffect('impact_fire', p.x, p.y, this.worldTime);
+        this.burst(p.x, p.y, DRAGON_COLOR, 12);
+        if (this.dragonWeapons.size >= 2) audio.play('levelup');
+      }
       this.recalcStats();
       for (const cb of this.onWeaponDiscoverCbs) cb(baseId);
     }
+  }
+
+  private swapWeapon() {
+    const player = this.player;
+    if (!player.reserveWeaponId) return;
+    [player.weaponId, player.reserveWeaponId] = [player.reserveWeaponId, player.weaponId];
+    this.pendingVolleys = [];
+    this.recalcStats();
+    audio.play('button');
+    this.pushStats();
   }
 
   resolveItemPickup(itemId: string, slot: EquipSlot | null) {
@@ -3796,6 +3859,8 @@ export class GameEngine {
       this.visWeaponId = p.weaponId;
       this.visWeaponBase = getWeapon(p.weaponId).baseId;
     }
+    const dragonForm = this.dragonWeapons.size >= 5 && p.hp > 0 && !blink;
+    if (dragonForm) drawDragonWings(ctx, p.x, p.y, this.worldTime);
     const playerSprite = spriteAtlas.hasCharacter(this.characterId) && spriteAtlas.drawCharacter(ctx, this.characterId, p, p.x, p.y, {
       now: this.worldTime,
       faceX: p.facingX,
@@ -3829,6 +3894,7 @@ export class GameEngine {
       ctx.restore();
       spriteAtlas.drawHeldWeapon(ctx, this.visWeaponBase, p.x, p.y, Math.atan2(p.facingY, p.facingX), blink ? 0.4 : 1);
     }
+    if (dragonForm) drawDragonHorns(ctx, p.x, p.y);
 
     if (p.shield > 0) {
       ctx.strokeStyle = 'rgba(0,240,255,0.55)';
@@ -3905,7 +3971,10 @@ export class GameEngine {
       const targetX = this.closestPickup?.x ?? p.x;
       ctx.fillText(`${interactHint}ELEGIR OBJETO (${this.stackedPickupCount})`, targetX, targetY);
     } else if (this.closestPickup?.kind === 'weapon') {
-      ctx.fillText(interactHint + 'CAMBIAR ARMA', this.closestPickup.x, this.closestPickup.y - 22);
+      const weapon = getWeapon(this.closestPickup.weaponId ?? 'pulse_pistol');
+      const action = p.reserveWeaponId ? 'SUSTITUIR ACTIVA' : 'RECOGER ARMA';
+      const label = isDragonWeapon(weapon.baseId) ? `${action} · DRAGÓN` : action;
+      ctx.fillText(interactHint + label, this.closestPickup.x, this.closestPickup.y - 22);
     } else if (this.closestPickup?.kind === 'item') {
       ctx.fillText(interactHint + 'EQUIPAR OBJETO', this.closestPickup.x, this.closestPickup.y - 22);
     }

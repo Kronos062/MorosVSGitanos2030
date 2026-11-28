@@ -209,6 +209,7 @@ export type InputAction =
   | 'attack'
   | 'ultimate'
   | 'dash'
+  | 'swapWeapon'
   | 'pause'
   | 'openBuild'
   | 'openMap';
@@ -248,6 +249,7 @@ export interface PlayerState {
   level: number;
   xpToNext: number;
   weaponId: string;
+  reserveWeaponId: string | null;
   fireCooldown: number;
   invuln: number;
   color: string;
@@ -392,6 +394,7 @@ export interface BuildStats {
   weaponName: string;
   weaponColor: string;
   weaponRarity: string;
+  reserveWeaponName: string | null;
   weaponAffixName?: string;
   weaponAffixColor?: string;
   weaponAffixDescription?: string;
@@ -411,6 +414,7 @@ export interface BuildStats {
   equippedItems: BuildItemEntry[];
   maxItemSlots: number;
   activeSets: ActiveSetInfo[];
+  dragonWeapons: string[];
   upgrades: string[];
 }
 
