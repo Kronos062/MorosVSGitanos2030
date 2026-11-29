@@ -9,6 +9,7 @@ import {
   ARCANE_ENERGY_REGEN, ARCANE_ULTIMATE_ENERGY_COST, DEFAULT_ULTIMATE_ENERGY_COST, isArcaneWeapon,
   BERSERKER_COLOR, BERSERKER_DAMAGE_MULT, BERSERKER_FRENZY_DAMAGE_MULT, BERSERKER_FRENZY_DURATION,
   BERSERKER_LOW_HP, BERSERKER_LOW_HP_DAMAGE_MULT, BERSERKER_SPEED_MULT, BERSERKER_ULTIMATE_DURATION_MULT,
+  COLOSSUS_ARMOR_BONUS, COLOSSUS_COLOR, COLOSSUS_GUARD_RECHARGE, COLOSSUS_HP_BONUS, COLOSSUS_SHIELD_RECHARGE,
   DRAGON_COLOR, HUNTER_COLOR, HUNTER_CRIT_CHANCE, HUNTER_CRIT_DAMAGE, HUNTER_ULTIMATE_REFUND,
   getWeaponLegacyKind, isDragonWeapon, VOID_COLOR, WEAPON_LEGACIES,
 } from '../content/weaponLegacies';
@@ -207,6 +208,9 @@ export class GameEngine {
   private hunterWeapons = new Set<string>();
   private berserkerWeapons = new Set<string>();
   private arcaneWeapons = new Set<string>();
+  private colossusWeapons = new Set<string>();
+  private colossusShieldCooldown = 0;
+  private colossusGuardCooldown = 0;
   private berserkerRoomCarry = false;
   private berserkerFrenzyUntil = 0;
   private voidRift: { x: number; y: number; next: number; expires: number } | null = null;
@@ -745,6 +749,9 @@ export class GameEngine {
       hunterWeapons: [...this.hunterWeapons],
       berserkerWeapons: [...this.berserkerWeapons],
       arcaneWeapons: [...this.arcaneWeapons],
+      colossusWeapons: [...this.colossusWeapons],
+      colossusShieldCooldown: this.colossusWeapons.size >= 4 ? this.colossusShieldCooldown : null,
+      colossusGuardCooldown: this.colossusWeapons.size >= 5 ? this.colossusGuardCooldown : null,
       berserkerRage: this.hasBerserkerLowHp() || this.worldTime < this.berserkerFrenzyUntil,
       upgrades: this.acquiredSkills.map(skill => skill.name),
     };
@@ -1518,6 +1525,8 @@ export class GameEngine {
     this.hunterWeapons.clear();
     this.berserkerWeapons.clear();
     this.arcaneWeapons.clear();
+    this.colossusWeapons.clear();
+    this.colossusShieldCooldown = this.colossusGuardCooldown = 0;
     this.runSeed = runRandom.getSeed();
     this.lootMemory.reset();
     this.enemyDirector.reset();
@@ -1697,6 +1706,8 @@ export class GameEngine {
     if (this.ended) return;
     this.worldTime += dt;
     this.ultimateCooldown = Math.max(0,this.ultimateCooldown-dt);
+    this.colossusShieldCooldown = Math.max(0, this.colossusShieldCooldown - dt);
+    this.colossusGuardCooldown = Math.max(0, this.colossusGuardCooldown - dt);
     this.stealth = Math.max(0,this.stealth-dt);
     const energyRegen = this.arcaneWeapons.size >= 3 ? ARCANE_ENERGY_REGEN : .25;
     this.energy = Math.min(getCharacter(this.characterId).energy, this.energy + dt * energyRegen);
@@ -2302,6 +2313,8 @@ export class GameEngine {
     if (this.hunterWeapons.size >= 3) this.player.critDamageMult += HUNTER_CRIT_DAMAGE;
     if (this.berserkerWeapons.size >= 2) this.player.damageMult *= BERSERKER_DAMAGE_MULT;
     if (this.berserkerWeapons.size >= 3) this.player.speedMult *= BERSERKER_SPEED_MULT;
+    if (this.colossusWeapons.size >= 2) this.player.maxHp += COLOSSUS_HP_BONUS;
+    if (this.colossusWeapons.size >= 3) this.player.armor += COLOSSUS_ARMOR_BONUS;
     const weapon = getWeapon(this.player.weaponId);
     if (this.voidWeapons.size >= 3 && weapon.projectileSpeed > 0 && !weapon.tags.includes('melee')) this.player.pierceBonus += 2;
     this.applyStatBalance();
@@ -2851,9 +2864,6 @@ export class GameEngine {
       ? !this.damageBatchAcceptsHits
       : p.invuln > 0;
     if (immune) return;
-    const ascDmgMult = this.runDirector.getAscensionState()?.enemyDamageMult ?? 1;
-    const dmg = Math.max(1, amount * ascDmgMult - p.armor) * (this.assistMode ? 0.75 : 1);
-
     if (this.ultimateShield > 0) {
       this.ultimateShield--;
       this.activateDamageInvulnerability(0.4);
@@ -2868,6 +2878,10 @@ export class GameEngine {
       this.camera.shake = Math.max(this.camera.shake, 0.2);
       return;
     }
+    if (this.blockColossusHit()) return;
+
+    const ascDmgMult = this.runDirector.getAscensionState()?.enemyDamageMult ?? 1;
+    const dmg = Math.max(1, amount * ascDmgMult - p.armor) * (this.assistMode ? 0.75 : 1);
     // "Intocable": solo falla si pierdes vida; un golpe absorbido por el escudo no cuenta.
     if (this.currentEvent?.combatRules?.noDamage) {
       this.challengeFailed = true;
@@ -2896,6 +2910,31 @@ export class GameEngine {
       p.hp = 0;
       this.endRun('defeat');
     }
+  }
+
+  private colossusShieldReady() {
+    return this.colossusWeapons.size >= 4 && this.colossusShieldCooldown <= 0;
+  }
+
+  private colossusGuardReady() {
+    return this.colossusWeapons.size >= 5 && this.colossusGuardCooldown <= 0;
+  }
+
+  private blockColossusHit() {
+    const shield = this.colossusShieldReady();
+    if (shield) {
+      this.colossusShieldCooldown = COLOSSUS_SHIELD_RECHARGE;
+    } else if (this.colossusGuardReady()) {
+      this.colossusGuardCooldown = COLOSSUS_GUARD_RECHARGE;
+    } else {
+      return false;
+    }
+    const { x, y } = this.player;
+    this.activateDamageInvulnerability(.4);
+    audio.play('hit');
+    this.burstJuice(x, y, shield ? COLOSSUS_COLOR : '#ffe1a3', 12, 1.2, .15);
+    this.camera.shake = Math.max(this.camera.shake, .2);
+    return true;
   }
 
   private handleCombat() {
@@ -3069,7 +3108,8 @@ export class GameEngine {
     if (kind === 'void') return this.voidWeapons;
     if (kind === 'hunter') return this.hunterWeapons;
     if (kind === 'berserker') return this.berserkerWeapons;
-    return this.arcaneWeapons;
+    if (kind === 'arcane') return this.arcaneWeapons;
+    return this.colossusWeapons;
   }
 
   private weaponPickupLabel(id?: string) {
@@ -3409,6 +3449,7 @@ export class GameEngine {
       const kind = getWeaponLegacyKind(baseId);
       const ledger = kind ? this.getLegacyWeapons(kind) : null;
       const previousPieces = ledger?.size ?? 0;
+      const previousMaxHp = p.maxHp;
       ledger?.add(baseId);
       p.weaponId = genId;
       this.pendingVolleys = [];
@@ -3423,11 +3464,14 @@ export class GameEngine {
       audio.play('pickup');
       if (kind && ledger && ledger.size > previousPieces && ledger.size <= 5) {
         this.burst(p.x, p.y, WEAPON_LEGACIES[kind].color, 12);
-        const effect = kind === 'arcane' ? 'impact_ice' : kind === 'void' ? 'impact_dark' : kind === 'hunter' ? 'impact_crit' : 'impact_fire';
+        const effect = kind === 'colossus' ? 'impact_hit' : kind === 'arcane' ? 'impact_ice' : kind === 'void' ? 'impact_dark' : kind === 'hunter' ? 'impact_crit' : 'impact_fire';
         spriteAtlas.spawnEffect(effect, p.x, p.y, this.worldTime);
         if (ledger.size >= 2) audio.play('levelup');
       }
       this.recalcStats();
+      if (kind === 'colossus' && previousPieces === 1 && ledger?.size === 2) {
+        p.hp = Math.min(p.maxHp, p.hp + Math.max(0, p.maxHp - previousMaxHp));
+      }
       for (const cb of this.onWeaponDiscoverCbs) cb(baseId);
     }
   }
@@ -4065,6 +4109,24 @@ export class GameEngine {
       spriteAtlas.drawHeldWeapon(ctx, this.visWeaponBase, p.x, p.y, Math.atan2(p.facingY, p.facingX), blink ? 0.4 : 1);
     }
     if (dragonForm) drawDragonHorns(ctx, p.x, p.y);
+
+    if (p.hp > 0 && !blink) {
+      const x = Math.round(p.x);
+      const y = Math.round(p.y + 8);
+      if (this.colossusShieldReady()) {
+        ctx.fillStyle = '#53422f';
+        ctx.fillRect(x - 21, y - 3, 5, 12);
+        ctx.fillRect(x + 17, y - 3, 5, 12);
+        ctx.fillStyle = COLOSSUS_COLOR;
+        ctx.fillRect(x - 20, y - 2, 3, 9);
+        ctx.fillRect(x + 18, y - 2, 3, 9);
+      }
+      if (this.colossusGuardReady()) {
+        ctx.fillStyle = '#ffe1a3';
+        ctx.fillRect(x - 13, y + 10, 5, 3);
+        ctx.fillRect(x + 9, y + 10, 5, 3);
+      }
+    }
 
     if (p.shield > 0) {
       ctx.strokeStyle = 'rgba(0,240,255,0.55)';

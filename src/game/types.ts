@@ -422,6 +422,9 @@ export interface BuildStats {
   hunterWeapons: string[];
   berserkerWeapons: string[];
   arcaneWeapons: string[];
+  colossusWeapons: string[];
+  colossusShieldCooldown: number | null;
+  colossusGuardCooldown: number | null;
   berserkerRage: boolean;
   upgrades: string[];
 }

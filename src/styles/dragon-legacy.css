@@ -80,3 +80,16 @@
 .dragon-legacy[data-kind="arcane"] { border-left-color: #427e83; background: #233638; }
 .dragon-legacy[data-kind="arcane"] h3, .arcane-badge { color: #86e6dd; }
 .dragon-legacy[data-kind="arcane"] li[data-active="true"] { color: #b6f2e6; }
+
+.colossus-mark {
+  display: inline-block;
+  width: 14px;
+  height: 16px;
+  vertical-align: -3px;
+  background: #d5b985;
+  box-shadow: inset 0 0 0 3px #987c50, inset 0 0 0 5px #ebd7a4;
+  clip-path: polygon(0 0, 100% 0, 100% 62%, 85% 62%, 85% 75%, 70% 75%, 70% 87%, 57% 87%, 57% 100%, 42% 100%, 42% 87%, 28% 87%, 28% 75%, 14% 75%, 14% 62%, 0 62%);
+}
+.dragon-legacy[data-kind="colossus"] { border-left-color: #987c50; background: #382f25; }
+.dragon-legacy[data-kind="colossus"] h3, .colossus-badge, .colossus-protection { color: #edd7a4; }
+.dragon-legacy[data-kind="colossus"] li[data-active="true"] { color: #f5e6bc; }

@@ -166,6 +166,8 @@ function BuildPanel({ build }: { build: BuildStats }) {
           <LegacyProgress kind="hunter" weapons={build.hunterWeapons} />
           <LegacyProgress kind="berserker" weapons={build.berserkerWeapons} />
           <LegacyProgress kind="arcane" weapons={build.arcaneWeapons} />
+          <LegacyProgress kind="colossus" weapons={build.colossusWeapons} />
+          <ColossusProtection build={build} />
           <div className="build-section build-weapon-section" style={{ marginBottom: 14, padding: '10px 12px', background: 'rgba(255,204,0,0.08)', border: '1px solid rgba(255,204,0,0.25)', borderRadius: 4 }}>
             <div style={{ fontWeight: 800, color: build.weaponColor, marginBottom: 6 }}>ARMA EQUIPADA</div>
             <div><strong style={{ color: RARITY_COLORS[build.weaponRarity as keyof typeof RARITY_COLORS] ?? build.weaponColor }}>{build.weaponName}</strong> <span style={{fontSize:'0.7rem', color:'#8891b8'}}>{build.weaponRarity.toUpperCase()}</span></div>
@@ -300,6 +302,15 @@ function BuildPanel({ build }: { build: BuildStats }) {
   );
 }
 
+function ColossusProtection({ build }: { build: BuildStats }) {
+  const { colossusShieldCooldown: shield, colossusGuardCooldown: guard } = build;
+  if (shield === null) return null;
+  return <p className="colossus-protection">
+    Escudo del Coloso · {shield > 0 ? Math.ceil(shield) + ' s' : 'Listo'}
+    {guard !== null && (' · Guardia ' + (guard > 0 ? Math.ceil(guard) + ' s' : 'lista'))}
+  </p>;
+}
+
 function RunLoadout({ build }: { build: BuildStats }) {
   return (
     <details className="run-loadout">
@@ -308,11 +319,13 @@ function RunLoadout({ build }: { build: BuildStats }) {
         {build.voidWeapons.length > 0 && <span className="void-badge"> · <VoidMark /> {Math.min(5, build.voidWeapons.length)}/5</span>}
         {build.hunterWeapons.length > 0 && <span className="hunter-badge"> · <LegacyMark kind="hunter" /> {Math.min(5, build.hunterWeapons.length)}/5</span>}
         {build.berserkerWeapons.length > 0 && <span className="berserker-badge"> · <LegacyMark kind="berserker" /> {Math.min(5, build.berserkerWeapons.length)}/5{build.berserkerRage && ' Furia'}</span>}
-        {build.arcaneWeapons.length > 0 && <span className="arcane-badge" title="Legado Arcano"> · <LegacyMark kind="arcane" /> {Math.min(5, build.arcaneWeapons.length)}/5</span>}</summary>
+        {build.arcaneWeapons.length > 0 && <span className="arcane-badge" title="Legado Arcano"> · <LegacyMark kind="arcane" /> {Math.min(5, build.arcaneWeapons.length)}/5</span>}
+        {build.colossusWeapons.length > 0 && <span className="colossus-badge" title="Legado del Coloso"> · <LegacyMark kind="colossus" /> {Math.min(5, build.colossusWeapons.length)}/5</span>}</summary>
       <div className="run-loadout-body">
         <strong style={{ color: build.weaponColor }}>{build.weaponName}</strong>
         {build.reserveWeaponName && <p>Reserva · {build.reserveWeaponName}</p>}
         <p>{Math.round(build.weaponDamage * build.damageMult)} daño · {build.armor} armadura</p>
+        <ColossusProtection build={build} />
         {build.equippedItems.length > 0 && (
           <ul>{build.equippedItems.map(item => <li key={item.slot}>{item.name}</li>)}</ul>
         )}
