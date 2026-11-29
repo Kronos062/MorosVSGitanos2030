@@ -157,7 +157,7 @@ function BuildPanel({ build, section, onSelectResonance }: {
               <div className="build-cell"><span className="build-cell-label">Vida</span><span className="build-cell-value" style={{ color: '#ff2a4b' }}>{Math.ceil(build.hp)}/{build.maxHp}</span></div>
               <div className="build-cell"><span className="build-cell-label">Escudo</span><span className="build-cell-value" style={{ color: '#00f0ff' }}>{build.shield}</span></div>
               <div className="build-cell"><span className="build-cell-label">Armadura</span><span className="build-cell-value">{build.armor}</span></div>
-              <div className="build-cell"><span className="build-cell-label">Velocidad</span><span className="build-cell-value" style={{ color: '#39ff88' }}>{build.speed}</span></div>
+              <div className="build-cell"><span className="build-cell-label">Velocidad</span><span className="build-cell-value" style={{ color: '#39ff88' }}>{Math.round(build.speed * build.speedMult)}</span></div>
               <div className="build-cell"><span className="build-cell-label">Crítico</span><span className="build-cell-value" style={{ color: '#ffe14a' }}>{Math.round(build.critChance * 100)}%</span></div>
               <div className="build-cell"><span className="build-cell-label">Robo vida</span><span className="build-cell-value" style={{ color: '#ff2bd6' }}>{Math.round(build.lifesteal * 100)}%</span></div>
               <div className="build-cell"><span className="build-cell-label">Daño ×</span><span className="build-cell-value" style={{ color: '#ff8800' }}>×{build.damageMult.toFixed(2)}</span></div>
@@ -453,6 +453,7 @@ export default function App() {
 
   const activeResonance = ANCESTRAL_RESONANCES.find(entry => entry.id === stats.build?.ancestralResonanceId);
   const ancestralActive = activeResonance !== undefined;
+  const furySeconds = Math.ceil(stats.build?.ancestralFuryRemaining ?? 0);
   useEffect(() => {
     const runScreens: GameScreen[] = ['playing', 'paused', 'build', 'map', 'levelup', 'itempickup', 'pickupchoice', 'event'];
     if (runScreens.includes(screen)) {
@@ -772,7 +773,7 @@ export default function App() {
       {inGame && (
         <div className="hud">
           {activeResonance && <div className="ancestral-hud" role="status" style={{ color: activeResonance.color, borderColor: activeResonance.color }}>
-            {activeResonance.name}
+            {activeResonance.name}{furySeconds > 0 && (' · Furia ' + furySeconds + ' s')}
           </div>}
           <div className="hud-top">
             <div className="hud-panel">

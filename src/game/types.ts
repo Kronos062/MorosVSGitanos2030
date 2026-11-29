@@ -429,6 +429,7 @@ export interface BuildStats {
   berserkerRage: boolean;
   legacyRelics: string[];
   ancestralResonanceId: string | null;
+  ancestralFuryRemaining: number;
   resonanceBosses: string[];
   resonanceOwnedPets: string[];
   availableResonanceIds: string[];

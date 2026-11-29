@@ -3,6 +3,7 @@ import { drawPetSprite } from './sprites/petSprites';
 import { drawEventNpc, EVENT_NPC_DEPARTURE_DURATION, getEventNpc } from './sprites/eventNpcs';
 import { spriteAtlas } from './sprites/spriteAtlas';
 import { drawHostileShot, drawRoomDoors } from './sprites/roomDoors';
+import { drawBerserkerFury } from './sprites/berserkerResonance';
 import { drawHunterCrest, drawHunterMark } from './sprites/hunterResonance';
 import { drawAncestralBurst, drawDragonHorns, drawDragonWings } from './sprites/dragonLegacy';
 import {
@@ -233,6 +234,7 @@ export class GameEngine {
   private colossusGuardCooldown = 0;
   private berserkerRoomCarry = false;
   private berserkerFrenzyUntil = 0;
+  private ancestralFuryUntil = 0;
   private voidRift: VoidRift | null = null;
   private voidDashRift: VoidRift | null = null;
   private voidWave: { x: number; y: number; time: number } | null = null;
@@ -276,6 +278,11 @@ export class GameEngine {
     }
     this.burst(p.x, p.y, extended ? BERSERKER_COLOR : p.color, 24);
     this.markHunterTargets(durationMult);
+    const fury = this.ancestralResonance?.evolution.berserker;
+    if (fury) {
+      this.ancestralFuryUntil = this.worldTime + fury.seconds * arcaneDuration;
+      this.burstJuice(p.x, p.y, '#ff9871', 18, 1.3, .15);
+    }
     if (this.dragonWeapons.size >= 4) {
       const evolution = this.ancestralResonance?.evolution.dragon;
       this.dragonTrailUntil = this.worldTime + (evolution?.trailSeconds ?? 3) * durationMult;
@@ -776,9 +783,9 @@ export class GameEngine {
       hp: p.hp, maxHp: p.maxHp, shield: p.shield,
       speed: p.speed, armor: p.armor, critChance: p.critChance,
       critDamageMult: p.critDamageMult,
-      damageMult: this.attackDamageMult(), speedMult: p.speedMult,
+      damageMult: this.attackDamageMult(), speedMult: p.speedMult * (this.ancestralFury()?.speedMult ?? 1),
       pierceBonus: p.pierceBonus, countBonus: p.countBonus,
-      lifesteal: p.lifesteal, fireRateMult: p.fireRateMult,
+      lifesteal: p.lifesteal, fireRateMult: p.fireRateMult * (this.ancestralFury()?.fireRateMult ?? 1),
       projectileSizeBonus: p.projectileSizeBonus, bounceBonus: p.bounceBonus,
       explosionBonus: p.explosionBonus,
       level: p.level, xp: p.xp, xpToNext: p.xpToNext,
@@ -807,9 +814,10 @@ export class GameEngine {
       colossusWeapons: [...this.colossusWeapons],
       colossusShieldCooldown: this.colossusWeapons.size >= 4 ? this.colossusShieldCooldown : null,
       colossusGuardCooldown: this.colossusWeapons.size >= 5 ? this.colossusGuardCooldown : null,
-      berserkerRage: this.hasBerserkerLowHp() || this.worldTime < this.berserkerFrenzyUntil,
+      berserkerRage: this.hasBerserkerLowHp() || this.worldTime < this.berserkerFrenzyUntil || !!this.ancestralFury(),
       legacyRelics: [...this.collectedLegacyRelics],
       ancestralResonanceId: this.ancestralResonance?.id ?? null,
+      ancestralFuryRemaining: Math.max(0, this.ancestralFuryUntil - this.worldTime),
       resonanceBosses: [...this.defeatedResonanceBosses],
       resonanceOwnedPets: [...this.resonanceOwnedPets],
       availableResonanceIds: this.availableResonances().map(resonance => resonance.id),
@@ -1374,6 +1382,7 @@ export class GameEngine {
     this.ultimateRoom = -1;
     this.berserkerRoomCarry = false;
     this.berserkerFrenzyUntil = 0;
+    this.ancestralFuryUntil = 0;
     this.dragonTrailUntil = this.nextDragonEmber = 0;
     this.ancestralBurst = null;
     this.hunterMarks.clear();
@@ -1813,7 +1822,7 @@ export class GameEngine {
   private updatePlayer(dt: number, input: InputState) {
     const p = this.player;
     if (p.invuln > 0) p.invuln -= dt;
-    if (p.fireCooldown > 0) p.fireCooldown -= dt;
+    if (p.fireCooldown > 0) p.fireCooldown -= dt * (this.ancestralFury()?.fireRateMult ?? 1);
     if (p.dashCooldown > 0 && !p.isDashing) p.dashCooldown -= dt;
 
     const dashJustPressed = this.isPressed('dash') || this.tripleDash > 0;
@@ -1839,7 +1848,7 @@ export class GameEngine {
       }
     }
 
-    let speed = p.speed * p.speedMult;
+    let speed = p.speed * p.speedMult * (this.ancestralFury()?.speedMult ?? 1);
     if (p.isDashing) {
       speed *= 3.2;
       p.dashTime -= dt;
@@ -2421,12 +2430,14 @@ export class GameEngine {
       this.voidDashRift = null;
     }
     if (this.ancestralResonance?.evolution.hunter) this.hunterMarks.clear();
+    this.ancestralFuryUntil = 0;
     this.ancestralResonance = resonance;
     const { x, y } = this.player;
     if (resonance.evolution.dragon) {
       this.ancestralBurst = { x, y, start: this.worldTime, radius: resonance.evolution.dragon.blastRadius };
     } else {
-      spriteAtlas.spawnEffect(resonance.evolution.hunter ? 'impact_crit' : 'impact_dark', x, y, this.worldTime);
+      const effect = resonance.evolution.hunter ? 'impact_crit' : resonance.evolution.berserker ? 'impact_fire' : 'impact_dark';
+      spriteAtlas.spawnEffect(effect, x, y, this.worldTime);
     }
     this.burstJuice(x, y, resonance.color, 26, 1.5, .2);
     audio.play('levelup');
@@ -2439,8 +2450,12 @@ export class GameEngine {
     return this.berserkerWeapons.size >= 5 && p.hp > 0 && p.hp <= p.maxHp * BERSERKER_LOW_HP;
   }
 
+  private ancestralFury() {
+    return this.worldTime < this.ancestralFuryUntil ? this.ancestralResonance?.evolution.berserker : undefined;
+  }
+
   private attackDamageMult() {
-    const lowHp = this.hasBerserkerLowHp() ? BERSERKER_LOW_HP_DAMAGE_MULT : 1;
+    const lowHp = this.hasBerserkerLowHp() ? BERSERKER_LOW_HP_DAMAGE_MULT * (this.ancestralFury()?.lowHpDamageMult ?? 1) : 1;
     const frenzy = this.worldTime < this.berserkerFrenzyUntil ? BERSERKER_FRENZY_DAMAGE_MULT : 1;
     return this.player.damageMult * lowHp * frenzy;
   }
@@ -4296,6 +4311,9 @@ export class GameEngine {
     if (dragonForm) drawDragonHorns(ctx, p.x, p.y, ancestral);
     if (this.ancestralResonance?.evolution.hunter && p.hp > 0 && !blink) {
       drawHunterCrest(ctx, p.x, p.y, this.worldTime);
+    }
+    if (this.ancestralResonance?.evolution.berserker && p.hp > 0 && !blink) {
+      drawBerserkerFury(ctx, p.x, p.y, this.worldTime, !!this.ancestralFury());
     }
 
     if (p.hp > 0 && !blink) {
