@@ -1,0 +1,19 @@
+[
+  {
+    "id": "ancestral_dragon",
+    "name": "Dragón ancestral",
+    "description": "Evoluciona la definitiva del Dragón. La explosión gana alcance y daño, y el rastro de fuego dura más.",
+    "requires": {
+      "legacy": "dragon",
+      "pieces": 5,
+      "relicId": "relic_dragon_heart",
+      "petId": "pet_ember_dragon",
+      "bossId": "boss_dragon_2030"
+    },
+    "evolution": {
+      "blastRadius": 118,
+      "blastDamage": 35,
+      "trailSeconds": 5
+    }
+  }
+]

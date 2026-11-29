@@ -15,15 +15,12 @@ export function LegacyMark({ kind }: { kind: WeaponLegacyKind }) {
   return <span className={kind + '-mark'} aria-hidden="true" />;
 }
 
-export function LegacyProgress({ weapons, kind, ownedRelics }: {
+export function LegacyProgress({ weapons, kind }: {
   weapons: string[];
   kind: WeaponLegacyKind;
-  ownedRelics: string[];
 }) {
   const pieces = Math.min(weapons.length, 5);
   const { name, bonuses } = WEAPON_LEGACIES[kind];
-  const relic = LEGACY_RELICS.find(item => item.legacy === kind);
-  const relicState = relic && ownedRelics.includes(relic.id) ? 'Recogida' : pieces > 0 ? 'Puede aparecer' : 'Requiere un arma del legado';
   return <section className="dragon-legacy" data-kind={kind} aria-label={name}>
     <h3><LegacyMark kind={kind} /> {name} · {pieces}/5</h3>
     <p>{weapons.length ? weapons.map(id => getBaseWeapon(id).name).join(' · ') : 'Recoge armas distintas de este legado durante la partida.'}</p>
@@ -32,12 +29,21 @@ export function LegacyProgress({ weapons, kind, ownedRelics }: {
         <strong>{bonus.pieces} armas</strong> · {bonus.name}
       </li>)}
     </ul>
-    {relic && <div className="legacy-relic">
-      <img src={import.meta.env.BASE_URL + 'assets/sprites/objects/' + relic.id + '.png'} alt="" width={36} height={36} />
-      <div>
-        <strong>{relic.name}</strong> <small>{relicState}</small>
-        <p>{relic.description}</p>
-      </div>
-    </div>}
   </section>;
+}
+
+export function LegacyRelic({ relic, owned, eligible }: {
+  relic: (typeof LEGACY_RELICS)[number];
+  owned: boolean;
+  eligible: boolean;
+}) {
+  const state = owned ? 'Recogida' : eligible ? 'Puede aparecer' : 'Requiere un arma del legado';
+  return <article className="legacy-relic" data-state={owned ? 'owned' : eligible ? 'eligible' : 'locked'}>
+    <img src={import.meta.env.BASE_URL + 'assets/sprites/objects/' + relic.id + '.png'} alt="" width={48} height={48} />
+    <div>
+      <h3>{relic.name}</h3>
+      <p>{relic.description}</p>
+      <small>{state}</small>
+    </div>
+  </article>;
 }
