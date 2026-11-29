@@ -6,6 +6,7 @@ import { PetPortrait } from './components/PetPortrait';
 import { TouchJoystick } from './components/TouchJoystick';
 import { BusLobby, type BusService } from './components/BusLobby';
 import { BusCasino } from './components/BusCasino';
+import { getLegacyRelic } from './content/items';
 import { DragonMark, LegacyMark, LegacyProgress, VoidMark } from './components/DragonLegacy';
 import { DEFAULT_ULTIMATE_ENERGY_COST, getWeaponLegacyKind, WEAPON_LEGACIES } from './content/weaponLegacies';
 import { CHARACTERS, getCharacter, getCharactersByFaction, factionColor, factionName, formatPassiveMod } from './content/characters';
@@ -161,12 +162,12 @@ function BuildPanel({ build }: { build: BuildStats }) {
         </div>
 
         <div className="build-column build-loadout-column" hidden={section !== 'loadout'}>
-          <LegacyProgress kind="dragon" weapons={build.dragonWeapons} />
-          <LegacyProgress kind="void" weapons={build.voidWeapons} />
-          <LegacyProgress kind="hunter" weapons={build.hunterWeapons} />
-          <LegacyProgress kind="berserker" weapons={build.berserkerWeapons} />
-          <LegacyProgress kind="arcane" weapons={build.arcaneWeapons} />
-          <LegacyProgress kind="colossus" weapons={build.colossusWeapons} />
+          <LegacyProgress kind="dragon" weapons={build.dragonWeapons} ownedRelics={build.legacyRelics} />
+          <LegacyProgress kind="void" weapons={build.voidWeapons} ownedRelics={build.legacyRelics} />
+          <LegacyProgress kind="hunter" weapons={build.hunterWeapons} ownedRelics={build.legacyRelics} />
+          <LegacyProgress kind="berserker" weapons={build.berserkerWeapons} ownedRelics={build.legacyRelics} />
+          <LegacyProgress kind="arcane" weapons={build.arcaneWeapons} ownedRelics={build.legacyRelics} />
+          <LegacyProgress kind="colossus" weapons={build.colossusWeapons} ownedRelics={build.legacyRelics} />
           <ColossusProtection build={build} />
           <div className="build-section build-weapon-section" style={{ marginBottom: 14, padding: '10px 12px', background: 'rgba(255,204,0,0.08)', border: '1px solid rgba(255,204,0,0.25)', borderRadius: 4 }}>
             <div style={{ fontWeight: 800, color: build.weaponColor, marginBottom: 6 }}>ARMA EQUIPADA</div>
@@ -326,6 +327,9 @@ function RunLoadout({ build }: { build: BuildStats }) {
         {build.reserveWeaponName && <p>Reserva · {build.reserveWeaponName}</p>}
         <p>{Math.round(build.weaponDamage * build.damageMult)} daño · {build.armor} armadura</p>
         <ColossusProtection build={build} />
+        {build.legacyRelics.length > 0 && (
+          <p>Reliquias · {build.legacyRelics.map(id => getLegacyRelic(id)?.name).join(' · ')}</p>
+        )}
         {build.equippedItems.length > 0 && (
           <ul>{build.equippedItems.map(item => <li key={item.slot}>{item.name}</li>)}</ul>
         )}

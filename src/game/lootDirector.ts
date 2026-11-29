@@ -8,7 +8,7 @@ import {
   type AffixDef,
 } from '../content/weapons';
 import { SET_DEFS, type EquipSlot } from '../content/equipment';
-import { ITEMS } from '../content/items';
+import { ITEMS, type ItemDef } from '../content/items';
 import type { RunDirector } from './runDirector';
 import type { BiomeDef } from '../content/biomes';
 import { runRandom } from './random';
@@ -20,6 +20,7 @@ export interface LootTableDef {
   categories: Partial<Record<LootCategory, number>>;
   qualityBias: Partial<Record<Rarity, number>>;
   allowLegendary: boolean;
+  legacyRelicChance?: number;
 }
 
 export const LOOT_TABLES: LootTableDef[] = [
@@ -30,13 +31,13 @@ export const LOOT_TABLES: LootTableDef[] = [
     allowLegendary: false,
   },
   {
-    id: 'enemy_miniboss',
+    id: 'enemy_miniboss', legacyRelicChance: .10,
     categories: { gold: 40, heal: 15, shield: 10, weapon: 18, equipment: 15, relic: 8, nothing: 2 },
     qualityBias: { common: 0.6, uncommon: 1, rare: 1.2, epic: 0.8, legendary: 0.15 },
     allowLegendary: true,
   },
   {
-    id: 'enemy_boss',
+    id: 'enemy_boss', legacyRelicChance: .25,
     categories: { gold: 20, heal: 15, shield: 12, weapon: 26, equipment: 24, relic: 10, nothing: 3 },
     qualityBias: { common: 0.2, uncommon: 0.8, rare: 1.3, epic: 1.4, legendary: 1.0 },
     allowLegendary: true,
@@ -48,13 +49,13 @@ export const LOOT_TABLES: LootTableDef[] = [
     allowLegendary: false,
   },
   {
-    id: 'chest_rare',
+    id: 'chest_rare', legacyRelicChance: .20,
     categories: { heal: 10, shield: 10, weapon: 35, equipment: 45, relic: 15 },
     qualityBias: { common: 0.4, uncommon: 1, rare: 1.3, epic: 0.9, legendary: 0.3 },
     allowLegendary: true,
   },
   {
-    id: 'chest_legendary',
+    id: 'chest_legendary', legacyRelicChance: .30,
     categories: { weapon: 45, equipment: 55, relic: 20 },
     qualityBias: { common: 0, uncommon: 0.4, rare: 1, epic: 1.5, legendary: 1.2 },
     allowLegendary: true,
@@ -318,7 +319,13 @@ export function pickDirectedItem(
   ctx: BuildContext,
   mem: LootMemory,
   runDirector?: RunDirector,
+  eligibleLegacyRelics: readonly ItemDef[] = [],
 ): { itemId: string; rarity: Rarity } {
+  if (table.legacyRelicChance && eligibleLegacyRelics.length > 0 && runRandom.next('loot') < table.legacyRelicChance) {
+    const relic = eligibleLegacyRelics[runRandom.int('loot', eligibleLegacyRelics.length)];
+    mem.rememberItem(relic.id);
+    return { itemId: relic.id, rarity: relic.rarity };
+  }
   const rarity = rollDirectedQuality(table, ctx, runDirector);
 
   let pool = ITEMS.filter((it) => it.rarity === rarity);

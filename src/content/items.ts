@@ -1,5 +1,6 @@
 import type { Rarity } from './weapons';
 import { runRandom } from '../game/random';
+import { WEAPON_LEGACIES, type WeaponLegacyKind } from './weaponLegacies';
 
 export type StatId =
   | 'maxHp'
@@ -15,7 +16,10 @@ export type StatId =
   | 'lifesteal'
   | 'dashCooldown'
   | 'shield'
-  | 'explosionRadius';
+  | 'explosionRadius'
+  | 'burnDpsMult'
+  | 'critDamageMult'
+  | 'energyRegen';
 
 export interface StatMod {
   stat: StatId;
@@ -206,8 +210,50 @@ export const ITEMS: ItemDef[] = [
   },
 ];
 
+const LEGACY_RELIC_DEFS: Record<WeaponLegacyKind, Omit<ItemDef, 'icon' | 'color' | 'rarity'>> = {
+  dragon: {
+    id: 'relic_dragon_heart', name: 'Corazón del Dragón',
+    description: '+12 % de daño base y +30 % de daño de quemadura.',
+    mods: [{ stat: 'damageMult', op: 'mult', value: .12 }, { stat: 'burnDpsMult', op: 'mult', value: .3 }],
+  },
+  void: {
+    id: 'relic_void_shard', name: 'Fragmento del Vacío',
+    description: '+1 de perforación y 0,12 s menos de recarga del dash.',
+    mods: [{ stat: 'pierce', op: 'add', value: 1 }, { stat: 'dashCooldown', op: 'add', value: -.12 }],
+  },
+  hunter: {
+    id: 'relic_hunter_seal', name: 'Sello del Cazador',
+    description: '+8 puntos de probabilidad de crítico y +0,25 al multiplicador de daño crítico.',
+    mods: [{ stat: 'critChance', op: 'add', value: .08 }, { stat: 'critDamageMult', op: 'add', value: .25 }],
+  },
+  berserker: {
+    id: 'relic_berserker_fang', name: 'Colmillo del Berserker',
+    description: '+16 % de daño base y +10 % de velocidad de movimiento base.',
+    mods: [{ stat: 'damageMult', op: 'mult', value: .16 }, { stat: 'speed', op: 'mult', value: .1 }],
+  },
+  arcane: {
+    id: 'relic_arcane_prism', name: 'Prisma Arcano',
+    description: '+0,25 de energía regenerada por segundo y +10 % de cadencia base.',
+    mods: [{ stat: 'energyRegen', op: 'add', value: .25 }, { stat: 'fireRateMult', op: 'mult', value: .1 }],
+  },
+  colossus: {
+    id: 'relic_colossus_core', name: 'Núcleo del Coloso',
+    description: '+15 de vida máxima base, +2 de armadura base y capacidad para una carga más de escudo.',
+    mods: [{ stat: 'maxHp', op: 'add', value: 15 }, { stat: 'armor', op: 'add', value: 2 }, { stat: 'shield', op: 'add', value: 1 }],
+  },
+};
+
+export const LEGACY_RELICS = (Object.keys(LEGACY_RELIC_DEFS) as WeaponLegacyKind[]).map(kind => ({
+  ...LEGACY_RELIC_DEFS[kind], legacy: kind, color: WEAPON_LEGACIES[kind].color, rarity: 'epic' as const, icon: '',
+}));
+const legacyRelicsById = new Map<string, (typeof LEGACY_RELICS)[number]>(LEGACY_RELICS.map(item => [item.id, item]));
+
+export function getLegacyRelic(id: string) {
+  return legacyRelicsById.get(id);
+}
+
 export function getItem(id: string): ItemDef {
-  return ITEMS.find((it) => it.id === id) ?? ITEMS[0];
+  return getLegacyRelic(id) ?? ITEMS.find((it) => it.id === id) ?? ITEMS[0];
 }
 
 const RARITY_WEIGHTS: Record<Rarity, number> = {
