@@ -49,5 +49,26 @@
         }
       }
     }
+  },
+  {
+    "id": "ancestral_hunter",
+    "name": "Cazador ancestral",
+    "description": "La definitiva marca hasta cuatro enemigos de la sala durante 6 s. El primer impacto crítico contra cada uno consume su marca e inflige un 45 % más de daño.",
+    "color": "#d2ed9f",
+    "requires": {
+      "legacy": "hunter",
+      "pieces": 5,
+      "relicId": "relic_hunter_seal",
+      "petId": "pet_savant_owl",
+      "bossId": "boss_ojo_zoco"
+    },
+    "evolution": {
+      "hunter": {
+        "markRadius": 240,
+        "targetCount": 4,
+        "markSeconds": 6,
+        "criticalDamageMult": 1.45
+      }
+    }
   }
 ]
