@@ -136,7 +136,11 @@ const PAUSE_SECTIONS = [
 ] as const;
 type PauseSection = (typeof PAUSE_SECTIONS)[number][0];
 
-function BuildPanel({ build, section }: { build: BuildStats; section: PauseSection }) {
+function BuildPanel({ build, section, onSelectResonance }: {
+  build: BuildStats;
+  section: PauseSection;
+  onSelectResonance: (id: string) => void;
+}) {
   type SlotKey = 'helm' | 'chest' | 'pants' | 'boots';
   const legacyWeapons = {
     dragon: build.dragonWeapons, void: build.voidWeapons, hunter: build.hunterWeapons,
@@ -180,13 +184,15 @@ function BuildPanel({ build, section }: { build: BuildStats; section: PauseSecti
         </div>
 
         <div className="pause-catalog" hidden={section !== 'resonances'}>
+          <p className="resonance-instructions">Puedes activar una resonancia a la vez y cambiarla desde Pausa.</p>
           {ANCESTRAL_RESONANCES.map(({ id, name, description, requires }) => {
             const pieces = Math.min(requires.pieces, legacyWeapons[requires.legacy].length);
             const active = build.ancestralResonanceId === id;
+            const available = build.availableResonanceIds.includes(id);
             const requirements = [
               { label: WEAPON_LEGACIES[requires.legacy].name + ' · ' + pieces + '/' + requires.pieces, met: pieces >= requires.pieces },
               { label: getLegacyRelic(requires.relicId)?.name, met: build.legacyRelics.includes(requires.relicId) },
-              { label: getPet(requires.petId)?.name + ' equipado', met: build.resonancePetId === requires.petId },
+              { label: 'Tener ' + getPet(requires.petId)?.name + ' en la colección', met: build.resonanceOwnedPets.includes(requires.petId) },
               { label: 'Derrotar a ' + getEnemy(requires.bossId)?.name, met: build.resonanceBosses.includes(requires.bossId) },
             ];
             return <article key={id} className="run-resonance" data-active={active}>
@@ -196,7 +202,11 @@ function BuildPanel({ build, section }: { build: BuildStats; section: PauseSecti
                 <span className={met ? 'status-mark is-active' : 'status-mark'} aria-hidden="true" />
                 {label} <small>{met ? 'Cumplido' : 'Pendiente'}</small>
               </li>)}</ul>
-              {active && <strong>Activa durante esta partida</strong>}
+              <button type="button" className={'menu-btn' + (active ? ' primary' : '')}
+                aria-label={active ? name + ' activa' : 'Activar ' + name}
+                aria-pressed={active} disabled={active || !available} onClick={() => onSelectResonance(id)}>
+                {active ? 'Activa' : available ? 'Activar' : 'Bloqueada'}
+              </button>
             </article>;
           })}
         </div>
@@ -643,7 +653,8 @@ export default function App() {
     runIdRef.current = new Date().toISOString();
     const engine = engineRef.current;
     if (engine) {
-      engine.start(selectedChar, save.upgrades, save.bindings, save.equippedPet, seedInput.trim() || undefined, save.activeAscension, save.assistMode);
+      const ownedPets = Object.keys(save.pets).filter(id => save.pets[id]);
+      engine.start(selectedChar, save.upgrades, save.bindings, save.equippedPet, seedInput.trim() || undefined, save.activeAscension, save.assistMode, ownedPets);
       const { mapNumber, biomeName } = engine.getStats();
       mapShown.current = mapNumber;
       engine.pause();
@@ -651,7 +662,7 @@ export default function App() {
     }
     setSeedInput('');
     setEndResult(null); setSkillChoices([]); setScreen('playing');
-  }, [selectedChar, save.upgrades, save.bindings, save.equippedPet, save.activeAscension, save.assistMode, save.armory, save.bestiary, save.highestAscension, save.highScores, seedInput]);
+  }, [selectedChar, save.upgrades, save.bindings, save.equippedPet, save.activeAscension, save.assistMode, save.armory, save.bestiary, save.highestAscension, save.highScores, save.pets, seedInput]);
 
   const playFromMenu = () => {
     if (window.matchMedia('(hover: none) and (pointer: coarse)').matches &&
@@ -1459,7 +1470,8 @@ export default function App() {
                         <button type="button" onClick={() => navigator.clipboard.writeText(String(engineRef.current?.getRunSeed()))}>Copiar</button>
                       </p>
                     </div>
-                  ) : stats.build && <BuildPanel build={stats.build} section={pauseSection} />}
+                  ) : stats.build && <BuildPanel build={stats.build} section={pauseSection}
+                    onSelectResonance={id => engineRef.current?.selectAncestralResonance(id)} />}
                 </section>
               </div>
 

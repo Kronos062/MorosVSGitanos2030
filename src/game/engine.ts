@@ -36,7 +36,7 @@ import {
   type BuildContext,
 } from './lootDirector';
 import { getItem, getLegacyRelic, LEGACY_RELICS } from '../content/items';
-import { findAncestralResonance, type AncestralResonance } from '../content/ancestralResonances';
+import { availableAncestralResonances, type AncestralResonance } from '../content/ancestralResonances';
 import {
   getEquipment,
   generateEquipment,
@@ -224,6 +224,7 @@ export class GameEngine {
   private colossusWeapons = new Set<string>();
   private collectedLegacyRelics = new Set<string>();
   private defeatedResonanceBosses = new Set<string>();
+  private resonanceOwnedPets = new Set<string>();
   private ancestralResonance: AncestralResonance | undefined;
   private ancestralBurst: { x: number; y: number; start: number; radius: number } | null = null;
   private colossusShieldCooldown = 0;
@@ -521,12 +522,15 @@ export class GameEngine {
     seed?: number | string,
     ascensionLevel = 0,
     assistMode = false,
+    ownedPetIds: readonly string[] = [],
   ) {
     this.characterId = characterId;
     this.upgrades = upgrades;
     this.assistMode = assistMode;
     if (bindings) this.bindings = { ...bindings };
     this.equippedPetId = petId ?? null;
+    this.resonanceOwnedPets = new Set(ownedPetIds);
+    if (this.equippedPetId) this.resonanceOwnedPets.add(this.equippedPetId);
     this.ascensionLevel = ascensionLevel;
     this.runSeed = runRandom.setSeed(seed ?? createRunSeed());
     this.resetRun();
@@ -782,7 +786,8 @@ export class GameEngine {
       legacyRelics: [...this.collectedLegacyRelics],
       ancestralResonanceId: this.ancestralResonance?.id ?? null,
       resonanceBosses: [...this.defeatedResonanceBosses],
-      resonancePetId: this.equippedPetId,
+      resonanceOwnedPets: [...this.resonanceOwnedPets],
+      availableResonanceIds: this.availableResonances().map(resonance => resonance.id),
       upgrades: this.acquiredSkills.filter(skill => !this.collectedLegacyRelics.has(skill.id)).map(skill => skill.name),
     };
   }
@@ -2365,18 +2370,30 @@ export class GameEngine {
     const weapon = getWeapon(this.player.weaponId);
     if (this.voidWeapons.size >= 3 && weapon.projectileSpeed > 0 && !weapon.tags.includes('melee')) this.player.pierceBonus += 2;
     this.applyStatBalance();
-    this.tryAwakenResonance();
   }
 
-  private tryAwakenResonance() {
-    if (this.ancestralResonance) return;
-    const resonance = findAncestralResonance(
+  private availableResonances() {
+    return availableAncestralResonances(
       legacy => this.getLegacyWeapons(legacy).size,
       this.collectedLegacyRelics,
-      this.equippedPetId,
+      this.resonanceOwnedPets,
       this.defeatedResonanceBosses,
     );
-    if (!resonance) return;
+  }
+
+  selectAncestralResonance(id: string) {
+    if (this.running || this.ended || !this.player || this.ancestralResonance?.id === id) return false;
+    const resonance = this.availableResonances().find(entry => entry.id === id);
+    if (!resonance) return false;
+
+    if (this.ancestralResonance?.evolution.dragon) {
+      this.dragonTrailUntil = 0;
+      this.ancestralBurst = null;
+    }
+    if (this.ancestralResonance?.evolution.void) {
+      if (this.voidRift && this.voidRift.pullSpeed > 0) this.voidRift = null;
+      this.voidDashRift = null;
+    }
     this.ancestralResonance = resonance;
     const { x, y } = this.player;
     if (resonance.evolution.dragon) {
@@ -2386,6 +2403,8 @@ export class GameEngine {
     }
     this.burstJuice(x, y, resonance.color, 26, 1.5, .2);
     audio.play('levelup');
+    this.pushStats();
+    return true;
   }
 
   private hasBerserkerLowHp() {
@@ -3128,7 +3147,6 @@ export class GameEngine {
       this.enemyDirector.onBossDefeated();
       this.runDirector.onBossDefeated(e.defId);
       this.defeatedResonanceBosses.add(e.defId);
-      this.tryAwakenResonance();
     }
     const gain = Math.floor(e.score * this.comboMultiplier());
     this.score += gain;

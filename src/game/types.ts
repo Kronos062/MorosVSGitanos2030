@@ -430,7 +430,8 @@ export interface BuildStats {
   legacyRelics: string[];
   ancestralResonanceId: string | null;
   resonanceBosses: string[];
-  resonancePetId: string | null;
+  resonanceOwnedPets: string[];
+  availableResonanceIds: string[];
   upgrades: string[];
 }
 
