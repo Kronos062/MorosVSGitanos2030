@@ -5,6 +5,8 @@ import { spriteAtlas } from './sprites/spriteAtlas';
 import { drawHostileShot, drawRoomDoors } from './sprites/roomDoors';
 import { drawDragonHorns, drawDragonWings } from './sprites/dragonLegacy';
 import {
+  ARCANE_COLOR, ARCANE_ECHO_CHANCE, ARCANE_ECHO_DAMAGE_MULT, ARCANE_EFFECT_DURATION_MULT,
+  ARCANE_ENERGY_REGEN, ARCANE_ULTIMATE_ENERGY_COST, DEFAULT_ULTIMATE_ENERGY_COST, isArcaneWeapon,
   BERSERKER_COLOR, BERSERKER_DAMAGE_MULT, BERSERKER_FRENZY_DAMAGE_MULT, BERSERKER_FRENZY_DURATION,
   BERSERKER_LOW_HP, BERSERKER_LOW_HP_DAMAGE_MULT, BERSERKER_SPEED_MULT, BERSERKER_ULTIMATE_DURATION_MULT,
   DRAGON_COLOR, HUNTER_COLOR, HUNTER_CRIT_CHANCE, HUNTER_CRIT_DAMAGE, HUNTER_ULTIMATE_REFUND,
@@ -204,26 +206,36 @@ export class GameEngine {
   private voidWeapons = new Set<string>();
   private hunterWeapons = new Set<string>();
   private berserkerWeapons = new Set<string>();
+  private arcaneWeapons = new Set<string>();
   private berserkerRoomCarry = false;
   private berserkerFrenzyUntil = 0;
   private voidRift: { x: number; y: number; next: number; expires: number } | null = null;
   private voidWave: { x: number; y: number; time: number } | null = null;
 
+  private ultimateEnergyCost() {
+    if (this.characterId === 'patriarca') return 0;
+    return this.arcaneWeapons.size >= 2 ? ARCANE_ULTIMATE_ENERGY_COST : DEFAULT_ULTIMATE_ENERGY_COST;
+  }
+
+  private arcaneEffectDurationMult() {
+    return this.arcaneWeapons.size >= 4 ? ARCANE_EFFECT_DURATION_MULT : 1;
+  }
+
   private activateUltimate() {
     const p = this.player;
     if (this.ultimateCooldown > 0 || p.isDashing || this.inCorridor || this.isPlayerInCorridor()) return;
     const id = this.characterId;
+    const energyCost = this.ultimateEnergyCost();
+    if (this.energy < energyCost) return;
     if (id === 'patriarca') this.energy = getCharacter(id).energy;
-    else {
-      if (this.energy < 25) return;
-      this.energy -= 25;
-    }
+    else this.energy -= energyCost;
     this.ultimateCooldown = 60;
     const extended = this.berserkerWeapons.size >= 4;
-    const durationMult = extended ? BERSERKER_ULTIMATE_DURATION_MULT : 1;
+    const arcaneDuration = this.arcaneEffectDurationMult();
+    const durationMult = (extended ? BERSERKER_ULTIMATE_DURATION_MULT : 1) * arcaneDuration;
     const charges = extended ? 4 : 3;
     if (extended && (id === 'ziryab' || id === 'alhambra' || id === 'patriarca')) {
-      this.berserkerFrenzyUntil = this.worldTime + BERSERKER_FRENZY_DURATION;
+      this.berserkerFrenzyUntil = this.worldTime + BERSERKER_FRENZY_DURATION * arcaneDuration;
     }
     switch (id) {
       case 'bronce': case 'tariq': this.ultimateShield = charges; break;
@@ -561,7 +573,8 @@ export class GameEngine {
       level: this.player.level,
       xp: this.player.xp,
       xpToNext: this.player.xpToNext,
-      ultimateCooldown: this.ultimateCooldown, energy: this.energy, maxEnergy: getCharacter(this.characterId).energy, ultimateShield: this.ultimateShield,
+      ultimateCooldown: this.ultimateCooldown, ultimateEnergyCost: this.ultimateEnergyCost(),
+      energy: this.energy, maxEnergy: getCharacter(this.characterId).energy, ultimateShield: this.ultimateShield,
       dashPct: 1 - this.player.dashCooldown / this.player.dashCooldownMax,
       score: this.score,
       wave: this.roomCombatActive ? this.roomWave : this.wave,
@@ -731,6 +744,7 @@ export class GameEngine {
       voidWeapons: [...this.voidWeapons],
       hunterWeapons: [...this.hunterWeapons],
       berserkerWeapons: [...this.berserkerWeapons],
+      arcaneWeapons: [...this.arcaneWeapons],
       berserkerRage: this.hasBerserkerLowHp() || this.worldTime < this.berserkerFrenzyUntil,
       upgrades: this.acquiredSkills.map(skill => skill.name),
     };
@@ -1503,6 +1517,7 @@ export class GameEngine {
     this.voidWeapons.clear();
     this.hunterWeapons.clear();
     this.berserkerWeapons.clear();
+    this.arcaneWeapons.clear();
     this.runSeed = runRandom.getSeed();
     this.lootMemory.reset();
     this.enemyDirector.reset();
@@ -1683,7 +1698,8 @@ export class GameEngine {
     this.worldTime += dt;
     this.ultimateCooldown = Math.max(0,this.ultimateCooldown-dt);
     this.stealth = Math.max(0,this.stealth-dt);
-    this.energy = Math.min(getCharacter(this.characterId).energy,this.energy+dt*0.25);
+    const energyRegen = this.arcaneWeapons.size >= 3 ? ARCANE_ENERGY_REGEN : .25;
+    this.energy = Math.min(getCharacter(this.characterId).energy, this.energy + dt * energyRegen);
     if (this.isPressed('ultimate')) this.activateUltimate();
     if (this.isPressed('swapWeapon')) this.swapWeapon();
     this.runDirector.update(this.buildRunTelemetry());
@@ -2418,6 +2434,10 @@ export class GameEngine {
     const effectiveSpread = w.spread * p.spreadMult;
 
     this.spawnVolley(p, w, baseAngle, effectiveSpread);
+    if (this.arcaneWeapons.size >= 5 && isArcaneWeapon(w.baseId) && runRandom.next('combat') < ARCANE_ECHO_CHANCE) {
+      this.spawnVolley(p, w, baseAngle, effectiveSpread, true);
+      this.burst(p.x, p.y, ARCANE_COLOR, 8);
+    }
     if (this.dragonWeapons.size >= 5) {
       const x = Math.cos(baseAngle);
       const y = Math.sin(baseAngle);
@@ -2455,9 +2475,12 @@ export class GameEngine {
     }
   }
 
-  private spawnVolley(p: PlayerState, w: ReturnType<typeof getWeapon>, baseAngle: number, effectiveSpread: number) {
+  private spawnVolley(p: PlayerState, w: ReturnType<typeof getWeapon>, baseAngle: number, effectiveSpread: number, arcaneEcho = false) {
     const count = w.count + p.countBonus;
-    const damageMult = this.attackDamageMult();
+    const damageMult = this.attackDamageMult() * (arcaneEcho ? ARCANE_ECHO_DAMAGE_MULT : 1);
+    const offset = arcaneEcho ? 8 : 0;
+    const originX = p.x - Math.sin(baseAngle) * offset;
+    const originY = p.y + Math.cos(baseAngle) * offset;
     const half = (count - 1) / 2;
     const dragonBurn = !w.element && this.dragonWeapons.size >= 3 && isDragonWeapon(w.baseId);
     const voidRange = this.voidWeapons.size >= 2 && w.projectileSpeed > 0 && !w.tags.includes('melee') ? 1.2 : 1;
@@ -2472,8 +2495,8 @@ export class GameEngine {
       const size = (w.projectileSize + p.projectileSizeBonus + (crit ? 2 : 0)) * (w.sizeMult ?? 1);
       this.projectiles.push({
         id: this.nextId++,
-        x: p.x + Math.cos(ang) * 18,
-        y: p.y + Math.sin(ang) * 18,
+        x: originX + Math.cos(ang) * 18,
+        y: originY + Math.sin(ang) * 18,
         vx: Math.cos(ang) * w.projectileSpeed,
         vy: Math.sin(ang) * w.projectileSpeed,
         damage: dmg,
@@ -2493,6 +2516,7 @@ export class GameEngine {
         _chain: w.chain,
         _chainChance: w.chainChance,
         _isCrit: crit,
+        arcaneEcho,
       });
     }
   }
@@ -2546,31 +2570,32 @@ export class GameEngine {
       pr._element &&
       (pr._elementChance === undefined || runRandom.next('combat') < pr._elementChance)
     ) {
-      const elemSyn = pr._element ? this.getElementSynergyMult(pr._element) : 1;
+      const elemSyn = this.getElementSynergyMult(pr._element);
+      const duration = elemSyn * this.arcaneEffectDurationMult();
       switch (pr._element) {
         case 'fire':
         case 'radiant':
-          e.burnTimer = 3 * elemSyn;
+          e.burnTimer = 3 * duration;
           e.burnDps = Math.max(2, pr.damage * 0.2 * elemSyn) * (1 + (this.player?.burnDpsMult ?? 1) - 1);
           break;
         case 'toxic':
         case 'dark':
-          e.poisonTimer = 4 * elemSyn;
+          e.poisonTimer = 4 * duration;
           e.poisonDps = Math.max(2, pr.damage * 0.15 * elemSyn) * (1 + (this.player?.poisonDpsMult ?? 1) - 1);
           break;
         case 'bleed':
-          e.bleedTimer = 3 * elemSyn;
+          e.bleedTimer = 3 * duration;
           e.bleedDps = Math.max(2, pr.damage * 0.12 * elemSyn);
           break;
         case 'ice':
-          e.slowTimer = 2.5 * elemSyn;
+          e.slowTimer = 2.5 * duration;
           break;
         case 'electric':
           break;
       }
     }
     if (pr._isCrit && this.acquiredSkills.some((s) => s.id === 'skill_bleed_crit')) {
-      e.bleedTimer = 3;
+      e.bleedTimer = 3 * this.arcaneEffectDurationMult();
       e.bleedDps = Math.max(2, pr.damage * 0.12);
     }
     if (
@@ -3043,7 +3068,8 @@ export class GameEngine {
     if (kind === 'dragon') return this.dragonWeapons;
     if (kind === 'void') return this.voidWeapons;
     if (kind === 'hunter') return this.hunterWeapons;
-    return this.berserkerWeapons;
+    if (kind === 'berserker') return this.berserkerWeapons;
+    return this.arcaneWeapons;
   }
 
   private weaponPickupLabel(id?: string) {
@@ -3397,7 +3423,7 @@ export class GameEngine {
       audio.play('pickup');
       if (kind && ledger && ledger.size > previousPieces && ledger.size <= 5) {
         this.burst(p.x, p.y, WEAPON_LEGACIES[kind].color, 12);
-        const effect = kind === 'void' ? 'impact_dark' : kind === 'hunter' ? 'impact_crit' : 'impact_fire';
+        const effect = kind === 'arcane' ? 'impact_ice' : kind === 'void' ? 'impact_dark' : kind === 'hunter' ? 'impact_crit' : 'impact_fire';
         spriteAtlas.spawnEffect(effect, p.x, p.y, this.worldTime);
         if (ledger.size >= 2) audio.play('levelup');
       }
@@ -3949,6 +3975,19 @@ export class GameEngine {
     for (const pr of this.projectiles) {
       if (pr.owner === 'enemy') {
         drawHostileShot(ctx, pr.x, pr.y, pr.size, pr.color);
+        continue;
+      }
+      if (pr.arcaneEcho) {
+        const x = Math.round(pr.x);
+        const y = Math.round(pr.y);
+        ctx.fillStyle = '#214653';
+        ctx.fillRect(x - 4, y - 2, 9, 5);
+        ctx.fillRect(x - 2, y - 4, 5, 9);
+        ctx.fillStyle = ARCANE_COLOR;
+        ctx.fillRect(x - 3, y - 1, 7, 3);
+        ctx.fillRect(x - 1, y - 3, 3, 7);
+        ctx.fillStyle = pr._isCrit ? '#fff1ac' : '#e7fff3';
+        ctx.fillRect(x - 1, y - 1, 3, 3);
         continue;
       }
       if (pr.hunterFollowUp) {

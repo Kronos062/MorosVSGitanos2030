@@ -7,7 +7,7 @@ import { TouchJoystick } from './components/TouchJoystick';
 import { BusLobby, type BusService } from './components/BusLobby';
 import { BusCasino } from './components/BusCasino';
 import { DragonMark, LegacyMark, LegacyProgress, VoidMark } from './components/DragonLegacy';
-import { getWeaponLegacyKind, WEAPON_LEGACIES } from './content/weaponLegacies';
+import { DEFAULT_ULTIMATE_ENERGY_COST, getWeaponLegacyKind, WEAPON_LEGACIES } from './content/weaponLegacies';
 import { CHARACTERS, getCharacter, getCharactersByFaction, factionColor, factionName, formatPassiveMod } from './content/characters';
 import type { Faction } from './content/characters';
 import { getBaseWeapon, RARITY_COLORS, WEAPON_BASES } from './content/weapons';
@@ -165,6 +165,7 @@ function BuildPanel({ build }: { build: BuildStats }) {
           <LegacyProgress kind="void" weapons={build.voidWeapons} />
           <LegacyProgress kind="hunter" weapons={build.hunterWeapons} />
           <LegacyProgress kind="berserker" weapons={build.berserkerWeapons} />
+          <LegacyProgress kind="arcane" weapons={build.arcaneWeapons} />
           <div className="build-section build-weapon-section" style={{ marginBottom: 14, padding: '10px 12px', background: 'rgba(255,204,0,0.08)', border: '1px solid rgba(255,204,0,0.25)', borderRadius: 4 }}>
             <div style={{ fontWeight: 800, color: build.weaponColor, marginBottom: 6 }}>ARMA EQUIPADA</div>
             <div><strong style={{ color: RARITY_COLORS[build.weaponRarity as keyof typeof RARITY_COLORS] ?? build.weaponColor }}>{build.weaponName}</strong> <span style={{fontSize:'0.7rem', color:'#8891b8'}}>{build.weaponRarity.toUpperCase()}</span></div>
@@ -306,7 +307,8 @@ function RunLoadout({ build }: { build: BuildStats }) {
         <span className="dragon-badge"> · <DragonMark /> {Math.min(5, build.dragonWeapons.length)}/5</span>}
         {build.voidWeapons.length > 0 && <span className="void-badge"> · <VoidMark /> {Math.min(5, build.voidWeapons.length)}/5</span>}
         {build.hunterWeapons.length > 0 && <span className="hunter-badge"> · <LegacyMark kind="hunter" /> {Math.min(5, build.hunterWeapons.length)}/5</span>}
-        {build.berserkerWeapons.length > 0 && <span className="berserker-badge"> · <LegacyMark kind="berserker" /> {Math.min(5, build.berserkerWeapons.length)}/5{build.berserkerRage && ' Furia'}</span>}</summary>
+        {build.berserkerWeapons.length > 0 && <span className="berserker-badge"> · <LegacyMark kind="berserker" /> {Math.min(5, build.berserkerWeapons.length)}/5{build.berserkerRage && ' Furia'}</span>}
+        {build.arcaneWeapons.length > 0 && <span className="arcane-badge" title="Legado Arcano"> · <LegacyMark kind="arcane" /> {Math.min(5, build.arcaneWeapons.length)}/5</span>}</summary>
       <div className="run-loadout-body">
         <strong style={{ color: build.weaponColor }}>{build.weaponName}</strong>
         {build.reserveWeaponName && <p>Reserva · {build.reserveWeaponName}</p>}
@@ -686,11 +688,12 @@ export default function App() {
       ? { name: `Elegir objeto (${stats.stackedPickupCount})`, color: '#ffe14a' }
       : stats.weaponPrompt ?? stats.itemPrompt);
   const ultimateCooldown = stats.ultimateCooldown ?? 0;
-  const ultimateNeedsEnergy = selectedChar !== 'patriarca' && (stats.energy ?? 0) < 25;
+  const ultimateEnergyCost = stats.ultimateEnergyCost ?? (selectedChar === 'patriarca' ? 0 : DEFAULT_ULTIMATE_ENERGY_COST);
+  const ultimateNeedsEnergy = (stats.energy ?? 0) < ultimateEnergyCost;
   const ultimateReady = ultimateCooldown <= 0 && !ultimateNeedsEnergy;
   const ultimateTouchLabel = ultimateCooldown > 0
     ? `${Math.ceil(ultimateCooldown)} s`
-    : ultimateNeedsEnergy ? `Energía ${Math.floor(stats.energy ?? 0)}` : 'Ultimate';
+    : ultimateNeedsEnergy ? `EN ${Math.floor(stats.energy ?? 0)}/${ultimateEnergyCost}` : 'Ultimate';
   const dashReady = stats.dashPct >= 1;
   const eventPortrait = eventData ? eventNpcPortrait(eventData.instance.id) : undefined;
 

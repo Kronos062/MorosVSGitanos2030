@@ -29,6 +29,7 @@ export interface Projectile {
   /** Set when this projectile is a critical hit — used by the bleed skill. */
   _isCrit?: boolean;
   hunterFollowUp?: boolean;
+  arcaneEcho?: boolean;
 }
 
 export interface EnemyEntity {
@@ -294,6 +295,7 @@ export interface GameStats {
   xpToNext: number;
   dashPct: number;
   ultimateCooldown?: number;
+  ultimateEnergyCost?: number;
   energy?: number;
   maxEnergy?: number;
   ultimateShield?: number;
@@ -419,6 +421,7 @@ export interface BuildStats {
   voidWeapons: string[];
   hunterWeapons: string[];
   berserkerWeapons: string[];
+  arcaneWeapons: string[];
   berserkerRage: boolean;
   upgrades: string[];
 }
