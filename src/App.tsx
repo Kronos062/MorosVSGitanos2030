@@ -441,7 +441,8 @@ export default function App() {
   useEffect(() => { music.setVolume(save.volume); }, [save.volume]);
   useEffect(() => { music.setMenuTrack(save.menuMusicId); }, [save.menuMusicId]);
 
-  const ancestralActive = stats.build?.ancestralResonanceId != null;
+  const activeResonance = ANCESTRAL_RESONANCES.find(entry => entry.id === stats.build?.ancestralResonanceId);
+  const ancestralActive = activeResonance !== undefined;
   useEffect(() => {
     const runScreens: GameScreen[] = ['playing', 'paused', 'build', 'map', 'levelup', 'itempickup', 'pickupchoice', 'event'];
     if (runScreens.includes(screen)) {
@@ -759,8 +760,8 @@ export default function App() {
 
       {inGame && (
         <div className="hud">
-          {ancestralActive && <div className="ancestral-hud" role="status">
-            {ANCESTRAL_RESONANCES.find(entry => entry.id === stats.build?.ancestralResonanceId)?.name}
+          {activeResonance && <div className="ancestral-hud" role="status" style={{ color: activeResonance.color, borderColor: activeResonance.color }}>
+            {activeResonance.name}
           </div>}
           <div className="hud-top">
             <div className="hud-panel">
