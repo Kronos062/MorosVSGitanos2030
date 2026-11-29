@@ -70,5 +70,26 @@
         "criticalDamageMult": 1.45
       }
     }
+  },
+  {
+    "id": "ancestral_berserker",
+    "name": "Berserker ancestral",
+    "description": "La definitiva activa 5 s de Furia ancestral, con un 25 % más de cadencia y un 15 % más de velocidad de movimiento. Con un 30 % de vida o menos, también infliges un 20 % más de daño mientras dure.",
+    "color": "#ff9871",
+    "requires": {
+      "legacy": "berserker",
+      "pieces": 5,
+      "relicId": "relic_berserker_fang",
+      "petId": "pet_phoenix_chick",
+      "bossId": "boss_duende_neon"
+    },
+    "evolution": {
+      "berserker": {
+        "seconds": 5,
+        "fireRateMult": 1.25,
+        "speedMult": 1.15,
+        "lowHpDamageMult": 1.2
+      }
+    }
   }
 ]
