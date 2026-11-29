@@ -3,6 +3,7 @@ import { drawPetSprite } from './sprites/petSprites';
 import { drawEventNpc, EVENT_NPC_DEPARTURE_DURATION, getEventNpc } from './sprites/eventNpcs';
 import { spriteAtlas } from './sprites/spriteAtlas';
 import { drawHostileShot, drawRoomDoors } from './sprites/roomDoors';
+import { drawHunterCrest, drawHunterMark } from './sprites/hunterResonance';
 import { drawAncestralBurst, drawDragonHorns, drawDragonWings } from './sprites/dragonLegacy';
 import {
   ARCANE_COLOR, ARCANE_ECHO_CHANCE, ARCANE_ECHO_DAMAGE_MULT, ARCANE_EFFECT_DURATION_MULT,
@@ -219,6 +220,7 @@ export class GameEngine {
   private nextDragonEmber = 0;
   private voidWeapons = new Set<string>();
   private hunterWeapons = new Set<string>();
+  private hunterMarks = new Map<number, number>();
   private berserkerWeapons = new Set<string>();
   private arcaneWeapons = new Set<string>();
   private colossusWeapons = new Set<string>();
@@ -273,6 +275,7 @@ export class GameEngine {
       case 'alhambra': for (const e of this.enemies) if (!e.dead && !(e.phaseInvuln && e.phaseInvuln>0) && Math.hypot(e.x-p.x,e.y-p.y)<=180) { e.hp *= 0.5; e.hitFlash=0.15; } break;
     }
     this.burst(p.x, p.y, extended ? BERSERKER_COLOR : p.color, 24);
+    this.markHunterTargets(durationMult);
     if (this.dragonWeapons.size >= 4) {
       const evolution = this.ancestralResonance?.evolution.dragon;
       this.dragonTrailUntil = this.worldTime + (evolution?.trailSeconds ?? 3) * durationMult;
@@ -291,6 +294,28 @@ export class GameEngine {
       }, durationMult);
     }
   }
+  private markHunterTargets(durationMult: number) {
+    const effect = this.ancestralResonance?.evolution.hunter;
+    if (!effect) return;
+
+    this.hunterMarks.clear();
+    const { x, y } = this.player;
+    const room = this.rooms.find(room => rectsOverlapPoint(room.bounds, x, y));
+    if (!room) return;
+    const targets = this.enemies
+      .filter(enemy => !enemy.dead && enemy.hp > 0 && (enemy.phaseInvuln ?? 0) <= 0 &&
+        rectsOverlapPoint(room.bounds, enemy.x, enemy.y))
+      .map(enemy => ({ enemy, distance: Math.hypot(enemy.x - x, enemy.y - y) }))
+      .filter(target => target.distance <= effect.markRadius)
+      .sort((a, b) => a.distance - b.distance)
+      .slice(0, effect.targetCount);
+    const expires = this.worldTime + effect.markSeconds * durationMult;
+    for (const { enemy } of targets) {
+      this.hunterMarks.set(enemy.id, expires);
+      this.burst(enemy.x, enemy.y, HUNTER_COLOR, 5);
+    }
+  }
+
   private daggerStrike() {
     const p=this.player;
     const e=this.findNearestEnemy(p.x,p.y,65);
@@ -1351,6 +1376,7 @@ export class GameEngine {
     this.berserkerFrenzyUntil = 0;
     this.dragonTrailUntil = this.nextDragonEmber = 0;
     this.ancestralBurst = null;
+    this.hunterMarks.clear();
     this.voidRift = this.voidDashRift = this.voidWave = null;
     this.stunUntil.clear();
     // El mapa depende solo de (semilla, ciclo, nº de mapa): no de los eventos visitados antes.
@@ -2394,12 +2420,13 @@ export class GameEngine {
       if (this.voidRift && this.voidRift.pullSpeed > 0) this.voidRift = null;
       this.voidDashRift = null;
     }
+    if (this.ancestralResonance?.evolution.hunter) this.hunterMarks.clear();
     this.ancestralResonance = resonance;
     const { x, y } = this.player;
     if (resonance.evolution.dragon) {
       this.ancestralBurst = { x, y, start: this.worldTime, radius: resonance.evolution.dragon.blastRadius };
     } else {
-      spriteAtlas.spawnEffect('impact_dark', x, y, this.worldTime);
+      spriteAtlas.spawnEffect(resonance.evolution.hunter ? 'impact_crit' : 'impact_dark', x, y, this.worldTime);
     }
     this.burstJuice(x, y, resonance.color, 26, 1.5, .2);
     audio.play('levelup');
@@ -3075,11 +3102,17 @@ export class GameEngine {
         const d = Math.hypot(pr.x - e.x, pr.y - e.y);
         if (d < e.size + pr.size) {
           if (e.phaseInvuln && e.phaseInvuln > 0) continue;
-          e.hp -= pr.damage;
+          const isCrit = pr._isCrit === true;
+          const mark = this.ancestralResonance?.evolution.hunter;
+          const consumesMark = isCrit && mark && (this.hunterMarks.get(e.id) ?? 0) > this.worldTime;
+          e.hp -= pr.damage * (consumesMark ? mark.criticalDamageMult : 1);
+          if (consumesMark) {
+            this.hunterMarks.delete(e.id);
+            this.burstJuice(e.x, e.y, HUNTER_COLOR, 14, 1.2, .2);
+          }
           e.hitFlash = 0.1;
           pr.pierced.add(e.id);
           audio.play('hit');
-          const isCrit = pr._isCrit === true;
           if (isCrit) {
             this.burstJuice(pr.x, pr.y, '#ffe14a', 10, 1.3, 0.15);
             this.camera.shake = Math.max(this.camera.shake, 0.15);
@@ -3129,6 +3162,7 @@ export class GameEngine {
   private killEnemy(e: EnemyEntity) {
     if (e.dead) return;
     this.stunUntil.delete(e.id);
+    this.hunterMarks.delete(e.id);
     e.dead = true;
     e.hp = 0;
     this.kills += 1;
@@ -4146,6 +4180,9 @@ export class GameEngine {
           if (e.slowTimer && e.slowTimer > 0) spriteAtlas.drawStatus(ctx, 'ice', ox, e.size * 0.8, this.worldTime, baseOff + k * 0.17);
         }
       }
+      if ((this.hunterMarks.get(e.id) ?? 0) > this.worldTime) {
+        drawHunterMark(ctx, Math.max(14, e.size + 3), this.worldTime);
+      }
       if (e.hp < e.maxHp || e.isBoss) {
         const bw = e.size * 2;
         const barY = enemySprite ? e.size * 0.8 - 64 * actorScale - 6 : -e.size - 12;
@@ -4257,6 +4294,9 @@ export class GameEngine {
       spriteAtlas.drawHeldWeapon(ctx, this.visWeaponBase, p.x, p.y, Math.atan2(p.facingY, p.facingX), blink ? 0.4 : 1);
     }
     if (dragonForm) drawDragonHorns(ctx, p.x, p.y, ancestral);
+    if (this.ancestralResonance?.evolution.hunter && p.hp > 0 && !blink) {
+      drawHunterCrest(ctx, p.x, p.y, this.worldTime);
+    }
 
     if (p.hp > 0 && !blink) {
       const x = Math.round(p.x);
