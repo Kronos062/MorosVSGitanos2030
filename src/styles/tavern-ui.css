@@ -615,7 +615,14 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .run-resonance ul { margin: 14px 0; padding: 0; list-style: none; }
 .run-resonance li { padding: 6px 0; border-bottom: 1px solid #685139; }
 .run-resonance li small { margin-left: 7px; color: #c3af91; }
-.run-resonance[data-active="true"] strong { color: #ffcd7d; }
+.resonance-instructions { grid-column: 1 / -1; margin: 0; }
+.overlay .screen.run-pause .run-resonance .menu-btn { width: auto; min-height: 36px; padding: 5px 14px; }
+.overlay .screen.run-pause .run-resonance[data-active="true"] .menu-btn {
+  border-color: #daac69;
+  color: #ffe3ac;
+  background: #66482a;
+  opacity: 1;
+}
 .ancestral-hud {
   position: absolute;
   top: max(8px, env(safe-area-inset-top));

@@ -6,16 +6,16 @@ export const ANCESTRAL_RESONANCES = data
   .map(entry => ({ ...entry, requires: { ...entry.requires, legacy: entry.requires.legacy as WeaponLegacyKind } }));
 export type AncestralResonance = (typeof ANCESTRAL_RESONANCES)[number];
 
-export function findAncestralResonance(
+export function availableAncestralResonances(
   weaponCount: (legacy: WeaponLegacyKind) => number,
   relicIds: ReadonlySet<string>,
-  petId: string | null,
+  ownedPetIds: ReadonlySet<string>,
   defeatedBosses: ReadonlySet<string>,
 ) {
-  return ANCESTRAL_RESONANCES.find(({ requires }) =>
+  return ANCESTRAL_RESONANCES.filter(({ requires }) =>
     weaponCount(requires.legacy) >= requires.pieces &&
     relicIds.has(requires.relicId) &&
-    petId === requires.petId &&
+    ownedPetIds.has(requires.petId) &&
     defeatedBosses.has(requires.bossId)
   );
 }

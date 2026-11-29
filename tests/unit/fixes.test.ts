@@ -12,7 +12,7 @@ import { runRandom } from '../../src/game/random';
 import { EnemyDirector, EncounterMemory } from '../../src/game/enemyDirector';
 import { EventDirector, EVENT_DEFS } from '../../src/game/eventDirector';
 import { CHESTS, getChest } from '../../src/content/chests';
-import { findAncestralResonance } from '../../src/content/ancestralResonances';
+import { availableAncestralResonances } from '../../src/content/ancestralResonances';
 import { LEGACY_RELICS, getItem, getLegacyRelic } from '../../src/content/items';
 import { getLootTable, LootMemory, pickDirectedItem } from '../../src/game/lootDirector';
 import { pickSkillChoices, skillWeight, SKILLS } from '../../src/content/skills';
@@ -101,12 +101,12 @@ import { PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, PET_ROLL_PRICE, 
   const dragon = 'pet_ember_dragon';
   const kraken = 'boss_cyber_kraken';
   const mecha = 'boss_dragon_2030';
-  assert.equal(findAncestralResonance(weaponCount, ids(shard), core, ids(mecha)), undefined);
-  assert.equal(findAncestralResonance(weaponCount, ids(heart), core, ids(kraken)), undefined);
-  assert.equal(findAncestralResonance(weaponCount, ids(shard), dragon, ids(kraken)), undefined);
-  assert.equal(findAncestralResonance(() => 4, ids(shard), core, ids(kraken)), undefined);
-  assert.equal(findAncestralResonance(weaponCount, ids(shard), core, ids(kraken))?.id, 'ancestral_void');
-  assert.equal(findAncestralResonance(weaponCount, ids(heart), dragon, ids(mecha))?.id, 'ancestral_dragon');
+  assert.equal(availableAncestralResonances(weaponCount, ids(shard), ids(core), ids(mecha)).length, 0);
+  assert.equal(availableAncestralResonances(weaponCount, ids(heart), ids(core), ids(kraken)).length, 0);
+  assert.equal(availableAncestralResonances(weaponCount, ids(shard), ids(dragon), ids(kraken)).length, 0);
+  assert.equal(availableAncestralResonances(() => 4, ids(shard), ids(core), ids(kraken)).length, 0);
+  assert.deepEqual(availableAncestralResonances(weaponCount, ids(shard, heart), ids(core, dragon), ids(kraken, mecha))
+    .map(r => r.id), ['ancestral_dragon', 'ancestral_void']);
 }
 
 // 1) Semilla: el número mostrado y el mismo número escrito como texto dan la misma partida
