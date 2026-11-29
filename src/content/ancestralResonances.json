@@ -91,5 +91,25 @@
         "lowHpDamageMult": 1.2
       }
     }
+  },
+  {
+    "id": "ancestral_arcane",
+    "name": "Arcano ancestral",
+    "description": "Tras usar la definitiva, tus próximos tres ataques con armas arcanas generan un eco garantizado al 75 % de daño. Tienes 8 s para usarlos.",
+    "color": "#8af4ea",
+    "requires": {
+      "legacy": "arcane",
+      "pieces": 5,
+      "relicId": "relic_arcane_prism",
+      "petId": "pet_storm_djinn",
+      "bossId": "boss_ojo_zoco"
+    },
+    "evolution": {
+      "arcane": {
+        "seconds": 8,
+        "charges": 3,
+        "echoDamageMult": 0.75
+      }
+    }
   }
 ]

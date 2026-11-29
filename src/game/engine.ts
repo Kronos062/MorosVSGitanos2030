@@ -235,6 +235,7 @@ export class GameEngine {
   private berserkerRoomCarry = false;
   private berserkerFrenzyUntil = 0;
   private ancestralFuryUntil = 0;
+  private ancestralEchoes: { remaining: number; expires: number } | null = null;
   private voidRift: VoidRift | null = null;
   private voidDashRift: VoidRift | null = null;
   private voidWave: { x: number; y: number; time: number } | null = null;
@@ -278,6 +279,11 @@ export class GameEngine {
     }
     this.burst(p.x, p.y, extended ? BERSERKER_COLOR : p.color, 24);
     this.markHunterTargets(durationMult);
+    const arcane = this.ancestralResonance?.evolution.arcane;
+    if (arcane) {
+      this.ancestralEchoes = { remaining: arcane.charges, expires: this.worldTime + arcane.seconds };
+      this.burstJuice(p.x, p.y, ARCANE_COLOR, 18, 1.2, .2);
+    }
     const fury = this.ancestralResonance?.evolution.berserker;
     if (fury) {
       this.ancestralFuryUntil = this.worldTime + fury.seconds * arcaneDuration;
@@ -818,6 +824,7 @@ export class GameEngine {
       legacyRelics: [...this.collectedLegacyRelics],
       ancestralResonanceId: this.ancestralResonance?.id ?? null,
       ancestralFuryRemaining: Math.max(0, this.ancestralFuryUntil - this.worldTime),
+      ancestralArcaneEchoes: this.activeAncestralEchoes()?.remaining ?? 0,
       resonanceBosses: [...this.defeatedResonanceBosses],
       resonanceOwnedPets: [...this.resonanceOwnedPets],
       availableResonanceIds: this.availableResonances().map(resonance => resonance.id),
@@ -1383,6 +1390,7 @@ export class GameEngine {
     this.berserkerRoomCarry = false;
     this.berserkerFrenzyUntil = 0;
     this.ancestralFuryUntil = 0;
+    this.ancestralEchoes = null;
     this.dragonTrailUntil = this.nextDragonEmber = 0;
     this.ancestralBurst = null;
     this.hunterMarks.clear();
@@ -2431,12 +2439,18 @@ export class GameEngine {
     }
     if (this.ancestralResonance?.evolution.hunter) this.hunterMarks.clear();
     this.ancestralFuryUntil = 0;
+    if (this.ancestralResonance?.evolution.arcane) {
+      this.ancestralEchoes = null;
+      this.projectiles = this.projectiles.filter(projectile => projectile.arcaneEcho !== 'ancestral');
+    }
     this.ancestralResonance = resonance;
     const { x, y } = this.player;
     if (resonance.evolution.dragon) {
       this.ancestralBurst = { x, y, start: this.worldTime, radius: resonance.evolution.dragon.blastRadius };
     } else {
-      const effect = resonance.evolution.hunter ? 'impact_crit' : resonance.evolution.berserker ? 'impact_fire' : 'impact_dark';
+      const effect = resonance.evolution.hunter ? 'impact_crit'
+        : resonance.evolution.berserker ? 'impact_fire'
+        : resonance.evolution.arcane ? 'impact_electric' : 'impact_dark';
       spriteAtlas.spawnEffect(effect, x, y, this.worldTime);
     }
     this.burstJuice(x, y, resonance.color, 26, 1.5, .2);
@@ -2448,6 +2462,11 @@ export class GameEngine {
   private hasBerserkerLowHp() {
     const p = this.player;
     return this.berserkerWeapons.size >= 5 && p.hp > 0 && p.hp <= p.maxHp * BERSERKER_LOW_HP;
+  }
+
+  private activeAncestralEchoes() {
+    const echoes = this.ancestralEchoes;
+    return echoes && echoes.remaining > 0 && this.worldTime < echoes.expires ? echoes : null;
   }
 
   private ancestralFury() {
@@ -2576,9 +2595,16 @@ export class GameEngine {
     const effectiveSpread = w.spread * p.spreadMult;
 
     this.spawnVolley(p, w, baseAngle, effectiveSpread);
-    if (this.arcaneWeapons.size >= 5 && isArcaneWeapon(w.baseId) && runRandom.next('combat') < ARCANE_ECHO_CHANCE) {
-      this.spawnVolley(p, w, baseAngle, effectiveSpread, true);
-      this.burst(p.x, p.y, ARCANE_COLOR, 8);
+    if (this.arcaneWeapons.size >= 5 && isArcaneWeapon(w.baseId)) {
+      const ancestralEchoes = this.activeAncestralEchoes();
+      if (ancestralEchoes) {
+        ancestralEchoes.remaining--;
+        this.spawnVolley(p, w, baseAngle, effectiveSpread, 'ancestral');
+        this.burst(p.x, p.y, '#8af4ea', 10);
+      } else if (runRandom.next('combat') < ARCANE_ECHO_CHANCE) {
+        this.spawnVolley(p, w, baseAngle, effectiveSpread, 'normal');
+        this.burst(p.x, p.y, ARCANE_COLOR, 8);
+      }
     }
     if (this.dragonWeapons.size >= 5) {
       const x = Math.cos(baseAngle);
@@ -2617,9 +2643,11 @@ export class GameEngine {
     }
   }
 
-  private spawnVolley(p: PlayerState, w: ReturnType<typeof getWeapon>, baseAngle: number, effectiveSpread: number, arcaneEcho = false) {
+  private spawnVolley(p: PlayerState, w: ReturnType<typeof getWeapon>, baseAngle: number, effectiveSpread: number, arcaneEcho?: Projectile['arcaneEcho']) {
     const count = w.count + p.countBonus;
-    const damageMult = this.attackDamageMult() * (arcaneEcho ? ARCANE_ECHO_DAMAGE_MULT : 1);
+    const ancestralDamage = this.ancestralResonance?.evolution.arcane?.echoDamageMult ?? ARCANE_ECHO_DAMAGE_MULT;
+    const echoDamage = arcaneEcho === 'ancestral' ? ancestralDamage : arcaneEcho ? ARCANE_ECHO_DAMAGE_MULT : 1;
+    const damageMult = this.attackDamageMult() * echoDamage;
     const offset = arcaneEcho ? 8 : 0;
     const originX = p.x - Math.sin(baseAngle) * offset;
     const originY = p.y + Math.cos(baseAngle) * offset;
@@ -4220,8 +4248,12 @@ export class GameEngine {
         ctx.fillStyle = '#214653';
         ctx.fillRect(x - 4, y - 2, 9, 5);
         ctx.fillRect(x - 2, y - 4, 5, 9);
-        ctx.fillStyle = ARCANE_COLOR;
+        ctx.fillStyle = pr.arcaneEcho === 'ancestral' ? '#8af4ea' : ARCANE_COLOR;
         ctx.fillRect(x - 3, y - 1, 7, 3);
+        if (pr.arcaneEcho === 'ancestral') {
+          ctx.fillRect(x - 5, y - 5, 2, 2);
+          ctx.fillRect(x + 4, y + 4, 2, 2);
+        }
         ctx.fillRect(x - 1, y - 3, 3, 7);
         ctx.fillStyle = pr._isCrit ? '#fff1ac' : '#e7fff3';
         ctx.fillRect(x - 1, y - 1, 3, 3);
@@ -4314,6 +4346,14 @@ export class GameEngine {
     }
     if (this.ancestralResonance?.evolution.berserker && p.hp > 0 && !blink) {
       drawBerserkerFury(ctx, p.x, p.y, this.worldTime, !!this.ancestralFury());
+    }
+    if (this.ancestralResonance?.evolution.arcane && p.hp > 0 && !blink) {
+      const count = this.activeAncestralEchoes()?.remaining ?? 0;
+      ctx.fillStyle = '#8af4ea';
+      for (let i = 0; i < count; i++) {
+        const angle = this.worldTime * 3 + i * Math.PI * 2 / 3;
+        ctx.fillRect(Math.round(p.x + Math.cos(angle) * 23), Math.round(p.y - 20 + Math.sin(angle) * 12), 3, 3);
+      }
     }
 
     if (p.hp > 0 && !blink) {

@@ -118,6 +118,11 @@ import { PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, PET_ROLL_PRICE, 
   const goblin = 'boss_duende_neon';
   assert.equal(availableAncestralResonances(weaponCount, ids(fang), ids(phoenix), ids(eye)).length, 0);
   assert.equal(availableAncestralResonances(weaponCount, ids(fang), ids(phoenix), ids(goblin))[0]?.id, 'ancestral_berserker');
+  const prism = 'relic_arcane_prism';
+  const djinn = 'pet_storm_djinn';
+  assert.equal(availableAncestralResonances(weaponCount, ids(prism), ids(owl), ids(eye)).length, 0);
+  assert.deepEqual(availableAncestralResonances(weaponCount, ids(seal, prism), ids(owl, djinn), ids(eye))
+    .map(r => r.id), ['ancestral_hunter', 'ancestral_arcane']);
 }
 
 // 1) Semilla: el número mostrado y el mismo número escrito como texto dan la misma partida
