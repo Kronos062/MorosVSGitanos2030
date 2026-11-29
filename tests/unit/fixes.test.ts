@@ -12,6 +12,8 @@ import { runRandom } from '../../src/game/random';
 import { EnemyDirector, EncounterMemory } from '../../src/game/enemyDirector';
 import { EventDirector, EVENT_DEFS } from '../../src/game/eventDirector';
 import { CHESTS, getChest } from '../../src/content/chests';
+import { LEGACY_RELICS, getItem, getLegacyRelic } from '../../src/content/items';
+import { getLootTable, LootMemory, pickDirectedItem } from '../../src/game/lootDirector';
 import { pickSkillChoices, skillWeight, SKILLS } from '../../src/content/skills';
 import { buyUpgrade, changeWallet, discoverWeapon, drawPet, importSaveFromJson, loadSave, setBinding, writeSave, recordKills } from '../../src/game/persistence';
 import { blackjackPayout, blackjackResult, finishDealer, handScore, roulettePayout, shuffledDeck } from '../../src/game/casino';
@@ -66,6 +68,27 @@ import { PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, PET_ROLL_PRICE, 
   assert.equal(handScore(finishDealer(cards(10, 6), cards(9))), 25);
   assert.deepEqual(finishDealer(cards(1, 6), cards(9)), cards(1, 6));
   assert.equal(new Set(shuffledDeck().map(card => card.suit * 13 + card.rank)).size, 52);
+}
+
+{
+  const context = { mapNumber: 4, totalMaps: 10, weaponTags: [], setCounts: {} };
+  const boss = getLootTable('enemy_boss');
+  const basic = getLootTable('chest_common');
+  const memory = new LootMemory();
+  const [dragon, ...otherRelics] = LEGACY_RELICS;
+  assert.equal(new Set(LEGACY_RELICS.map(item => item.legacy)).size, 6);
+  assert.equal(getItem(dragon.id), dragon);
+  const next = runRandom.next;
+  try {
+    runRandom.next = () => 0;
+    assert.equal(getLegacyRelic(pickDirectedItem(boss, context, memory).itemId), undefined);
+    assert.equal(getLegacyRelic(pickDirectedItem(basic, context, memory, undefined, otherRelics).itemId), undefined);
+    assert.equal(pickDirectedItem(boss, context, memory, undefined, [dragon]).itemId, dragon.id);
+    runRandom.next = () => boss.legacyRelicChance ?? 1;
+    assert.equal(getLegacyRelic(pickDirectedItem(boss, context, memory, undefined, [dragon]).itemId), undefined);
+  } finally {
+    runRandom.next = next;
+  }
 }
 
 // 1) Semilla: el número mostrado y el mismo número escrito como texto dan la misma partida

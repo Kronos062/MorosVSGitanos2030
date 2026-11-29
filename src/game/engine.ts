@@ -35,7 +35,7 @@ import {
   pickDirectedItem,
   type BuildContext,
 } from './lootDirector';
-import { getItem } from '../content/items';
+import { getItem, getLegacyRelic, LEGACY_RELICS } from '../content/items';
 import {
   getEquipment,
   generateEquipment,
@@ -209,6 +209,7 @@ export class GameEngine {
   private berserkerWeapons = new Set<string>();
   private arcaneWeapons = new Set<string>();
   private colossusWeapons = new Set<string>();
+  private collectedLegacyRelics = new Set<string>();
   private colossusShieldCooldown = 0;
   private colossusGuardCooldown = 0;
   private berserkerRoomCarry = false;
@@ -753,7 +754,8 @@ export class GameEngine {
       colossusShieldCooldown: this.colossusWeapons.size >= 4 ? this.colossusShieldCooldown : null,
       colossusGuardCooldown: this.colossusWeapons.size >= 5 ? this.colossusGuardCooldown : null,
       berserkerRage: this.hasBerserkerLowHp() || this.worldTime < this.berserkerFrenzyUntil,
-      upgrades: this.acquiredSkills.map(skill => skill.name),
+      legacyRelics: [...this.collectedLegacyRelics],
+      upgrades: this.acquiredSkills.filter(skill => !this.collectedLegacyRelics.has(skill.id)).map(skill => skill.name),
     };
   }
 
@@ -1301,6 +1303,7 @@ export class GameEngine {
       fireRateMult: 1, projectileSizeBonus: 0, bounceBonus: 0, explosionBonus: 0,
       equipment: { helm: null, chest: null, pants: null, boots: null },
       critDamageMult: 2,
+      energyRegenBonus: 0,
       burnDpsMult: 1,
       poisonDpsMult: 1,
     };
@@ -1463,7 +1466,12 @@ export class GameEngine {
   private directedItem(tableId: string) {
     const table = getLootTable(tableId);
     const ctx = this.buildLootContext();
-    const { itemId } = pickDirectedItem(table, ctx, this.lootMemory, this.runDirector);
+    const pending = table.legacyRelicChance ? LEGACY_RELICS.filter(item =>
+      this.getLegacyWeapons(item.legacy).size > 0 &&
+      !this.collectedLegacyRelics.has(item.id) &&
+      !this.pickups.some(pk => pk.kind === 'relic' && pk.itemId === item.id && pk.life > 0)
+    ) : [];
+    const { itemId } = pickDirectedItem(table, ctx, this.lootMemory, this.runDirector, pending);
     return getItem(itemId);
   }
 
@@ -1526,6 +1534,7 @@ export class GameEngine {
     this.berserkerWeapons.clear();
     this.arcaneWeapons.clear();
     this.colossusWeapons.clear();
+    this.collectedLegacyRelics.clear();
     this.colossusShieldCooldown = this.colossusGuardCooldown = 0;
     this.runSeed = runRandom.getSeed();
     this.lootMemory.reset();
@@ -1710,7 +1719,7 @@ export class GameEngine {
     this.colossusGuardCooldown = Math.max(0, this.colossusGuardCooldown - dt);
     this.stealth = Math.max(0,this.stealth-dt);
     const energyRegen = this.arcaneWeapons.size >= 3 ? ARCANE_ENERGY_REGEN : .25;
-    this.energy = Math.min(getCharacter(this.characterId).energy, this.energy + dt * energyRegen);
+    this.energy = Math.min(getCharacter(this.characterId).energy, this.energy + dt * (energyRegen + this.player.energyRegenBonus));
     if (this.isPressed('ultimate')) this.activateUltimate();
     if (this.isPressed('swapWeapon')) this.swapWeapon();
     this.runDirector.update(this.buildRunTelemetry());
@@ -2167,6 +2176,7 @@ export class GameEngine {
     this.player.explosionBonus = 0;
     this.player.maxShield = 0;
     this.player.dashCooldownMax = 1.2 - (this.upgrades.permDashLevel ?? 0) * 0.06;
+    this.player.energyRegenBonus = 0;
     this.player.burnDpsMult = 1;
     this.player.poisonDpsMult = 1;
 
@@ -2229,6 +2239,9 @@ export class GameEngine {
             break;
           case 'critDamageMult':
             this.player.critDamageMult += m.val;
+            break;
+          case 'energyRegen':
+            this.player.energyRegenBonus += m.val;
             break;
           case 'burnDpsMult':
             this.player.burnDpsMult *= (1 + m.val);
@@ -3223,7 +3236,15 @@ export class GameEngine {
     } else if (pk.kind === 'shield') {
       if (p.maxShield > 0) p.shield = Math.min(p.maxShield, p.shield + pk.value);
     } else if (pk.kind === 'relic' && pk.itemId) {
-      const item = getItem(pk.itemId);
+      const legacyRelic = getLegacyRelic(pk.itemId);
+      if (legacyRelic) {
+        if (this.collectedLegacyRelics.has(legacyRelic.id) || this.getLegacyWeapons(legacyRelic.legacy).size === 0) {
+          pk.life = 0;
+          return;
+        }
+        this.collectedLegacyRelics.add(legacyRelic.id);
+      }
+      const item = legacyRelic ?? getItem(pk.itemId);
       const prevMax = p.maxHp;
       this.acquiredSkills.push({
         id: item.id, name: item.name, description: item.description, icon: item.icon, rarity: item.rarity,
@@ -3872,7 +3893,10 @@ export class GameEngine {
       case 'shield': return 'pickup_shield';
       case 'score': return 'pickup_score';
       case 'weapon': return 'pickup_weapon';
-      case 'relic': return 'pickup_relic';
+      case 'relic': {
+        const key = pk.itemId;
+        return key && getLegacyRelic(key) && spriteAtlas.hasObject(key) ? key : 'pickup_relic';
+      }
       case 'item': {
         let key = this.pickupSlotCache.get(pk);
         if (!key) {

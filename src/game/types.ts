@@ -274,6 +274,7 @@ export interface PlayerState {
   critDamageMult: number;
   /** Multiplies the DPS of burn/poison applied by weapons with those
    *  elemental affixes (set by skills like "+30% burn damage"). */
+  energyRegenBonus: number;
   burnDpsMult: number;
   poisonDpsMult: number;
 }
@@ -426,6 +427,7 @@ export interface BuildStats {
   colossusShieldCooldown: number | null;
   colossusGuardCooldown: number | null;
   berserkerRage: boolean;
+  legacyRelics: string[];
   upgrades: string[];
 }
 

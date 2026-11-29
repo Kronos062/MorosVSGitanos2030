@@ -140,6 +140,60 @@
       },
       "fps": 4
     },
+    "relic_dragon_heart": {
+      "image": "objects/relic_dragon_heart.png",
+      "frames": 1,
+      "pixelScale": 2,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "relic_void_shard": {
+      "image": "objects/relic_void_shard.png",
+      "frames": 1,
+      "pixelScale": 2,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "relic_hunter_seal": {
+      "image": "objects/relic_hunter_seal.png",
+      "frames": 1,
+      "pixelScale": 2,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "relic_berserker_fang": {
+      "image": "objects/relic_berserker_fang.png",
+      "frames": 1,
+      "pixelScale": 2,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "relic_arcane_prism": {
+      "image": "objects/relic_arcane_prism.png",
+      "frames": 1,
+      "pixelScale": 2,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "relic_colossus_core": {
+      "image": "objects/relic_colossus_core.png",
+      "frames": 1,
+      "pixelScale": 2,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
     "pickup_weapon": {
       "image": "objects/pickup_weapon.png",
       "frames": 1,

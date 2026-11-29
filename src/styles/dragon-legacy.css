@@ -93,3 +93,15 @@
 .dragon-legacy[data-kind="colossus"] { border-left-color: #987c50; background: #382f25; }
 .dragon-legacy[data-kind="colossus"] h3, .colossus-badge, .colossus-protection { color: #edd7a4; }
 .dragon-legacy[data-kind="colossus"] li[data-active="true"] { color: #f5e6bc; }
+
+.legacy-relic {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+  border-top: 1px solid #cbb78d40;
+  padding-top: 7px;
+}
+.legacy-relic img { flex: 0 0 36px; image-rendering: pixelated; }
+.legacy-relic small { color: #edcf9f; }
+.legacy-relic p { margin: 2px 0 0; color: #d7c9b1; }
