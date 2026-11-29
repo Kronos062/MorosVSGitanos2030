@@ -61,6 +61,23 @@ const berserkerWeapons = new Set([
   'minigun', 'bfg_minigun', 'sawed_spas', 'ak_milspec', 'vector_x',
 ]);
 
+export const DEFAULT_ULTIMATE_ENERGY_COST = 25;
+export const ARCANE_COLOR = '#72dbda';
+export const ARCANE_ULTIMATE_ENERGY_COST = 18;
+export const ARCANE_ENERGY_REGEN = .75;
+export const ARCANE_EFFECT_DURATION_MULT = 1.3;
+export const ARCANE_ECHO_CHANCE = .2;
+export const ARCANE_ECHO_DAMAGE_MULT = .5;
+
+const arcaneWeapons = new Set([
+  'sonic_blaster', 'venom_blaster', 'plasma_rifle', 'proton_beam', 'arc_discharger',
+  'tesla_gun', 'nova_cannon', 'frost_cannon', 'chrono_disruptor', 'gatling_laser',
+]);
+
+export function isArcaneWeapon(baseId: string) {
+  return arcaneWeapons.has(baseId);
+}
+
 export const WEAPON_LEGACIES = {
   dragon: { name: DRAGON_NAME, shortName: 'Dragón', color: DRAGON_COLOR, bonuses: DRAGON_BONUSES },
   void: { name: VOID_NAME, shortName: 'Vacío', color: VOID_COLOR, bonuses: VOID_BONUSES },
@@ -86,6 +103,17 @@ export const WEAPON_LEGACIES = {
       { pieces: 5, name: '+55 % de daño al quedarte con el 30 % de vida o menos' },
     ],
   },
+  arcane: {
+    name: 'Legado Arcano',
+    shortName: 'Arcano',
+    color: ARCANE_COLOR,
+    bonuses: [
+      { pieces: 2, name: 'La definitiva consume 18 de energía (antes 25)' },
+      { pieces: 3, name: 'Regeneras 0,75 de energía por segundo (antes 0,25)' },
+      { pieces: 4, name: 'Tus estados aplicados y los efectos temporizados de tu definitiva duran un 30 % más' },
+      { pieces: 5, name: 'Cada ataque con arma arcana tiene un 20 % de probabilidad de lanzar una salva extra con la mitad del daño' },
+    ],
+  },
 } as const;
 
 export type WeaponLegacyKind = keyof typeof WEAPON_LEGACIES;
@@ -95,4 +123,5 @@ export function getWeaponLegacyKind(baseId: string): WeaponLegacyKind | undefine
   if (isVoidWeapon(baseId)) return 'void';
   if (hunterWeapons.has(baseId)) return 'hunter';
   if (berserkerWeapons.has(baseId)) return 'berserker';
+  if (isArcaneWeapon(baseId)) return 'arcane';
 }
