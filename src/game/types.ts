@@ -29,7 +29,7 @@ export interface Projectile {
   /** Set when this projectile is a critical hit — used by the bleed skill. */
   _isCrit?: boolean;
   hunterFollowUp?: boolean;
-  arcaneEcho?: boolean;
+  arcaneEcho?: 'normal' | 'ancestral';
 }
 
 export interface EnemyEntity {
@@ -430,6 +430,7 @@ export interface BuildStats {
   legacyRelics: string[];
   ancestralResonanceId: string | null;
   ancestralFuryRemaining: number;
+  ancestralArcaneEchoes: number;
   resonanceBosses: string[];
   resonanceOwnedPets: string[];
   availableResonanceIds: string[];

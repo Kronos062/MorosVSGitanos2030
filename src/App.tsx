@@ -454,6 +454,7 @@ export default function App() {
   const activeResonance = ANCESTRAL_RESONANCES.find(entry => entry.id === stats.build?.ancestralResonanceId);
   const ancestralActive = activeResonance !== undefined;
   const furySeconds = Math.ceil(stats.build?.ancestralFuryRemaining ?? 0);
+  const arcaneEchoes = stats.build?.ancestralArcaneEchoes ?? 0;
   useEffect(() => {
     const runScreens: GameScreen[] = ['playing', 'paused', 'build', 'map', 'levelup', 'itempickup', 'pickupchoice', 'event'];
     if (runScreens.includes(screen)) {
@@ -774,6 +775,7 @@ export default function App() {
         <div className="hud">
           {activeResonance && <div className="ancestral-hud" role="status" style={{ color: activeResonance.color, borderColor: activeResonance.color }}>
             {activeResonance.name}{furySeconds > 0 && (' · Furia ' + furySeconds + ' s')}
+            {arcaneEchoes > 0 && (' · Ecos ' + arcaneEchoes)}
           </div>}
           <div className="hud-top">
             <div className="hud-panel">
