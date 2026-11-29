@@ -11,9 +11,43 @@
       "bossId": "boss_dragon_2030"
     },
     "evolution": {
-      "blastRadius": 118,
-      "blastDamage": 35,
-      "trailSeconds": 5
+      "dragon": {
+        "blastRadius": 118,
+        "blastDamage": 35,
+        "trailSeconds": 5
+      }
+    },
+    "color": "#ffcb78"
+  },
+  {
+    "id": "ancestral_void",
+    "name": "Señor del Vacío",
+    "description": "La definitiva abre un portal más amplio y duradero que atrae enemigos. Al hacer dash dejas una grieta gravitatoria breve.",
+    "color": "#c6a5ff",
+    "requires": {
+      "legacy": "void",
+      "pieces": 5,
+      "relicId": "relic_void_shard",
+      "petId": "pet_quantum_core",
+      "bossId": "boss_cyber_kraken"
+    },
+    "evolution": {
+      "void": {
+        "ultimate": {
+          "seconds": 4.2,
+          "radius": 108,
+          "damage": 15,
+          "interval": 0.7,
+          "pullSpeed": 68
+        },
+        "dash": {
+          "seconds": 1.1,
+          "radius": 66,
+          "damage": 4,
+          "interval": 0.5,
+          "pullSpeed": 44
+        }
+      }
     }
   }
 ]

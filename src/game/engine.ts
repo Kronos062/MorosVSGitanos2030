@@ -159,6 +159,18 @@ function clampToWalkable(x: number, y: number, radius: number, walkables: RoomBo
   return { x: bestX, y: bestY };
 }
 
+interface VoidRift {
+  x: number;
+  y: number;
+  next: number;
+  expires: number;
+  radius: number;
+  damage: number;
+  interval: number;
+  pullSpeed: number;
+  bounds?: RoomBounds;
+}
+
 export class GameEngine {
   private canvas: HTMLCanvasElement;
   private ctx: CanvasRenderingContext2D;
@@ -218,7 +230,8 @@ export class GameEngine {
   private colossusGuardCooldown = 0;
   private berserkerRoomCarry = false;
   private berserkerFrenzyUntil = 0;
-  private voidRift: { x: number; y: number; next: number; expires: number } | null = null;
+  private voidRift: VoidRift | null = null;
+  private voidDashRift: VoidRift | null = null;
   private voidWave: { x: number; y: number; time: number } | null = null;
 
   private ultimateEnergyCost() {
@@ -260,7 +273,7 @@ export class GameEngine {
     }
     this.burst(p.x, p.y, extended ? BERSERKER_COLOR : p.color, 24);
     if (this.dragonWeapons.size >= 4) {
-      const evolution = this.ancestralResonance?.evolution;
+      const evolution = this.ancestralResonance?.evolution.dragon;
       this.dragonTrailUntil = this.worldTime + (evolution?.trailSeconds ?? 3) * durationMult;
       this.nextDragonEmber = this.worldTime;
       if (evolution) this.ancestralBurst = { x: p.x, y: p.y, start: this.worldTime, radius: evolution.blastRadius };
@@ -268,8 +281,13 @@ export class GameEngine {
         evolution ? '#ffcb78' : DRAGON_COLOR, true);
     }
     if (this.voidWeapons.size >= 4) {
-      const { x, y } = clampToWalkable(p.x + p.facingX * 42, p.y + p.facingY * 42, 14, this.getAccessibleWalkables());
-      this.voidRift = { x, y, next: this.worldTime, expires: this.worldTime + 2.3 * durationMult };
+      const evolution = this.ancestralResonance?.evolution.void?.ultimate;
+      const room = evolution ? this.rooms.find(room => rectsOverlapPoint(room.bounds, p.x, p.y)) : undefined;
+      const walkables = room ? [room.bounds] : this.getAccessibleWalkables();
+      const { x, y } = clampToWalkable(p.x + p.facingX * 42, p.y + p.facingY * 42, 14, walkables);
+      this.voidRift = this.openVoidRift(x, y, evolution ?? {
+        seconds: 2.3, radius: 70, damage: 11, interval: .75, pullSpeed: 0,
+      }, durationMult);
     }
   }
   private daggerStrike() {
@@ -1328,7 +1346,7 @@ export class GameEngine {
     this.berserkerFrenzyUntil = 0;
     this.dragonTrailUntil = this.nextDragonEmber = 0;
     this.ancestralBurst = null;
-    this.voidRift = this.voidWave = null;
+    this.voidRift = this.voidDashRift = this.voidWave = null;
     this.stunUntil.clear();
     // El mapa depende solo de (semilla, ciclo, nº de mapa): no de los eventos visitados antes.
     runRandom.reseed('map', `layout:${this.cycle}:${this.mapNumber}`);
@@ -1739,13 +1757,8 @@ export class GameEngine {
     const input = this.pollInput();
     this.enemyDirector.tick(dt);
     this.updatePlayer(dt, input);
-    const rift = this.voidRift;
-    if (rift && this.worldTime >= rift.expires) this.voidRift = null;
-    else if (rift && this.worldTime >= rift.next) {
-      rift.next = this.worldTime + .75;
-      this.damageEnemiesInRadius(rift.x, rift.y, 70, 11 * this.attackDamageMult());
-      this.burst(rift.x, rift.y, VOID_COLOR, 10);
-    }
+    this.voidRift = this.updateVoidRift(this.voidRift, dt);
+    this.voidDashRift = this.updateVoidRift(this.voidDashRift, dt);
     if (this.voidWave && this.worldTime - this.voidWave.time >= .4) this.voidWave = null;
     this.updatePendingVolleys(dt);
     this.updateProjectiles(dt);
@@ -1787,6 +1800,11 @@ export class GameEngine {
       if (this.voidWeapons.size >= 5) {
         this.voidWave = { x: p.x, y: p.y, time: this.worldTime };
         this.damageEnemiesInRadius(p.x, p.y, 62, 14 * this.attackDamageMult());
+        const evolution = this.ancestralResonance?.evolution.void?.dash;
+        if (evolution) {
+          const rift = this.openVoidRift(p.x, p.y, evolution);
+          if (rift.bounds) this.voidDashRift = rift;
+        }
       }
     }
 
@@ -1824,7 +1842,7 @@ export class GameEngine {
         const x = p.x - mx * 16;
         const y = p.y - my * 16;
         spriteAtlas.spawnEffect('impact_fire', x, y, this.worldTime);
-        if (this.ancestralResonance) this.burst(x, y, '#ffcb78', 3);
+        if (this.ancestralResonance?.evolution.dragon) this.burst(x, y, '#ffcb78', 3);
       }
       if (!p.isDashing) {
         p.facingX = mx;
@@ -2361,8 +2379,12 @@ export class GameEngine {
     if (!resonance) return;
     this.ancestralResonance = resonance;
     const { x, y } = this.player;
-    this.ancestralBurst = { x, y, start: this.worldTime, radius: resonance.evolution.blastRadius };
-    this.burstJuice(x, y, '#ffcb78', 26, 1.5, .2);
+    if (resonance.evolution.dragon) {
+      this.ancestralBurst = { x, y, start: this.worldTime, radius: resonance.evolution.dragon.blastRadius };
+    } else {
+      spriteAtlas.spawnEffect('impact_dark', x, y, this.worldTime);
+    }
+    this.burstJuice(x, y, resonance.color, 26, 1.5, .2);
     audio.play('levelup');
   }
 
@@ -2701,10 +2723,51 @@ export class GameEngine {
     }
   }
 
-  private damageEnemiesInRadius(x: number, y: number, radius: number, damage: number) {
+  private openVoidRift(x: number, y: number, effect: {
+    seconds: number;
+    radius: number;
+    damage: number;
+    interval: number;
+    pullSpeed: number;
+  }, durationMult = 1): VoidRift {
+    const bounds = effect.pullSpeed > 0
+      ? this.rooms.find(room => rectsOverlapPoint(room.bounds, x, y))?.bounds
+      : undefined;
+    return {
+      x, y, next: this.worldTime, expires: this.worldTime + effect.seconds * durationMult,
+      radius: effect.radius, damage: effect.damage, interval: effect.interval, pullSpeed: effect.pullSpeed, bounds,
+    };
+  }
+
+  private updateVoidRift(rift: VoidRift | null, dt: number) {
+    if (!rift || this.worldTime >= rift.expires) return null;
+    const { x, y, radius, pullSpeed, bounds } = rift;
+    if (bounds) {
+      for (const enemy of this.enemies) {
+        if (enemy.dead || enemy.hp <= 0 || enemy.isBoss || (enemy.phaseInvuln ?? 0) > 0 ||
+            !rectsOverlapPoint(bounds, enemy.x, enemy.y)) continue;
+        const dx = x - enemy.x;
+        const dy = y - enemy.y;
+        const distance = Math.hypot(dx, dy);
+        if (distance <= 12 || distance > radius) continue;
+        const step = Math.min(pullSpeed * dt, distance - 12) / distance;
+        enemy.x += dx * step;
+        enemy.y += dy * step;
+      }
+    }
+    if (this.worldTime >= rift.next) {
+      rift.next = this.worldTime + rift.interval;
+      this.damageEnemiesInRadius(x, y, radius, rift.damage * this.attackDamageMult(), bounds);
+      this.burst(x, y, pullSpeed > 0 ? '#c6a5ff' : VOID_COLOR, 10);
+    }
+    return rift;
+  }
+
+  private damageEnemiesInRadius(x: number, y: number, radius: number, damage: number, bounds?: RoomBounds) {
     for (const e of this.enemies) {
       if (e.hp <= 0 || e.dead) continue;
       if (e.phaseInvuln && e.phaseInvuln > 0) continue;
+      if (bounds && !rectsOverlapPoint(bounds, e.x, e.y)) continue;
       if (Math.hypot(e.x - x, e.y - y) < radius + e.size) {
         e.hp -= damage;
         e.hitFlash = 0.1;
@@ -3966,7 +4029,8 @@ export class GameEngine {
     ctx.translate(-camX, -camY);
 
     this.drawWorld(ctx);
-    if (this.voidRift) drawVoidRift(ctx, this.voidRift.x, this.voidRift.y, this.worldTime);
+    if (this.voidRift) drawVoidRift(ctx, this.voidRift.x, this.voidRift.y, this.worldTime, this.voidRift.pullSpeed > 0);
+    if (this.voidDashRift) drawVoidRift(ctx, this.voidDashRift.x, this.voidDashRift.y, this.worldTime, true, true);
     if (this.voidWave) drawVoidWave(ctx, this.voidWave.x, this.voidWave.y, this.worldTime - this.voidWave.time);
 
     for (const c of this.chests) {
@@ -4123,8 +4187,10 @@ export class GameEngine {
       this.visWeaponBase = getWeapon(p.weaponId).baseId;
     }
     const dragonForm = this.dragonWeapons.size >= 5 && p.hp > 0 && !blink;
-    if (this.voidWeapons.size >= 5 && p.hp > 0 && !blink) drawVoidMantle(ctx, p.x, p.y, this.worldTime);
-    const ancestral = this.ancestralResonance !== undefined;
+    if (this.voidWeapons.size >= 5 && p.hp > 0 && !blink) {
+      drawVoidMantle(ctx, p.x, p.y, this.worldTime, !!this.ancestralResonance?.evolution.void);
+    }
+    const ancestral = !!this.ancestralResonance?.evolution.dragon;
     if (this.ancestralBurst) {
       const { x, y, start, radius } = this.ancestralBurst;
       drawAncestralBurst(ctx, x, y, this.worldTime - start, radius);
