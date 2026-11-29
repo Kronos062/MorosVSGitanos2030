@@ -78,6 +78,17 @@ export function isArcaneWeapon(baseId: string) {
   return arcaneWeapons.has(baseId);
 }
 
+export const COLOSSUS_COLOR = '#d5b985';
+export const COLOSSUS_HP_BONUS = 20;
+export const COLOSSUS_ARMOR_BONUS = 4;
+export const COLOSSUS_SHIELD_RECHARGE = 14;
+export const COLOSSUS_GUARD_RECHARGE = 8;
+
+const colossusWeapons = new Set([
+  'riot_shield', 'heal_beacon', 'defibrillator', 'spud_gun', 'ar_pulse',
+  'zip9', 'street_buzz', 'uzi_cyber', 'kriss_vector',
+]);
+
 export const WEAPON_LEGACIES = {
   dragon: { name: DRAGON_NAME, shortName: 'Dragón', color: DRAGON_COLOR, bonuses: DRAGON_BONUSES },
   void: { name: VOID_NAME, shortName: 'Vacío', color: VOID_COLOR, bonuses: VOID_BONUSES },
@@ -114,6 +125,17 @@ export const WEAPON_LEGACIES = {
       { pieces: 5, name: 'Cada ataque con arma arcana tiene un 20 % de probabilidad de lanzar una salva extra con la mitad del daño' },
     ],
   },
+  colossus: {
+    name: 'Legado del Coloso',
+    shortName: 'Coloso',
+    color: COLOSSUS_COLOR,
+    bonuses: [
+      { pieces: 2, name: '+20 de vida máxima base' },
+      { pieces: 3, name: '+4 de armadura base' },
+      { pieces: 4, name: 'Escudo automático de un impacto. Se recarga en 14 s' },
+      { pieces: 5, name: 'Guardia adicional que bloquea un impacto. Se recarga en 8 s' },
+    ],
+  },
 } as const;
 
 export type WeaponLegacyKind = keyof typeof WEAPON_LEGACIES;
@@ -124,4 +146,5 @@ export function getWeaponLegacyKind(baseId: string): WeaponLegacyKind | undefine
   if (hunterWeapons.has(baseId)) return 'hunter';
   if (berserkerWeapons.has(baseId)) return 'berserker';
   if (isArcaneWeapon(baseId)) return 'arcane';
+  if (colossusWeapons.has(baseId)) return 'colossus';
 }
