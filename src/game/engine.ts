@@ -3,7 +3,7 @@ import { drawPetSprite } from './sprites/petSprites';
 import { drawEventNpc, EVENT_NPC_DEPARTURE_DURATION, getEventNpc } from './sprites/eventNpcs';
 import { spriteAtlas } from './sprites/spriteAtlas';
 import { drawHostileShot, drawRoomDoors } from './sprites/roomDoors';
-import { drawDragonHorns, drawDragonWings } from './sprites/dragonLegacy';
+import { drawAncestralBurst, drawDragonHorns, drawDragonWings } from './sprites/dragonLegacy';
 import {
   ARCANE_COLOR, ARCANE_ECHO_CHANCE, ARCANE_ECHO_DAMAGE_MULT, ARCANE_EFFECT_DURATION_MULT,
   ARCANE_ENERGY_REGEN, ARCANE_ULTIMATE_ENERGY_COST, DEFAULT_ULTIMATE_ENERGY_COST, isArcaneWeapon,
@@ -36,6 +36,7 @@ import {
   type BuildContext,
 } from './lootDirector';
 import { getItem, getLegacyRelic, LEGACY_RELICS } from '../content/items';
+import { findAncestralResonance, type AncestralResonance } from '../content/ancestralResonances';
 import {
   getEquipment,
   generateEquipment,
@@ -210,6 +211,9 @@ export class GameEngine {
   private arcaneWeapons = new Set<string>();
   private colossusWeapons = new Set<string>();
   private collectedLegacyRelics = new Set<string>();
+  private defeatedResonanceBosses = new Set<string>();
+  private ancestralResonance: AncestralResonance | undefined;
+  private ancestralBurst: { x: number; y: number; start: number; radius: number } | null = null;
   private colossusShieldCooldown = 0;
   private colossusGuardCooldown = 0;
   private berserkerRoomCarry = false;
@@ -256,9 +260,12 @@ export class GameEngine {
     }
     this.burst(p.x, p.y, extended ? BERSERKER_COLOR : p.color, 24);
     if (this.dragonWeapons.size >= 4) {
-      this.dragonTrailUntil = this.worldTime + 3 * durationMult;
+      const evolution = this.ancestralResonance?.evolution;
+      this.dragonTrailUntil = this.worldTime + (evolution?.trailSeconds ?? 3) * durationMult;
       this.nextDragonEmber = this.worldTime;
-      this.explodeAt(p.x, p.y, 75, 20 * this.attackDamageMult(), DRAGON_COLOR, true);
+      if (evolution) this.ancestralBurst = { x: p.x, y: p.y, start: this.worldTime, radius: evolution.blastRadius };
+      this.explodeAt(p.x, p.y, evolution?.blastRadius ?? 75, (evolution?.blastDamage ?? 20) * this.attackDamageMult(),
+        evolution ? '#ffcb78' : DRAGON_COLOR, true);
     }
     if (this.voidWeapons.size >= 4) {
       const { x, y } = clampToWalkable(p.x + p.facingX * 42, p.y + p.facingY * 42, 14, this.getAccessibleWalkables());
@@ -755,6 +762,9 @@ export class GameEngine {
       colossusGuardCooldown: this.colossusWeapons.size >= 5 ? this.colossusGuardCooldown : null,
       berserkerRage: this.hasBerserkerLowHp() || this.worldTime < this.berserkerFrenzyUntil,
       legacyRelics: [...this.collectedLegacyRelics],
+      ancestralResonanceId: this.ancestralResonance?.id ?? null,
+      resonanceBosses: [...this.defeatedResonanceBosses],
+      resonancePetId: this.equippedPetId,
       upgrades: this.acquiredSkills.filter(skill => !this.collectedLegacyRelics.has(skill.id)).map(skill => skill.name),
     };
   }
@@ -1317,6 +1327,7 @@ export class GameEngine {
     this.berserkerRoomCarry = false;
     this.berserkerFrenzyUntil = 0;
     this.dragonTrailUntil = this.nextDragonEmber = 0;
+    this.ancestralBurst = null;
     this.voidRift = this.voidWave = null;
     this.stunUntil.clear();
     // El mapa depende solo de (semilla, ciclo, nº de mapa): no de los eventos visitados antes.
@@ -1535,6 +1546,8 @@ export class GameEngine {
     this.arcaneWeapons.clear();
     this.colossusWeapons.clear();
     this.collectedLegacyRelics.clear();
+    this.defeatedResonanceBosses.clear();
+    this.ancestralResonance = undefined;
     this.colossusShieldCooldown = this.colossusGuardCooldown = 0;
     this.runSeed = runRandom.getSeed();
     this.lootMemory.reset();
@@ -1808,7 +1821,10 @@ export class GameEngine {
       p.y = pos.y;
       if (this.worldTime < this.dragonTrailUntil && this.worldTime >= this.nextDragonEmber) {
         this.nextDragonEmber = this.worldTime + .12;
-        spriteAtlas.spawnEffect('impact_fire', p.x - mx * 16, p.y - my * 16, this.worldTime);
+        const x = p.x - mx * 16;
+        const y = p.y - my * 16;
+        spriteAtlas.spawnEffect('impact_fire', x, y, this.worldTime);
+        if (this.ancestralResonance) this.burst(x, y, '#ffcb78', 3);
       }
       if (!p.isDashing) {
         p.facingX = mx;
@@ -2331,6 +2347,23 @@ export class GameEngine {
     const weapon = getWeapon(this.player.weaponId);
     if (this.voidWeapons.size >= 3 && weapon.projectileSpeed > 0 && !weapon.tags.includes('melee')) this.player.pierceBonus += 2;
     this.applyStatBalance();
+    this.tryAwakenResonance();
+  }
+
+  private tryAwakenResonance() {
+    if (this.ancestralResonance) return;
+    const resonance = findAncestralResonance(
+      legacy => this.getLegacyWeapons(legacy).size,
+      this.collectedLegacyRelics,
+      this.equippedPetId,
+      this.defeatedResonanceBosses,
+    );
+    if (!resonance) return;
+    this.ancestralResonance = resonance;
+    const { x, y } = this.player;
+    this.ancestralBurst = { x, y, start: this.worldTime, radius: resonance.evolution.blastRadius };
+    this.burstJuice(x, y, '#ffcb78', 26, 1.5, .2);
+    audio.play('levelup');
   }
 
   private hasBerserkerLowHp() {
@@ -3031,6 +3064,8 @@ export class GameEngine {
       this.bossesDefeated += 1;
       this.enemyDirector.onBossDefeated();
       this.runDirector.onBossDefeated(e.defId);
+      this.defeatedResonanceBosses.add(e.defId);
+      this.tryAwakenResonance();
     }
     const gain = Math.floor(e.score * this.comboMultiplier());
     this.score += gain;
@@ -4089,7 +4124,12 @@ export class GameEngine {
     }
     const dragonForm = this.dragonWeapons.size >= 5 && p.hp > 0 && !blink;
     if (this.voidWeapons.size >= 5 && p.hp > 0 && !blink) drawVoidMantle(ctx, p.x, p.y, this.worldTime);
-    if (dragonForm) drawDragonWings(ctx, p.x, p.y, this.worldTime);
+    const ancestral = this.ancestralResonance !== undefined;
+    if (this.ancestralBurst) {
+      const { x, y, start, radius } = this.ancestralBurst;
+      drawAncestralBurst(ctx, x, y, this.worldTime - start, radius);
+    }
+    if (dragonForm) drawDragonWings(ctx, p.x, p.y, this.worldTime, ancestral);
     if (p.hp > 0 && (this.hasBerserkerLowHp() || this.worldTime < this.berserkerFrenzyUntil)) {
       for (let i = 0; i < 6; i++) {
         const rise = Math.floor((this.worldTime * 26 + i * 9) % 24);
@@ -4132,7 +4172,7 @@ export class GameEngine {
       ctx.restore();
       spriteAtlas.drawHeldWeapon(ctx, this.visWeaponBase, p.x, p.y, Math.atan2(p.facingY, p.facingX), blink ? 0.4 : 1);
     }
-    if (dragonForm) drawDragonHorns(ctx, p.x, p.y);
+    if (dragonForm) drawDragonHorns(ctx, p.x, p.y, ancestral);
 
     if (p.hp > 0 && !blink) {
       const x = Math.round(p.x);

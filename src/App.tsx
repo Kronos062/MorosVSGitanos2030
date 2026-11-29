@@ -6,14 +6,15 @@ import { PetPortrait } from './components/PetPortrait';
 import { TouchJoystick } from './components/TouchJoystick';
 import { BusLobby, type BusService } from './components/BusLobby';
 import { BusCasino } from './components/BusCasino';
-import { getLegacyRelic } from './content/items';
-import { DragonMark, LegacyMark, LegacyProgress, VoidMark } from './components/DragonLegacy';
+import { getLegacyRelic, LEGACY_RELICS } from './content/items';
+import { DragonMark, LegacyMark, LegacyProgress, LegacyRelic, VoidMark } from './components/DragonLegacy';
 import { DEFAULT_ULTIMATE_ENERGY_COST, getWeaponLegacyKind, WEAPON_LEGACIES } from './content/weaponLegacies';
 import { CHARACTERS, getCharacter, getCharactersByFaction, factionColor, factionName, formatPassiveMod } from './content/characters';
 import type { Faction } from './content/characters';
 import { getBaseWeapon, RARITY_COLORS, WEAPON_BASES } from './content/weapons';
 import { ASCENSION_LEVELS } from './content/ascension';
-import { BESTIARY_LORE } from './content/enemies';
+import { ANCESTRAL_RESONANCES } from './content/ancestralResonances';
+import { BESTIARY_LORE, getEnemy } from './content/enemies';
 import { PET_DEFS, getPet, PET_RARITY_COLORS } from './content/pets';
 import { PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, PET_ROLL_PRICE, UPGRADES, upgradeCost, type UpgradeKind } from './game/lobbyEconomy';
 import { GameEngine } from './game/engine';
@@ -129,16 +130,20 @@ function MinimapView({ data, large = false }: { data: MinimapData; large?: boole
   );
 }
 
-function BuildPanel({ build }: { build: BuildStats }) {
+const PAUSE_SECTIONS = [
+  ['overview', 'Resumen'], ['stats', 'Estadísticas'], ['weapons', 'Armas'],
+  ['armor', 'Armadura'], ['relics', 'Reliquias'], ['legacies', 'Legados'], ['resonances', 'Resonancias'],
+] as const;
+type PauseSection = (typeof PAUSE_SECTIONS)[number][0];
+
+function BuildPanel({ build, section }: { build: BuildStats; section: PauseSection }) {
   type SlotKey = 'helm' | 'chest' | 'pants' | 'boots';
-  const [section, setSection] = useState<'stats' | 'loadout'>('loadout');
+  const legacyWeapons = {
+    dragon: build.dragonWeapons, void: build.voidWeapons, hunter: build.hunterWeapons,
+    berserker: build.berserkerWeapons, arcane: build.arcaneWeapons, colossus: build.colossusWeapons,
+  };
   return (
-    <div className="build-panel" style={{ textAlign: 'left', fontSize: '0.85rem' }}>
-      <nav className="section-nav" aria-label="Secciones de la configuración">
-        <button type="button" aria-pressed={section === 'loadout'} onClick={() => setSection('loadout')}>Equipo</button>
-        <button type="button" aria-pressed={section === 'stats'} onClick={() => setSection('stats')}>Estadísticas</button>
-      </nav>
-      <div className="build-layout build-sections">
+    <div className="pause-build">
         <div className="build-column build-player-column" hidden={section !== 'stats'}>
           <h3 className="build-player-heading" style={{ color: build.color, marginBottom: 12, letterSpacing: '0.08em' }}>{build.name} · Nivel {build.level} · XP {build.xp.toFixed(2)}/{build.xpToNext}</h3>
 
@@ -159,20 +164,47 @@ function BuildPanel({ build }: { build: BuildStats }) {
               {build.explosionBonus > 0 && <div className="build-cell"><span className="build-cell-label">Explosión +</span><span className="build-cell-value">+{build.explosionBonus}</span></div>}
             </div>
           </div>
+          {build.upgrades.length > 0 && <p className="pause-upgrades">Mejoras · {build.upgrades.join(' · ')}</p>}
         </div>
 
-        <div className="build-column build-loadout-column" hidden={section !== 'loadout'}>
-          <LegacyProgress kind="dragon" weapons={build.dragonWeapons} ownedRelics={build.legacyRelics} />
-          <LegacyProgress kind="void" weapons={build.voidWeapons} ownedRelics={build.legacyRelics} />
-          <LegacyProgress kind="hunter" weapons={build.hunterWeapons} ownedRelics={build.legacyRelics} />
-          <LegacyProgress kind="berserker" weapons={build.berserkerWeapons} ownedRelics={build.legacyRelics} />
-          <LegacyProgress kind="arcane" weapons={build.arcaneWeapons} ownedRelics={build.legacyRelics} />
-          <LegacyProgress kind="colossus" weapons={build.colossusWeapons} ownedRelics={build.legacyRelics} />
+        <div className="pause-catalog" hidden={section !== 'legacies'}>
+          {LEGACY_RELICS.map(({ legacy }) => <LegacyProgress key={legacy} kind={legacy} weapons={legacyWeapons[legacy]} />)}
           <ColossusProtection build={build} />
+        </div>
+
+        <div className="pause-catalog" hidden={section !== 'relics'}>
+          {LEGACY_RELICS.map(relic => (
+            <LegacyRelic key={relic.id} relic={relic} eligible={legacyWeapons[relic.legacy].length > 0}
+              owned={build.legacyRelics.includes(relic.id)} />
+          ))}
+        </div>
+
+        <div className="pause-catalog" hidden={section !== 'resonances'}>
+          {ANCESTRAL_RESONANCES.map(({ id, name, description, requires }) => {
+            const pieces = Math.min(requires.pieces, legacyWeapons[requires.legacy].length);
+            const active = build.ancestralResonanceId === id;
+            const requirements = [
+              { label: WEAPON_LEGACIES[requires.legacy].name + ' · ' + pieces + '/' + requires.pieces, met: pieces >= requires.pieces },
+              { label: getLegacyRelic(requires.relicId)?.name, met: build.legacyRelics.includes(requires.relicId) },
+              { label: getPet(requires.petId)?.name + ' equipado', met: build.resonancePetId === requires.petId },
+              { label: 'Derrotar a ' + getEnemy(requires.bossId)?.name, met: build.resonanceBosses.includes(requires.bossId) },
+            ];
+            return <article key={id} className="run-resonance" data-active={active}>
+              <h3><LegacyMark kind={requires.legacy} /> {name}</h3>
+              <p>{description}</p>
+              <ul>{requirements.map(({ label, met }) => <li key={label}>
+                <span className={met ? 'status-mark is-active' : 'status-mark'} aria-hidden="true" />
+                {label} <small>{met ? 'Cumplido' : 'Pendiente'}</small>
+              </li>)}</ul>
+              {active && <strong>Activa durante esta partida</strong>}
+            </article>;
+          })}
+        </div>
+
+        <div className="pause-arsenal" hidden={section !== 'weapons'}>
           <div className="build-section build-weapon-section" style={{ marginBottom: 14, padding: '10px 12px', background: 'rgba(255,204,0,0.08)', border: '1px solid rgba(255,204,0,0.25)', borderRadius: 4 }}>
             <div style={{ fontWeight: 800, color: build.weaponColor, marginBottom: 6 }}>ARMA EQUIPADA</div>
             <div><strong style={{ color: RARITY_COLORS[build.weaponRarity as keyof typeof RARITY_COLORS] ?? build.weaponColor }}>{build.weaponName}</strong> <span style={{fontSize:'0.7rem', color:'#8891b8'}}>{build.weaponRarity.toUpperCase()}</span></div>
-            <p className="weapon-reserve">Reserva · {build.reserveWeaponName ?? 'Vacía'}</p>
             {build.weaponAffixName && (
               <div style={{ marginTop: 4, padding: '4px 8px', background: 'rgba(0,0,0,0.3)', borderLeft: `3px solid ${build.weaponAffixColor ?? '#fff'}`, borderRadius: 2 }}>
                 <div style={{ fontSize: '0.75rem', fontWeight: 800, color: build.weaponAffixColor ?? '#fff' }}>
@@ -198,6 +230,13 @@ function BuildPanel({ build }: { build: BuildStats }) {
             </div>
           )}
 
+          <section className="pause-reserve">
+            <h3>Arma de reserva</h3>
+            <p>{build.reserveWeaponName ?? 'Vacía'}</p>
+          </section>
+        </div>
+
+        <div className="pause-armor" hidden={section !== 'armor'}>
           <div className="build-section build-equipment-section" style={{ marginBottom: 14 }}>
             <div style={{ fontWeight: 800, color: '#b04dff', marginBottom: 8, letterSpacing: '0.1em' }}>EQUIPO</div>
             {(['helm','chest','pants','boots'] as SlotKey[]).map((slot) => {
@@ -292,13 +331,7 @@ function BuildPanel({ build }: { build: BuildStats }) {
             </div>
           )}
 
-          {build.equippedItems.length === 0 && (
-            <div className="build-section" style={{ marginBottom: 14, padding: '10px 12px', background: 'rgba(176,77,255,0.05)', border: '1px dashed rgba(176,77,255,0.2)', borderRadius: 4, textAlign: 'center', color: '#94a3b8' }}>
-              Sin equipo. ¡Ábrelos en cofres o derrota jefes!
-            </div>
-          )}
         </div>
-      </div>
     </div>
   );
 }
@@ -366,7 +399,8 @@ export default function App() {
   const [itemPickup, setItemPickup] = useState<{ item: ItemPickupData; equipped: BuildItemEntry[]; resolve: (slot: EquipSlot | null) => void } | null>(null);
   const [pickupChoice, setPickupChoice] = useState<{ items: NearbyPickupEntry[]; resolve: (pickupId: number | null) => void } | null>(null);
   const [eventData, setEventData] = useState<{ instance: EventInstance; resolve: (idx: number | null) => void } | null>(null);
-  const [buildOrigin, setBuildOrigin] = useState<'playing' | 'paused'>('paused');
+  const [pauseSection, setPauseSection] = useState<PauseSection>('overview');
+  const [mapOrigin, setMapOrigin] = useState<'playing' | 'paused'>('playing');
   const [runUnlocks, setRunUnlocks] = useState<{
     weapons: string[];
     bestiary: string[];
@@ -407,14 +441,15 @@ export default function App() {
   useEffect(() => { music.setVolume(save.volume); }, [save.volume]);
   useEffect(() => { music.setMenuTrack(save.menuMusicId); }, [save.menuMusicId]);
 
+  const ancestralActive = stats.build?.ancestralResonanceId != null;
   useEffect(() => {
     const runScreens: GameScreen[] = ['playing', 'paused', 'build', 'map', 'levelup', 'itempickup', 'pickupchoice', 'event'];
     if (runScreens.includes(screen)) {
-      music.playContext(stats.boss ? 'boss' : 'run');
+      music.playContext(stats.boss || ancestralActive ? 'boss' : 'run');
       return;
     }
     music.playContext('menu');
-  }, [screen, stats.boss]);
+  }, [screen, stats.boss, ancestralActive]);
 
   useEffect(() => {
     const unlockMusic = () => {
@@ -557,19 +592,22 @@ export default function App() {
       }
       if ((e.code === pauseCode || e.code === 'Escape') && !showQuitConfirm && (screen === 'playing' || screen === 'paused' || screen === 'build' || screen === 'map')) {
         e.preventDefault();
-        if (screen === 'playing') { engineRef.current?.pause(); setScreen('paused'); }
+        if (screen === 'playing') { engineRef.current?.pause(); setPauseSection('overview'); setScreen('paused'); }
+        else if (screen === 'map' && mapOrigin === 'paused') setScreen('paused');
         else { engineRef.current?.resume(); setScreen('playing'); }
+        return;
       }
       if (e.code === mapCode && (screen === 'playing' || screen === 'map')) {
         e.preventDefault();
-        if (screen === 'playing') { engineRef.current?.pause(); setScreen('map'); }
+        if (screen === 'playing') { engineRef.current?.pause(); setMapOrigin('playing'); setScreen('map'); }
+        else if (mapOrigin === 'paused') setScreen('paused');
         else { engineRef.current?.resume(); setScreen('playing'); }
       }
       if (e.code === buildCode && (screen === 'playing' || screen === 'build')) {
         e.preventDefault();
         if (screen === 'playing') {
           engineRef.current?.pause();
-          setBuildOrigin('playing');
+          setPauseSection('weapons');
           setScreen('build');
         } else {
           engineRef.current?.resume();
@@ -579,7 +617,7 @@ export default function App() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [screen, save.bindings, save.faction, save.tutorialSeen, rebinding, showQuitConfirm, pickupChoice, optionsOrigin, arrival]);
+  }, [screen, save.bindings, save.faction, save.tutorialSeen, rebinding, showQuitConfirm, pickupChoice, optionsOrigin, arrival, mapOrigin]);
 
   useEffect(() => {
     if (!arrival) return;
@@ -721,6 +759,9 @@ export default function App() {
 
       {inGame && (
         <div className="hud">
+          {ancestralActive && <div className="ancestral-hud" role="status">
+            {ANCESTRAL_RESONANCES.find(entry => entry.id === stats.build?.ancestralResonanceId)?.name}
+          </div>}
           <div className="hud-top">
             <div className="hud-panel">
               <div className="stat-row"><span className="stat-label">Mundo</span><span className="stat-value" style={{ fontSize: '0.8rem' }}>{stats.biomeIcon} {stats.biomeName}</span></div>
@@ -797,8 +838,8 @@ export default function App() {
         <div className="touch-controls">
           <div className="touch-toolbar">
             {stats.build?.reserveWeaponName && <button type="button" className="touch-btn" onClick={() => engineRef.current?.pressTouchAction('swapWeapon')}>Cambiar arma</button>}
-            <button type="button" className="touch-btn" onClick={() => { engineRef.current?.pause(); setScreen('map'); }}>Mapa</button>
-            <button type="button" className="touch-btn" onClick={() => { engineRef.current?.pause(); setScreen('paused'); }}>Pausa</button>
+            <button type="button" className="touch-btn" onClick={() => { engineRef.current?.pause(); setMapOrigin('playing'); setScreen('map'); }}>Mapa</button>
+            <button type="button" className="touch-btn" onClick={() => { engineRef.current?.pause(); setPauseSection('overview'); setScreen('paused'); }}>Pausa</button>
           </div>
           <TouchJoystick onMove={(x, y) => engineRef.current?.setTouchMove(x, y, x !== 0 || y !== 0)} />
           <div className="touch-buttons">
@@ -1388,35 +1429,44 @@ export default function App() {
           </div>
         )}
 
-        {screen === 'paused' && (
-          <div className="screen">
-            <div className="screen-content">
-              <h2 className="section-title" style={{ color: '#ffe14a' }}>PAUSA</h2>
-              <ul className="pause-summary">
-                <li>{stats.biomeName} · {stats.mapNumber}/{stats.totalMaps}</li>
-                <li>Vida {Math.ceil(stats.hp)}/{stats.maxHp}</li>
-                <li>Energía {Math.floor(stats.energy ?? 0)}/{stats.maxEnergy ?? 0}</li>
-                <li>Monedas {stats.goldEarned.toLocaleString()}</li>
-                <li className="touch-pause-weapon">Arma · {stats.weaponName}</li>
-              </ul>
-              <p style={{ color: '#94a3b8', fontSize: '0.8rem', marginTop: 4, marginBottom: 12 }}>
-                Semilla: {String(engineRef.current?.getRunSeed())}
-                <button
-                  type="button"
-                  onClick={() => navigator.clipboard.writeText(String(engineRef.current?.getRunSeed()))}
-                  style={{ marginLeft: 8, background: 'none', border: 'none', color: '#00f0ff', cursor: 'pointer' }}
-                >
-                  Copiar
-                </button>
-              </p>
-              <div className="menu-grid">
-                <button type="button" className="menu-btn primary full-width" onClick={() => { audio.play('button'); engineRef.current?.resume(); setScreen('playing'); }}>Continuar</button>
-                <button type="button" className="menu-btn full-width" onClick={() => { audio.play('button'); setBuildOrigin('paused'); setScreen('build'); }}>Equipo</button>
-                <button type="button" className="menu-btn full-width" onClick={() => { audio.play('button'); setScreen('map'); }}>Mapa</button>
-                <button type="button" className="menu-btn full-width" onClick={() => { audio.play('button'); setOptionsOrigin('paused'); setScreen('options'); }}>Opciones</button>
-                <button type="button" className="menu-btn full-width" onClick={() => { audio.play('button'); setShowQuitConfirm(true); }}>Menú principal</button>
+        {(screen === 'paused' || screen === 'build') && (
+          <div className="screen run-pause">
+            <div className="screen-content run-pause-layout">
+              <header className="run-pause-top">
+                <h2>Pausa</h2>
+                <button type="button" className="menu-btn primary" onClick={() => { audio.play('button'); engineRef.current?.resume(); setScreen('playing'); }}>Continuar</button>
+              </header>
+
+              <div className="run-pause-workspace">
+                <nav className="run-pause-nav" aria-label="Secciones de pausa">
+                  {PAUSE_SECTIONS.map(([id, label]) => (
+                    <button key={id} type="button" aria-pressed={pauseSection === id}
+                      onClick={() => { audio.play('button'); setPauseSection(id); }}>{label}</button>
+                  ))}
+                </nav>
+                <section className="run-pause-section" aria-label={PAUSE_SECTIONS.find(([id]) => id === pauseSection)?.[1]}>
+                  {pauseSection === 'overview' ? (
+                    <div className="run-overview">
+                      <h3>{stats.biomeName}</h3>
+                      <p>Mapa {stats.mapNumber}/{stats.totalMaps} · {stats.currentRoomLabel}</p>
+                      <dl>
+                        <div><dt>Vida</dt><dd>{Math.ceil(stats.hp)}/{stats.maxHp}</dd></div>
+                        <div><dt>Energía</dt><dd>{Math.floor(stats.energy ?? 0)}/{stats.maxEnergy ?? 0}</dd></div>
+                        <div><dt>Monedas</dt><dd>{stats.goldEarned.toLocaleString()}</dd></div>
+                      </dl>
+                      <p className="run-pause-seed">Semilla {engineRef.current?.getRunSeed()}
+                        <button type="button" onClick={() => navigator.clipboard.writeText(String(engineRef.current?.getRunSeed()))}>Copiar</button>
+                      </p>
+                    </div>
+                  ) : stats.build && <BuildPanel build={stats.build} section={pauseSection} />}
+                </section>
               </div>
 
+              <footer className="run-pause-actions">
+                <button type="button" className="menu-btn" onClick={() => { audio.play('button'); setMapOrigin(screen === 'paused' ? 'paused' : 'playing'); setScreen('map'); }}>Mapa</button>
+                <button type="button" className="menu-btn" onClick={() => { audio.play('button'); setOptionsOrigin('paused'); setScreen('options'); }}>Opciones</button>
+                <button type="button" className="menu-btn" onClick={() => { audio.play('button'); setShowQuitConfirm(true); }}>Menú principal</button>
+              </footer>
               {showQuitConfirm && (
                 <div className="screen" style={{ zIndex: 20 }}>
                   <div className="screen-content">
@@ -1449,32 +1499,6 @@ export default function App() {
                   </div>
                 </div>
               )}
-            </div>
-          </div>
-        )}
-
-        {screen === 'build' && stats.build && (
-          <div className="screen">
-            <div className="screen-content build-screen-content">
-              <h2 className="section-title">Configuración de combate</h2>
-              <BuildPanel build={stats.build} />
-              <div className="menu-grid" style={{ marginTop: 16 }}>
-                <button
-                  type="button"
-                  className="menu-btn primary"
-                  onClick={() => {
-                    audio.play('button');
-                    if (buildOrigin === 'playing') {
-                      engineRef.current?.resume();
-                      setScreen('playing');
-                    } else {
-                      setScreen('paused');
-                    }
-                  }}
-                >
-                  Volver
-                </button>
-              </div>
             </div>
           </div>
         )}
@@ -1666,7 +1690,7 @@ export default function App() {
               <p style={{ color: '#94a3b8', marginBottom: 12, fontSize: '0.85rem' }}>Sala actual, descubiertas y pasillos · {codeLabel(save.bindings.openMap)} / ESC para cerrar</p>
               {stats.minimap && <MinimapView data={stats.minimap} large />}
               <div className="menu-grid" style={{ marginTop: 16 }}>
-                <button type="button" className="menu-btn primary full-width" onClick={() => { audio.play('button'); engineRef.current?.resume(); setScreen('playing'); }}>Cerrar mapa</button>
+                <button type="button" className="menu-btn primary full-width" onClick={() => { audio.play('button'); if (mapOrigin === 'playing') engineRef.current?.resume(); setScreen(mapOrigin); }}>Cerrar mapa</button>
               </div>
             </div>
           </div>
