@@ -123,6 +123,11 @@ import { PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, PET_ROLL_PRICE, 
   assert.equal(availableAncestralResonances(weaponCount, ids(prism), ids(owl), ids(eye)).length, 0);
   assert.deepEqual(availableAncestralResonances(weaponCount, ids(seal, prism), ids(owl, djinn), ids(eye))
     .map(r => r.id), ['ancestral_hunter', 'ancestral_arcane']);
+  const nucleus = 'relic_colossus_core';
+  const shell = 'pet_guardian_shell';
+  const titan = 'boss_golem_prime';
+  assert.equal(availableAncestralResonances(() => 4, ids(nucleus), ids(shell), ids(titan)).length, 0);
+  assert.equal(availableAncestralResonances(weaponCount, ids(nucleus), ids(shell), ids(titan))[0]?.id, 'ancestral_colossus');
 }
 
 // 1) Semilla: el número mostrado y el mismo número escrito como texto dan la misma partida

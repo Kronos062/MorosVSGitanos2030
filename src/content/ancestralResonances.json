@@ -111,5 +111,26 @@
         "echoDamageMult": 0.75
       }
     }
+  },
+  {
+    "id": "ancestral_colossus",
+    "name": "Coloso ancestral",
+    "color": "#f2cd88",
+    "description": "Tras usar la definitiva, recibes un 35 % menos de daño a la vida durante 6 s. El primer golpe que te quite vida libera una onda de represalia en la sala.",
+    "requires": {
+      "legacy": "colossus",
+      "pieces": 5,
+      "relicId": "relic_colossus_core",
+      "petId": "pet_guardian_shell",
+      "bossId": "boss_golem_prime"
+    },
+    "evolution": {
+      "colossus": {
+        "seconds": 6,
+        "damageTakenMult": 0.65,
+        "counterRadius": 90,
+        "counterDamage": 18
+      }
+    }
   }
 ]

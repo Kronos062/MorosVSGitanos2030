@@ -431,6 +431,7 @@ export interface BuildStats {
   ancestralResonanceId: string | null;
   ancestralFuryRemaining: number;
   ancestralArcaneEchoes: number;
+  ancestralRampartRemaining: number;
   resonanceBosses: string[];
   resonanceOwnedPets: string[];
   availableResonanceIds: string[];
