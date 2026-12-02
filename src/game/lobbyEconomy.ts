@@ -1,4 +1,4 @@
-import { PET_DEFS, PET_RARITY_NAMES, type PetRarity } from '../content/pets';
+import { PET_DEFS, PET_RARITY_NAMES, type PetDef, type PetRarity } from '../content/pets';
 
 export const UPGRADES = {
   hp: { field: 'permHpLevel', name: 'Vitalidad', effect: '+10 de vida por nivel', cap: 5, base: 140 },
@@ -15,6 +15,10 @@ export function upgradeCost(kind: UpgradeKind, level: number) {
 
 export const PET_ROLL_PRICE = 200;
 export const PET_DUPLICATE_REFUND = PET_ROLL_PRICE / 2;
+export const PET_BATCH_SIZE = 10;
+export type PetDrawCount = 1 | typeof PET_BATCH_SIZE;
+export type PetDraw = { pet: PetDef; refund: number };
+
 export const PET_ODDS = [
   ['common', 54.5], ['uncommon', 25], ['rare', 12],
   ['epic', 6], ['legendary', 2], ['secret', 0.5],

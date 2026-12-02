@@ -18,7 +18,7 @@ import { ASCENSION_LEVELS } from './content/ascension';
 import { ANCESTRAL_RESONANCES } from './content/ancestralResonances';
 import { BESTIARY_LORE, getEnemy } from './content/enemies';
 import { PET_DEFS, getPet, PET_RARITY_COLORS } from './content/pets';
-import { UPGRADES, upgradeCost, type UpgradeKind } from './game/lobbyEconomy';
+import { UPGRADES, upgradeCost, type PetDrawCount, type UpgradeKind } from './game/lobbyEconomy';
 import { GameEngine } from './game/engine';
 import { audio } from './game/audio';
 import { music, MENU_TRACKS } from './game/music';
@@ -41,7 +41,7 @@ import {
   setFaction,
   switchFaction,
   changeWallet,
-  drawPet,
+  drawPets,
   equipPet,
   codeLabel,
   factionLabel,
@@ -679,12 +679,12 @@ export default function App() {
     setScreen(hasFaction ? 'chars' : 'faction');
   };
 
-  const onDrawPet = () => {
-    const result = drawPet(economySave.current);
+  const onDrawPet = (count: PetDrawCount) => {
+    const result = drawPets(economySave.current, count);
     if (!result) return null;
     economySave.current = result.next;
     setSave(result.next);
-    return { pet: result.pet, refund: result.refund };
+    return result.results;
   };
   const onEquipPet = (petId: string | null) => {
     audio.play('button');

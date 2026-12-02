@@ -1,45 +1,56 @@
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { PET_RARITY_COLORS, PET_RARITY_NAMES, type PetDef } from '../content/pets';
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react';
+import { PET_RARITY_COLORS, PET_RARITY_NAMES } from '../content/pets';
 import { audio } from '../game/audio';
-import { PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, PET_ROLL_PRICE } from '../game/lobbyEconomy';
+import {
+  PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, PET_ROLL_PRICE,
+  type PetDraw, type PetDrawCount,
+} from '../game/lobbyEconomy';
 import { PetPortrait } from './PetPortrait';
 import '../styles/lobby-economy.css';
 import '../styles/gacha.css';
 
-type PetDraw = { pet: PetDef; refund: number };
 type Props = {
   gold: number;
   ownedPets: Readonly<Record<string, boolean>>;
-  onDraw: () => PetDraw | null;
+  onDraw: (count: PetDrawCount) => PetDraw[] | null;
   onClose: () => void;
 };
 
-const REVEAL_MS = 1950;
+const SINGLE_REVEAL_MS = 1950;
+const BATCH_START_MS = 740;
+const BATCH_INTERVAL_MS = 175;
+const BATCH_CAPSULE_MS = 520;
 const percent = new Intl.NumberFormat('es', { style: 'percent', maximumFractionDigits: 3 });
 const displayCoins = (value: number) => value.toLocaleString('es');
 
 export function BusGacha({ gold, ownedPets, onDraw, onClose }: Props) {
-  const [rolling, setRolling] = useState(false);
-  const [result, setResult] = useState<PetDraw | null>(null);
+  const [pending, setPending] = useState<PetDraw[] | null>(null);
+  const [results, setResults] = useState<PetDraw[] | null>(null);
+  const [selected, setSelected] = useState(0);
   const timer = useRef<number | undefined>(undefined);
   const modal = useRef<HTMLDialogElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
+  const rolling = pending !== null;
+  const result = results?.[selected];
+  const totalRefund = results?.reduce((sum, draw) => sum + draw.refund, 0) ?? 0;
 
   useEffect(() => () => window.clearTimeout(timer.current), []);
   useLayoutEffect(() => {
     const dialog = modal.current;
-    if (result && dialog && !dialog.open) dialog.showModal();
-  }, [result]);
+    if (results && dialog && !dialog.open) dialog.showModal();
+  }, [results]);
 
-  const draw = () => {
-    if (timer.current !== undefined || result) return;
-    const next = onDraw();
+  const draw = (count: PetDrawCount, button: HTMLButtonElement) => {
+    if (timer.current !== undefined || results) return;
+    const next = onDraw(count);
     if (!next) return;
+    trigger.current = button;
 
     const reveal = () => {
       timer.current = undefined;
-      setRolling(false);
-      setResult(next);
+      setPending(null);
+      setSelected(0);
+      setResults(next);
       audio.play('pickup');
     };
 
@@ -49,8 +60,11 @@ export function BusGacha({ gold, ownedPets, onDraw, onClose }: Props) {
     }
 
     audio.play('button');
-    setRolling(true);
-    timer.current = window.setTimeout(reveal, REVEAL_MS);
+    setPending(next);
+    const duration = count === 1
+      ? SINGLE_REVEAL_MS
+      : BATCH_START_MS + (next.length - 1) * BATCH_INTERVAL_MS + BATCH_CAPSULE_MS;
+    timer.current = window.setTimeout(reveal, duration);
   };
 
   return (
@@ -75,16 +89,30 @@ export function BusGacha({ gold, ownedPets, onDraw, onClose }: Props) {
               <i className="gacha-crank-base"><span className="gacha-crank" /></i>
               <i className="gacha-tray" />
             </div>
-            <div className="gacha-capsule" />
+            {pending?.map(({ pet }, index) => (
+              <div key={index} className="gacha-capsule" data-batch={pending.length > 1} style={{
+                '--capsule-ink': PET_RARITY_COLORS[pet.rarity],
+                '--capsule-delay': `${BATCH_START_MS + index * BATCH_INTERVAL_MS}ms`,
+                '--capsule-flight': `${pending.length > 1 ? BATCH_CAPSULE_MS : SINGLE_REVEAL_MS}ms`,
+                '--capsule-exit': index % 2 === 0 ? '-40%' : '40%',
+              } as CSSProperties} />
+            ))}
             <div className="gacha-machine-foot" />
           </div>
 
           <div className="gacha-controls">
-            <button ref={trigger} className="menu-btn primary" type="button" disabled={rolling || gold < PET_ROLL_PRICE} onClick={draw}>
-              {rolling ? 'Girando…' : <>Girar · {displayCoins(PET_ROLL_PRICE)} monedas</>}
+            <button className="menu-btn primary" type="button" disabled={rolling || gold < PET_ROLL_PRICE}
+              onClick={event => draw(1, event.currentTarget)}>
+              Girar ×1 · {displayCoins(PET_ROLL_PRICE)} monedas
+            </button>
+            <button className="menu-btn" type="button" disabled={rolling || gold < PET_ROLL_PRICE * PET_BATCH_SIZE}
+              onClick={event => draw(PET_BATCH_SIZE, event.currentTarget)}>
+              Girar ×{PET_BATCH_SIZE} · {displayCoins(PET_ROLL_PRICE * PET_BATCH_SIZE)} monedas
             </button>
             <small>{gold < PET_ROLL_PRICE && !rolling ? 'Saldo insuficiente' : `Repetida · recuperas ${PET_DUPLICATE_REFUND} monedas (50 %)`}</small>
-            <span className="gacha-status" role="status">{rolling ? 'La máquina está dispensando una cápsula.' : ''}</span>
+            <span className="gacha-status" role="status">
+              {pending && (pending.length === 1 ? 'La máquina está dispensando una cápsula.' : `La máquina está dispensando ${pending.length} cápsulas.`)}
+            </span>
           </div>
         </div>
 
@@ -94,11 +122,11 @@ export function BusGacha({ gold, ownedPets, onDraw, onClose }: Props) {
             <section key={rarity}>
               <h3 style={{ color: PET_RARITY_COLORS[rarity] }}>{label} · {percent.format(odds / PET_GACHA_TOTAL)}</h3>
               <ul>{pets.map(pet => {
-                const hidden = rarity === 'secret' && !ownedPets[pet.id];
+                const hidden = !ownedPets[pet.id] || pending?.some(draw => draw.refund === 0 && draw.pet.id === pet.id);
                 return (
                   <li key={pet.id}>
                     {hidden ? <span className="gacha-unknown" aria-hidden="true">?</span> : <PetPortrait pet={pet} />}
-                    <span>{hidden ? 'Mascota desconocida' : pet.name}</span>
+                    <span>{hidden ? '???' : pet.name}</span>
                     <strong>{percent.format(odds / pets.length / PET_GACHA_TOTAL)}</strong>
                   </li>
                 );
@@ -110,15 +138,32 @@ export function BusGacha({ gold, ownedPets, onDraw, onClose }: Props) {
         <button type="button" className="menu-btn full-width" disabled={rolling} onClick={onClose}>Volver al autobús</button>
       </div>
 
-      {result && (
-        <dialog ref={modal} className="gacha-reveal" aria-labelledby="gacha-pet-name" onClose={() => {
-          setResult(null);
+      {results && result && (
+        <dialog ref={modal} className="gacha-reveal" data-batch={results.length > 1}
+          aria-labelledby={results.length > 1 ? 'gacha-batch-title' : 'gacha-pet-name'} onClose={() => {
+          setResults(null);
           if (!trigger.current?.disabled) trigger.current?.focus();
         }}>
+          {results.length > 1 && <div className="gacha-batch">
+            <header>
+              <h2 id="gacha-batch-title">Tirada ×{results.length}</h2>
+              <small>{results.filter(draw => draw.refund === 0).length} nuevas · {displayCoins(totalRefund)} monedas devueltas</small>
+            </header>
+            <div className="gacha-batch-picker" role="group" aria-label="Mascotas de la tirada">
+              {results.map(({ pet, refund }, index) => (
+                <button key={index} type="button" onClick={() => setSelected(index)} aria-pressed={selected === index}
+                  aria-label={`Tirada ${index + 1}: ${pet.name}${refund ? ', repetida' : ''}`}
+                  style={{ color: PET_RARITY_COLORS[pet.rarity] }}>
+                  <PetPortrait pet={pet} />
+                  <span>{index + 1}</span>
+                </button>
+              ))}
+            </div>
+          </div>}
           <div className="gacha-reveal-art" style={{ color: PET_RARITY_COLORS[result.pet.rarity] }}>
             <PetPortrait pet={result.pet} />
           </div>
-          <div className="gacha-reveal-copy">
+          <div className="gacha-reveal-copy" aria-live={results.length > 1 ? 'polite' : undefined}>
             <span className="gacha-reveal-quality" style={{ color: PET_RARITY_COLORS[result.pet.rarity] }}>
               {PET_RARITY_NAMES[result.pet.rarity]}
             </span>

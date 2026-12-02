@@ -1,7 +1,7 @@
 import type { InputAction, KeyBindings } from './types';
 import type { Faction } from '../content/characters';
 import { getRelic } from '../content/items';
-import { PET_DUPLICATE_REFUND, PET_ROLL_PRICE, pickGachaPet, UPGRADES, upgradeCost, type UpgradeKind } from './lobbyEconomy';
+import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_ROLL_PRICE, pickGachaPet, UPGRADES, upgradeCost, type PetDraw, type PetDrawCount, type UpgradeKind } from './lobbyEconomy';
 
 export interface HighScore {
   score: number;
@@ -336,17 +336,29 @@ export function switchFaction(data: SaveData, faction: Faction): SaveData {
 }
 
 export function drawPet(data: SaveData, random = Math.random) {
-  if (data.gold < PET_ROLL_PRICE) return null;
-  const pet = pickGachaPet(random);
-  if (!pet) return null;
-  const refund = data.pets[pet.id] ? PET_DUPLICATE_REFUND : 0;
-  const next: SaveData = {
-    ...data,
-    gold: data.gold - PET_ROLL_PRICE + refund,
-    pets: refund ? data.pets : { ...data.pets, [pet.id]: true },
-  };
+  const draw = drawPets(data, 1, random);
+  return draw ? { next: draw.next, ...draw.results[0] } : null;
+}
+
+export function drawPets(data: SaveData, count: PetDrawCount, random = Math.random) {
+  const price = PET_ROLL_PRICE * count;
+  if ((count !== 1 && count !== PET_BATCH_SIZE) || data.gold < price) return null;
+
+  const results: PetDraw[] = [];
+  const pets = { ...data.pets };
+  let gold = data.gold - price;
+  for (let i = 0; i < count; i++) {
+    const pet = pickGachaPet(random);
+    if (!pet) return null;
+    const refund = pets[pet.id] ? PET_DUPLICATE_REFUND : 0;
+    results.push({ pet, refund });
+    pets[pet.id] = true;
+    gold += refund;
+  }
+
+  const next = { ...data, gold, pets };
   writeSave(next);
-  return { next, pet, refund };
+  return { next, results };
 }
 
 export function changeWallet(data: SaveData, delta: number): SaveData | null {

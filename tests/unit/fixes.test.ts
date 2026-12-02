@@ -17,10 +17,10 @@ import { availableAncestralResonances } from '../../src/content/ancestralResonan
 import { LEGACY_RELICS, getItem, getLegacyRelic } from '../../src/content/items';
 import { getLootTable, LootMemory, pickDirectedItem } from '../../src/game/lootDirector';
 import { pickSkillChoices, skillWeight, SKILLS } from '../../src/content/skills';
-import { buyUpgrade, changeWallet, discoverRelic, discoverWeapon, drawPet, equipPet, exportSaveToJson, importSaveFromJson, loadSave, setBinding, switchFaction, writeSave, recordKills } from '../../src/game/persistence';
+import { buyUpgrade, changeWallet, discoverRelic, discoverWeapon, drawPet, drawPets, equipPet, exportSaveToJson, importSaveFromJson, loadSave, setBinding, switchFaction, writeSave, recordKills } from '../../src/game/persistence';
 import { SECRET_PET_ART } from '../../src/game/sprites/secretPets';
 import { blackjackPayout, blackjackResult, finishDealer, handScore, roulettePayout, shuffledDeck } from '../../src/game/casino';
-import { PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, PET_ROLL_PRICE, UPGRADES, upgradeCost } from '../../src/game/lobbyEconomy';
+import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, PET_ROLL_PRICE, UPGRADES, upgradeCost } from '../../src/game/lobbyEconomy';
 
 {
   const old = importSaveFromJson(JSON.stringify({ gold: 920, bestiary: { boss_dragon_2030: 2 } }))!;
@@ -37,6 +37,32 @@ import { PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, PET_ROLL_PRICE, 
   }))!;
   assert.deepEqual(imported.relics, withRelics.relics);
   assert.deepEqual(switchFaction(imported, 'bando_gitanos').relics, {});
+  store.clear();
+}
+
+{
+  const cost = PET_ROLL_PRICE * PET_BATCH_SIZE;
+  const initial = { ...loadSave(), gold: cost, pets: { pet_medic_bot: true } };
+  writeSave(initial);
+  assert.equal(drawPets({ ...initial, gold: cost - 1 }, PET_BATCH_SIZE, () => {
+    throw new Error('No debe sortear mascotas sin saldo suficiente');
+  }), null);
+
+  const numbers = [0, 0.4, ...Array.from({ length: PET_BATCH_SIZE - 1 }, () => [0, 0]).flat()];
+  const draw = drawPets(initial, PET_BATCH_SIZE, () => numbers.shift()!)!;
+  assert.equal(numbers.length, 0);
+  assert.equal(draw.results.length, PET_BATCH_SIZE);
+  assert.equal(draw.results[0].pet.id, 'pet_medic_bot');
+  assert.equal(draw.results[0].refund, PET_DUPLICATE_REFUND);
+  assert.equal(draw.results[1].pet.id, 'pet_coin_sprite');
+  assert.equal(draw.results[1].refund, 0);
+  assert.equal(draw.results[2].refund, PET_DUPLICATE_REFUND);
+  assert.equal(draw.next.gold, PET_DUPLICATE_REFUND * (PET_BATCH_SIZE - 1));
+  assert.deepEqual(loadSave().pets, { pet_medic_bot: true, pet_coin_sprite: true });
+
+  const invalidNumbers = [0, 0, NaN];
+  assert.equal(drawPets(initial, PET_BATCH_SIZE, () => invalidNumbers.shift()!), null);
+  assert.equal(loadSave().gold, draw.next.gold);
   store.clear();
 }
 
