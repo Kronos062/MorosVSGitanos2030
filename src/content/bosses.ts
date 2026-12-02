@@ -9,6 +9,7 @@
 
 import type { GroundSlamPattern } from '../game/groundSlam';
 import type { PlasmaFanPattern } from '../game/rangedCombat';
+import type { TentaclePattern } from '../game/tentacleStrike';
 
 export interface BossPhase {
   /** Activate when HP% (0..1) drops below this value. */
@@ -25,6 +26,7 @@ export interface BossPhase {
   extraProjectile?: { speed?: number; color?: string; size?: number };
   groundSlam?: GroundSlamPattern;
   plasmaFan?: PlasmaFanPattern;
+  tentacles?: TentaclePattern;
   /** Enemies to spawn when entering this phase (by defId). */
   adds?: Array<{ defId: string; count: number }>;
   /** Color/glow override (visual indicator of phase). */
@@ -128,12 +130,14 @@ export const BOSS_DEFS: BossDef[] = [
       {
         hpThreshold: 1.0,
         name: 'Emergencia',
-        description: 'Tentáculos controlados disparan proyectiles de plasma.',
+        description: 'Alterna disparos de plasma con dos tentáculos que emergen en zonas marcadas.',
+        tentacles: { count: 2, radius: 46, windup: .9, interval: .25, recovery: .92 },
       },
       {
         hpThreshold: 0.55,
         name: 'Escalada Tóxica',
-        description: 'La electricidad se intensifica. Tentáculos se mueven más rápido.',
+        description: 'Tres tentáculos cubren más terreno y los disparos de plasma ganan velocidad.',
+        tentacles: { count: 3, radius: 52, windup: .82, interval: .23, recovery: .86 },
         speedMult: 1.2,
         attackCooldownMult: 0.85,
         extraProjectile: { speed: 1.12, color: '#b04dff' },
@@ -144,7 +148,8 @@ export const BOSS_DEFS: BossDef[] = [
       {
         hpThreshold: 0.22,
         name: 'Kraken Desatado',
-        description: 'Invoca drones de apoyo y dispara en ráfagas.',
+        description: 'Encadena cuatro tentáculos e invoca drones de apoyo.',
+        tentacles: { count: 4, radius: 56, windup: .76, interval: .21, recovery: .80 },
         attackCooldownMult: 0.65,
         adds: [
           { defId: 'plasma_sentry', count: 2 },
@@ -158,7 +163,8 @@ export const BOSS_DEFS: BossDef[] = [
       {
         hpThreshold: 0.12,
         name: 'Abismo Tóxico',
-        description: 'Fase de ascensión: el kraken envenena las aguas. Más tentáculos, más presión.',
+        description: 'Cinco tentáculos emergen con menos tiempo entre impactos.',
+        tentacles: { count: 5, radius: 60, windup: .71, interval: .20, recovery: .75 },
         speedMult: 1.3,
         damageMult: 1.15,
         attackCooldownMult: 0.65,
@@ -174,7 +180,8 @@ export const BOSS_DEFS: BossDef[] = [
       {
         hpThreshold: 0.04,
         name: 'Leviatán del Vacío',
-        description: 'Fase suprema de ascensión: invoca desde las profundidades sin control.',
+        description: 'Marca seis zonas de impacto y llama a refuerzos pesados.',
+        tentacles: { count: 6, radius: 64, windup: .66, interval: .18, recovery: .70 },
         speedMult: 1.5,
         damageMult: 1.3,
         attackCooldownMult: 0.5,

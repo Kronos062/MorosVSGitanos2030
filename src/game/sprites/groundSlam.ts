@@ -1,6 +1,6 @@
 import { GROUND_SLAM_IMPACT_SECONDS, type GroundSlam, type GroundSlamImpact } from '../groundSlam';
 
-function drawPixelRing(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, size: number) {
+export function drawPixelRing(ctx: CanvasRenderingContext2D, x: number, y: number, radius: number, size: number) {
   const marks = Math.max(12, Math.round(radius * Math.PI / 6));
   for (let i = 0; i < marks; i++) {
     const angle = i * Math.PI * 2 / marks;
