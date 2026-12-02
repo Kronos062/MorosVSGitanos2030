@@ -8,6 +8,7 @@ import { BusLobby, type BusService } from './components/BusLobby';
 import { BusCasino } from './components/BusCasino';
 import { BusGacha } from './components/BusGacha';
 import { BusMuseum } from './components/BusMuseum';
+import { BusRecords } from './components/BusRecords';
 import { getLegacyRelic, LEGACY_RELICS } from './content/items';
 import { DragonMark, LegacyMark, LegacyProgress, LegacyRelic, VoidMark } from './components/DragonLegacy';
 import { DEFAULT_ULTIMATE_ENERGY_COST, getWeaponLegacyKind, WEAPON_LEGACIES } from './content/weaponLegacies';
@@ -31,9 +32,8 @@ import {
   discoverWeapon,
   discoverRelic,
   recordKills,
-  addGold,
   buyUpgrade,
-  upsertHighScore,
+  recordRunResult,
   setVolume,
   setSfxVolume,
   setBinding,
@@ -50,6 +50,7 @@ import {
   importSaveFromJson,
   type SaveData,
 } from './game/persistence';
+import { newRunProgress } from './game/runProgress';
 
 const emptyStats: GameStats = {
   hp: 0, maxHp: 1, shield: 0, maxShield: 0, level: 1, xp: 0, xpToNext: 55, dashPct: 1,
@@ -413,16 +414,9 @@ export default function App() {
   const [eventData, setEventData] = useState<{ instance: EventInstance; resolve: (idx: number | null) => void } | null>(null);
   const [pauseSection, setPauseSection] = useState<PauseSection>('overview');
   const [mapOrigin, setMapOrigin] = useState<'playing' | 'paused'>('playing');
-  const [runUnlocks, setRunUnlocks] = useState<{
-    weapons: string[];
-    bestiary: string[];
-    ascension: number | null;
-    newHighScore: boolean;
-  }>({ weapons: [], bestiary: [], ascension: null, newHighScore: false });
   const runStartRef = useRef<{ armory: Record<string, boolean>; bestiary: Record<string, number>; highestAscension: number; topScore: number }>({
     armory: {}, bestiary: {}, highestAscension: 0, topScore: 0,
   });
-  const goldAwardedRef = useRef(0);
   const runIdRef = useRef<string | null>(null);
   const [seedInput, setSeedInput] = useState('');
   const [showCodex, setShowCodex] = useState(false);
@@ -514,40 +508,14 @@ export default function App() {
       }
       setScreen('levelup');
     });
-    const offEnd = engine.onEnd((result, s) => {
-      flushKills(); // el bestiario debe estar al día antes de calcular los desbloqueos de la partida
+    const offEnd = engine.onEnd((result, s, snapshot) => {
+      flushKills();
       setEndResult(result); setStats(s);
       setScreen(result === 'victory' ? 'victory' : 'gameover');
-      setSave((prev) => {
-        // Se premia el oro bruto acumulado: gastar en mercaderes no resta oro ya ganado (ni en ciclos Endless).
-        const grossGold = s.goldGross ?? s.goldEarned;
-        const deltaGold = Math.max(0, grossGold - goldAwardedRef.current);
-        let next = deltaGold > 0 ? addGold(prev, deltaGold) : prev;
-        goldAwardedRef.current = Math.max(goldAwardedRef.current, grossGold);
-
-        const runId = runIdRef.current ?? new Date().toISOString();
-        if (!runIdRef.current) runIdRef.current = runId;
-        const entry = { score: s.score, wave: s.wave, kills: s.kills, characterId: selectedCharRef.current, date: runId };
-        next = upsertHighScore(next, entry);
-
-        if (result === 'victory') {
-          const maxUnlocked = Math.min(prev.activeAscension + 1, 9);
-          if (maxUnlocked > prev.highestAscension) {
-            next = { ...next, highestAscension: maxUnlocked };
-          }
-        }
-        const start = runStartRef.current;
-        const newWeapons = Object.keys(prev.armory).filter((id) => prev.armory[id] && !start.armory[id]);
-        const newBestiary = CHARACTERS.filter(({ id }) => {
-          const key = rivalRecordKey(id);
-          return (prev.bestiary[key] ?? 0) > 0 && (start.bestiary[key] ?? 0) === 0;
-        }).map(({ id }) => id);
-        const newAscension = next.highestAscension > start.highestAscension ? next.highestAscension : null;
-        const newHighScore = s.score > start.topScore;
-        setRunUnlocks({ weapons: newWeapons, bestiary: newBestiary, ascension: newAscension, newHighScore });
-        writeSave(next);
-        return next;
-      });
+      const date = runIdRef.current ?? new Date().toISOString();
+      runIdRef.current = date;
+      const entry = { score: s.score, wave: s.wave, kills: s.kills, characterId: selectedCharRef.current, date };
+      setSave(prev => recordRunResult(prev, entry, snapshot));
     });
     const offWeapon = engine.onWeaponDiscover((id) => { setSave((prev) => discoverWeapon(prev, id)); });
     const offRelic = engine.onRelicDiscover((id) => { setSave((prev) => discoverRelic(prev, id)); });
@@ -655,7 +623,6 @@ export default function App() {
       highestAscension: save.highestAscension,
       topScore: save.highScores[0]?.score ?? 0,
     };
-    goldAwardedRef.current = 0;
     runIdRef.current = new Date().toISOString();
     const engine = engineRef.current;
     if (engine) {
@@ -1251,19 +1218,7 @@ export default function App() {
           </div>
         )}
 
-        {screen === 'scores' && (
-          <div className="screen">
-            <div className="screen-content">
-              <h2 className="section-title" style={{ color: '#ffe14a' }}>MEJORES PUNTUACIONES</h2>
-              <div className="highscores-list">
-                {save.highScores.length === 0 ? (<p style={{ opacity: 0.7 }}>Sin puntuaciones aún. ¡Juega para registrar la primera!</p>) : (
-                  save.highScores.map((hs, i) => (<div key={`${hs.date}-${i}`} className="highscore-row"><span className="highscore-rank">#{i + 1}</span><span>Ol. {hs.wave} · {hs.kills} kills · {getCharacter(hs.characterId).name}</span><span className="highscore-value">{hs.score.toLocaleString()}</span></div>))
-                )}
-              </div>
-              <button type="button" className="menu-btn full-width" onClick={returnToBus}>Volver al autobús</button>
-            </div>
-          </div>
-        )}
+        {screen === 'scores' && <BusRecords save={save} onClose={returnToBus} />}
 
         {screen === 'options' && (
           <div className="screen">
@@ -1368,7 +1323,7 @@ export default function App() {
 
                   <button type="button" className="menu-btn" style={{ marginBottom: 10, width: '100%' }} onClick={() => {
                     audio.play('button');
-                    const fresh: SaveData = { faction: null, gold: 0, armory: { pulse_pistol: true }, bestiary: {}, relics: {}, upgrades: { permHpLevel: 0, permDamageLevel: 0 }, highScores: [], volume: save.volume, sfxVolume: save.sfxVolume, bindings: { ...DEFAULT_BINDINGS }, pets: {}, equippedPet: null, highestAscension: 0, activeAscension: 0, tutorialSeen: false, assistMode: false, menuMusicId: 'menu1' };
+                    const fresh: SaveData = { faction: null, gold: 0, armory: { pulse_pistol: true }, bestiary: {}, relics: {}, upgrades: { permHpLevel: 0, permDamageLevel: 0 }, highScores: [], progress: newRunProgress(), volume: save.volume, sfxVolume: save.sfxVolume, bindings: { ...DEFAULT_BINDINGS }, pets: {}, equippedPet: null, highestAscension: 0, activeAscension: 0, tutorialSeen: false, assistMode: false, menuMusicId: 'menu1' };
                     writeSave(fresh); setSave(fresh); setRebinding(null); setScreen('menu');
                   }}>Borrar progreso</button>
 
@@ -1710,6 +1665,16 @@ export default function App() {
               </div>
 
               {(() => {
+                const start = runStartRef.current;
+                const runUnlocks = {
+                  weapons: Object.keys(save.armory).filter(id => save.armory[id] && !start.armory[id]),
+                  bestiary: CHARACTERS.filter(({ id }) => {
+                    const key = rivalRecordKey(id);
+                    return (save.bestiary[key] ?? 0) > 0 && (start.bestiary[key] ?? 0) === 0;
+                  }).map(({ id }) => id),
+                  ascension: save.highestAscension > start.highestAscension ? save.highestAscension : null,
+                  newHighScore: stats.score > start.topScore,
+                };
                 const hasUnlocks =
                   runUnlocks.weapons.length > 0 ||
                   runUnlocks.bestiary.length > 0 ||

@@ -14,7 +14,7 @@ import {
   BERSERKER_LOW_HP, BERSERKER_LOW_HP_DAMAGE_MULT, BERSERKER_SPEED_MULT, BERSERKER_ULTIMATE_DURATION_MULT,
   COLOSSUS_ARMOR_BONUS, COLOSSUS_COLOR, COLOSSUS_GUARD_RECHARGE, COLOSSUS_HP_BONUS, COLOSSUS_SHIELD_RECHARGE,
   DRAGON_COLOR, HUNTER_COLOR, HUNTER_CRIT_CHANCE, HUNTER_CRIT_DAMAGE, HUNTER_ULTIMATE_REFUND,
-  getWeaponLegacyKind, isDragonWeapon, VOID_COLOR, WEAPON_LEGACIES,
+  getWeaponLegacyKind, isDragonWeapon, VOID_COLOR, WEAPON_LEGACIES, type WeaponLegacyKind,
 } from '../content/weaponLegacies';
 import { drawVoidMantle, drawVoidRift, drawVoidWave } from './sprites/voidLegacy';
 import {
@@ -76,6 +76,7 @@ import { codeLabel, DEFAULT_BINDINGS, type PermanentUpgrades } from './persisten
 import { EnemyDirector, type DirectorContext } from './enemyDirector';
 import { EventDirector, EVENT_DEFS } from './eventDirector';
 import { RunDirector, type RunTelemetry } from './runDirector';
+import { LEGACY_KINDS, type RunSnapshot } from './runProgress';
 import { pickBiomeForMap, type BiomeDef } from '../content/biomes';
 import { getBossPhases } from '../content/bosses';
 import { getAscensionLevel } from '../content/ascension';
@@ -380,12 +381,16 @@ export class GameEngine {
   private acquiredSkills: SkillDef[] = [];
   private onStatsCbs = new Set<(s: GameStats) => void>();
   private onLevelUpCbs = new Set<(choices: SkillChoice[]) => void>();
-  private onEndCbs = new Set<(result: 'victory' | 'defeat', stats: GameStats) => void>();
+  private onEndCbs = new Set<(result: 'victory' | 'defeat', stats: GameStats, snapshot: RunSnapshot) => void>();
   private onWeaponDiscoverCbs = new Set<(id: string) => void>();
   private onRelicDiscoverCbs = new Set<(id: string) => void>();
   private onKillCbs = new Set<(id: string, characterId: string) => void>();
   private upgrades: PermanentUpgrades = { permHpLevel: 0, permDamageLevel: 0 };
   private worldTime = 0;
+  private playedSeconds = 0;
+  private legacySeconds: Partial<Record<WeaponLegacyKind, number>> = {};
+  private activeLegacyWeaponId: string | null = null;
+  private activeWeaponLegacy?: WeaponLegacyKind;
   private damageTakenTotal = 0;
   private healsUsed = 0;
   private bossesDefeated = 0;
@@ -536,7 +541,7 @@ export class GameEngine {
     this.onLevelUpCbs.add(cb);
     return () => this.onLevelUpCbs.delete(cb);
   }
-  onEnd(cb: (result: 'victory' | 'defeat', stats: GameStats) => void) {
+  onEnd(cb: (result: 'victory' | 'defeat', stats: GameStats, snapshot: RunSnapshot) => void) {
     this.onEndCbs.add(cb);
     return () => this.onEndCbs.delete(cb);
   }
@@ -1616,6 +1621,10 @@ export class GameEngine {
   }
 
   private resetRun() {
+    this.playedSeconds = 0;
+    this.legacySeconds = {};
+    this.activeLegacyWeaponId = null;
+    this.activeWeaponLegacy = undefined;
     this.mapNumber = 1;
     this.cycle = 1;
     this.scoreMultBaseline = 0;
@@ -1816,6 +1825,14 @@ export class GameEngine {
     this.energy = Math.min(getCharacter(this.characterId).energy, this.energy + dt * (energyRegen + this.player.energyRegenBonus));
     if (this.isPressed('ultimate')) this.activateUltimate();
     if (this.isPressed('swapWeapon')) this.swapWeapon();
+    this.playedSeconds += dt;
+    const weaponId = this.player.weaponId;
+    if (weaponId !== this.activeLegacyWeaponId) {
+      this.activeLegacyWeaponId = weaponId;
+      this.activeWeaponLegacy = getWeaponLegacyKind(getWeapon(weaponId).baseId);
+    }
+    const legacy = this.activeWeaponLegacy;
+    if (legacy) this.legacySeconds[legacy] = (this.legacySeconds[legacy] ?? 0) + dt;
     this.runDirector.update(this.buildRunTelemetry());
     const input = this.pollInput();
     this.enemyDirector.tick(dt);
@@ -4095,7 +4112,19 @@ export class GameEngine {
     this.scoreMultBaseline = this.score;
     if (!silent) audio.play(result === 'victory' ? 'levelup' : 'death');
     const stats = this.getStats();
-    for (const cb of this.onEndCbs) cb(result, stats);
+    const snapshot: RunSnapshot = {
+      playedMs: Math.round(this.playedSeconds * 1000),
+      kills: this.kills,
+      bosses: this.bossesDefeated,
+      gold: this.goldGross,
+      cycle: this.cycle,
+      won: result === 'victory',
+      legacyMs: Object.fromEntries(LEGACY_KINDS.flatMap(kind => {
+        const seconds = this.legacySeconds[kind];
+        return seconds ? [[kind, Math.round(seconds * 1000)]] : [];
+      })),
+    };
+    for (const cb of this.onEndCbs) cb(result, stats, snapshot);
   }
 
   private pushStats() {

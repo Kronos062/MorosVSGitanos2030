@@ -1,0 +1,35 @@
+.overlay .screen .records-screen { text-align: left; }
+.overlay .screen .records-screen .section-title { margin: 0 0 12px; text-align: left; }
+.records-nav { display: flex; flex-wrap: wrap; gap: 7px; padding-block: 8px; border-block: 2px solid #6f563d; }
+.overlay .records-screen .menu-btn { min-height: 42px; }
+.records-screen > section { margin-top: 12px; }
+.overlay .records-screen .highscores-list { max-height: none; }
+.records-totals, .records-mastery, .records-characters { margin: 0; padding: 0; list-style: none; }
+.records-totals { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 154px), 1fr)); gap: 0 18px; }
+.records-totals > div, .records-mastery > li, .records-characters > li { padding: 10px 0; border-bottom: 1px solid #70553f; }
+.records-totals dt, .records-mastery small { color: #ceba9c; }
+.records-totals dd { margin: 4px 0 0; color: #f0d195; font-size: 1.25rem; }
+.records-subtitle { margin: 18px 0 0; color: #e8c78b; font-size: 1.12rem; }
+.records-characters > li { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.records-characters strong { color: #ecd2a2; white-space: nowrap; }
+.records-note { margin: 0; }
+.records-mastery { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 265px), 1fr)); gap: 0 20px; }
+.records-mastery > li { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: baseline; }
+.records-mastery h3 { margin: 0; font-size: 1.02rem; }
+.records-mastery progress {
+  grid-column: 1 / -1;
+  appearance: none;
+  width: 100%;
+  height: 7px;
+  background: #251e1a;
+  border: 0;
+  box-shadow: inset 0 0 0 1px #68523e;
+}
+.records-mastery progress::-webkit-progress-bar { background: transparent; }
+.records-mastery progress::-webkit-progress-value { background: currentColor; }
+.records-mastery progress::-moz-progress-bar { background: currentColor; }
+.records-footer { margin-top: 15px; }
+
+@media (max-width: 760px) {
+  .overlay .screen .records-screen { padding: 7px; }
+}
