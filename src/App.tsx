@@ -7,6 +7,7 @@ import { TouchJoystick } from './components/TouchJoystick';
 import { BusLobby, type BusService } from './components/BusLobby';
 import { BusCasino } from './components/BusCasino';
 import { BusGacha } from './components/BusGacha';
+import { BusMuseum } from './components/BusMuseum';
 import { getLegacyRelic, LEGACY_RELICS } from './content/items';
 import { DragonMark, LegacyMark, LegacyProgress, LegacyRelic, VoidMark } from './components/DragonLegacy';
 import { DEFAULT_ULTIMATE_ENERGY_COST, getWeaponLegacyKind, WEAPON_LEGACIES } from './content/weaponLegacies';
@@ -28,6 +29,7 @@ import {
   loadSave,
   writeSave,
   discoverWeapon,
+  discoverRelic,
   recordKills,
   addGold,
   buyUpgrade,
@@ -548,6 +550,7 @@ export default function App() {
       });
     });
     const offWeapon = engine.onWeaponDiscover((id) => { setSave((prev) => discoverWeapon(prev, id)); });
+    const offRelic = engine.onRelicDiscover((id) => { setSave((prev) => discoverRelic(prev, id)); });
     const offKill = engine.onKillRecord((id, characterId) => {
       killBuffer[id] = (killBuffer[id] ?? 0) + 1;
       if (characterId) {
@@ -575,7 +578,7 @@ export default function App() {
     return () => {
       flushKills();
       window.removeEventListener('pagehide', flushKills);
-      offStats(); offLevel(); offEnd(); offWeapon(); offKill(); offItem(); offChoice(); offEvent();
+      offStats(); offLevel(); offEnd(); offWeapon(); offRelic(); offKill(); offItem(); offChoice(); offEvent();
       engine.destroy(); engineRef.current = null;
     };
   }, []);
@@ -1047,6 +1050,11 @@ export default function App() {
           );
         })()}
 
+        {screen === 'museum' && <BusMuseum save={save} onClose={returnToBus} onArmory={() => {
+          audio.play('button');
+          setScreen('armory');
+        }} />}
+
         {screen === 'armory' && (
           <div className="screen">
             <div className="screen-content">
@@ -1072,7 +1080,9 @@ export default function App() {
               </div>
               <div className="screen-actions">
                 <button type="button" className="menu-btn" onClick={() => setShowCodex(true)}>Códice de sinergias</button>
-                <button type="button" className="menu-btn" onClick={returnToBus}>Volver al autobús</button>
+                {busService === 'museum' ? (
+                  <button type="button" className="menu-btn" onClick={() => openBusService('museum')}>Volver al museo</button>
+                ) : <button type="button" className="menu-btn" onClick={returnToBus}>Volver al autobús</button>}
               </div>
             </div>
           </div>
@@ -1358,7 +1368,7 @@ export default function App() {
 
                   <button type="button" className="menu-btn" style={{ marginBottom: 10, width: '100%' }} onClick={() => {
                     audio.play('button');
-                    const fresh: SaveData = { faction: null, gold: 0, armory: { pulse_pistol: true }, bestiary: {}, upgrades: { permHpLevel: 0, permDamageLevel: 0 }, highScores: [], volume: save.volume, sfxVolume: save.sfxVolume, bindings: { ...DEFAULT_BINDINGS }, pets: {}, equippedPet: null, highestAscension: 0, activeAscension: 0, tutorialSeen: false, assistMode: false, menuMusicId: 'menu1' };
+                    const fresh: SaveData = { faction: null, gold: 0, armory: { pulse_pistol: true }, bestiary: {}, relics: {}, upgrades: { permHpLevel: 0, permDamageLevel: 0 }, highScores: [], volume: save.volume, sfxVolume: save.sfxVolume, bindings: { ...DEFAULT_BINDINGS }, pets: {}, equippedPet: null, highestAscension: 0, activeAscension: 0, tutorialSeen: false, assistMode: false, menuMusicId: 'menu1' };
                     writeSave(fresh); setSave(fresh); setRebinding(null); setScreen('menu');
                   }}>Borrar progreso</button>
 

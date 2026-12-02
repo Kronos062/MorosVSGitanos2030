@@ -1,0 +1,156 @@
+import { useState } from 'react';
+import { getBossPhases } from '../content/bosses';
+import { BOSSES } from '../content/enemies';
+import { getLegacyRelic, ITEMS, LEGACY_RELICS } from '../content/items';
+import { PET_DEFS, PET_RARITY_COLORS, PET_RARITY_NAMES } from '../content/pets';
+import { getWeaponLegacyKind, WEAPON_LEGACIES, type WeaponLegacyKind } from '../content/weaponLegacies';
+import { RARITY_COLORS, WEAPON_BASES } from '../content/weapons';
+import { audio } from '../game/audio';
+import type { SaveData } from '../game/persistence';
+import { LegacyMark } from './DragonLegacy';
+import { PetPortrait } from './PetPortrait';
+import '../styles/museum.css';
+
+const SECTIONS = [
+  ['relics', 'Reliquias'], ['legacies', 'Legados'], ['bosses', 'Jefes'], ['pets', 'Mascotas'],
+] as const;
+const RELIC_GROUPS = [
+  { name: 'Ancestrales', entries: LEGACY_RELICS },
+  { name: 'Hallazgos', entries: ITEMS },
+];
+const LEGACY_GROUPS = (Object.keys(WEAPON_LEGACIES) as WeaponLegacyKind[]).map(kind => ({
+  kind, ...WEAPON_LEGACIES[kind], weapons: WEAPON_BASES.filter(weapon => getWeaponLegacyKind(weapon.id) === kind),
+}));
+const objectSprite = (id: string) => `${import.meta.env.BASE_URL}assets/sprites/objects/${id}.png`;
+
+export function BusMuseum({ save, onArmory, onClose }: {
+  save: Pick<SaveData, 'armory' | 'bestiary' | 'relics' | 'pets'>;
+  onArmory: () => void;
+  onClose: () => void;
+}) {
+  const [section, setSection] = useState<(typeof SECTIONS)[number][0]>('relics');
+  const weaponsFound = WEAPON_BASES.filter(weapon => save.armory[weapon.id]).length;
+
+  return (
+    <div className="screen">
+      <div className="screen-content museum">
+        <header className="museum-heading">
+          <h2 className="section-title">Museo</h2>
+        </header>
+        <nav className="museum-nav" aria-label="Colecciones del museo">
+          {SECTIONS.map(([id, label]) => (
+            <button type="button" className={section === id ? 'menu-btn primary' : 'menu-btn'} key={id}
+              aria-pressed={section === id} onClick={() => { audio.play('button'); setSection(id); }}>
+              {label}
+            </button>
+          ))}
+          <button type="button" className="menu-btn" onClick={onArmory}>Armas · {weaponsFound}/{WEAPON_BASES.length}</button>
+        </nav>
+
+        {section === 'relics' && (
+          <section aria-label="Reliquias">
+            {RELIC_GROUPS.map(({ name, entries }) => {
+              const found = entries.filter(relic => save.relics[relic.id]).length;
+              return <div key={name} className="museum-group">
+                <h3>{name} <span>{found}/{entries.length}</span></h3>
+                <div className="museum-grid">
+                  {entries.map(relic => {
+                    const discovered = !!save.relics[relic.id];
+                    const legacy = getLegacyRelic(relic.id)?.legacy;
+                    return <article className="museum-entry" key={relic.id}>
+                      <img className="museum-exhibit" src={objectSprite(legacy ? relic.id : 'pickup_relic')} alt="" loading="lazy" />
+                      <div>
+                        <h4 style={{ color: legacy ? WEAPON_LEGACIES[legacy].color : RARITY_COLORS[relic.rarity] }}>{relic.name}</h4>
+                        <p>{relic.description}</p>
+                        <small className="museum-state" data-found={discovered}>{discovered ? 'Registrada' : 'Por encontrar'}</small>
+                      </div>
+                    </article>;
+                  })}
+                </div>
+              </div>;
+            })}
+          </section>
+        )}
+
+        {section === 'legacies' && (
+          <section className="museum-group" aria-labelledby="museum-legacy-title">
+            <h3 id="museum-legacy-title">Legados y bonificaciones</h3>
+            <div className="museum-grid">
+              {LEGACY_GROUPS.map(({ kind, name, color, bonuses, weapons }) => {
+                const discovered = weapons.filter(weapon => save.armory[weapon.id]);
+                return <article className="museum-entry" key={kind}>
+                  <span className="museum-exhibit"><LegacyMark kind={kind} /></span>
+                  <div>
+                    <h4 style={{ color }}>{name}</h4>
+                    <small className="museum-state">{discovered.length}/{weapons.length} armas en la armería</small>
+                    <ul>{bonuses.map(bonus => <li key={bonus.pieces}><strong>{bonus.pieces} armas</strong> · {bonus.name}</li>)}</ul>
+                    {discovered.length > 0 && (
+                      <details>
+                        <summary>Armas descubiertas</summary>
+                        <ul>{discovered.map(weapon => <li key={weapon.id}>{weapon.name}</li>)}</ul>
+                      </details>
+                    )}
+                  </div>
+                </article>;
+              })}
+            </div>
+          </section>
+        )}
+
+        {section === 'bosses' && (
+          <section className="museum-group" aria-labelledby="museum-boss-title">
+            <h3 id="museum-boss-title">Jefes derrotados <span>{BOSSES.filter(boss => save.bestiary[boss.id] > 0).length}/{BOSSES.length}</span></h3>
+            <div className="museum-grid">
+              {BOSSES.map(boss => {
+                const kills = save.bestiary[boss.id] ?? 0;
+                return <article className="museum-entry" key={boss.id}>
+                  <span className="museum-exhibit"><i className="museum-boss-mark" aria-hidden="true" style={{ color: kills ? boss.color : undefined }} /></span>
+                  <div>
+                    <h4>{kills ? boss.name : 'Jefe sin registrar'}</h4>
+                    {kills > 0 ? <>
+                      <p>{boss.lore}</p>
+                      <small className="museum-state" data-found="true">{kills} {kills === 1 ? 'victoria' : 'victorias'}</small>
+                      <details>
+                        <summary>Fases de combate</summary>
+                        <ul>{getBossPhases(boss.id).map(phase => (
+                          <li key={phase.name}><strong>{phase.name}</strong> · {phase.description}
+                            {!!phase.minAscensionLevel && <small> · Ascensión {phase.minAscensionLevel}+</small>}
+                          </li>
+                        ))}</ul>
+                      </details>
+                    </> : <p>Derrota a este jefe para abrir su ficha.</p>}
+                  </div>
+                </article>;
+              })}
+            </div>
+          </section>
+        )}
+
+        {section === 'pets' && (
+          <section className="museum-group" aria-labelledby="museum-pet-title">
+            <h3 id="museum-pet-title">Mascotas <span>{PET_DEFS.filter(pet => save.pets[pet.id]).length}/{PET_DEFS.length}</span></h3>
+            <div className="museum-grid">
+              {PET_DEFS.map(pet => {
+                const discovered = !!save.pets[pet.id];
+                const hidden = pet.rarity === 'secret' && !discovered;
+                return <article className="museum-entry" key={pet.id}>
+                  <span className="museum-exhibit">{hidden ? <span className="museum-pet-unknown" aria-hidden="true">?</span> : <PetPortrait pet={pet} />}</span>
+                  <div>
+                    <h4 style={{ color: PET_RARITY_COLORS[pet.rarity] }}>{hidden ? 'Mascota desconocida' : pet.name}</h4>
+                    {!hidden && <p>{pet.ability}</p>}
+                    <small className="museum-state" data-found={discovered}>
+                      {PET_RARITY_NAMES[pet.rarity]} · {discovered ? 'En tu colección' : 'Por obtener'}
+                    </small>
+                  </div>
+                </article>;
+              })}
+            </div>
+          </section>
+        )}
+        <footer className="museum-footer">
+          <button type="button" className="menu-btn" onClick={onClose}>Volver al autobús</button>
+        </footer>
+      </div>
+    </div>
+  );
+}

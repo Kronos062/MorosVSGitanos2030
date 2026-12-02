@@ -10,6 +10,7 @@ import '../styles/bus.css';
 const SERVICES = {
   armory: 'Armería',
   bestiary: 'Bestiario',
+  museum: 'Museo',
   shop: 'Tienda',
   pets: 'Mascotas',
   gacha: 'Gacha',
@@ -21,7 +22,7 @@ export type BusService = keyof typeof SERVICES;
 
 const STATIONS: { point: BusPoint; services: BusService[] }[] = [
   { point: { x: .04, depth: .42 }, services: ['armory'] },
-  { point: { x: .25, depth: .51 }, services: ['bestiary'] },
+  { point: { x: .25, depth: .51 }, services: ['bestiary', 'museum'] },
   { point: { x: -.035, depth: .65 }, services: ['shop', 'pets', 'gacha'] },
   { point: { x: .58, depth: .85 }, services: ['scores', 'casino'] },
 ];

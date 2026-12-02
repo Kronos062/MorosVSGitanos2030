@@ -247,13 +247,18 @@ export const LEGACY_RELICS = (Object.keys(LEGACY_RELIC_DEFS) as WeaponLegacyKind
   ...LEGACY_RELIC_DEFS[kind], legacy: kind, color: WEAPON_LEGACIES[kind].color, rarity: 'epic' as const, icon: '',
 }));
 const legacyRelicsById = new Map<string, (typeof LEGACY_RELICS)[number]>(LEGACY_RELICS.map(item => [item.id, item]));
+const itemsById = new Map(ITEMS.map(item => [item.id, item]));
 
 export function getLegacyRelic(id: string) {
   return legacyRelicsById.get(id);
 }
 
 export function getItem(id: string): ItemDef {
-  return getLegacyRelic(id) ?? ITEMS.find((it) => it.id === id) ?? ITEMS[0];
+  return getRelic(id) ?? ITEMS[0];
+}
+
+export function getRelic(id: string): ItemDef | undefined {
+  return getLegacyRelic(id) ?? itemsById.get(id);
 }
 
 const RARITY_WEIGHTS: Record<Rarity, number> = {

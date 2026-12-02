@@ -1,5 +1,6 @@
 import type { InputAction, KeyBindings } from './types';
 import type { Faction } from '../content/characters';
+import { getRelic } from '../content/items';
 import { PET_DUPLICATE_REFUND, PET_ROLL_PRICE, pickGachaPet, UPGRADES, upgradeCost, type UpgradeKind } from './lobbyEconomy';
 
 export interface HighScore {
@@ -22,6 +23,7 @@ export interface SaveData {
   gold: number;
   armory: Record<string, boolean>;
   bestiary: Record<string, number>;
+  relics: Record<string, boolean>;
   upgrades: PermanentUpgrades;
   highScores: HighScore[];
   volume: number;
@@ -66,6 +68,7 @@ const DEFAULT_SAVE: SaveData = {
   gold: 0,
   armory: { pulse_pistol: true },
   bestiary: {},
+  relics: {},
   upgrades: { permHpLevel: 0, permDamageLevel: 0 },
   highScores: [],
   volume: 0.7,
@@ -141,6 +144,7 @@ function normalizeSave(input: unknown): SaveData {
     gold: int(parsed.gold, 0, 0, Number.MAX_SAFE_INTEGER),
     armory: { pulse_pistol: true, ...boolRecord(parsed.armory) },
     bestiary: numberRecord(parsed.bestiary),
+    relics: Object.fromEntries(Object.entries(boolRecord(parsed.relics)).filter(([id]) => getRelic(id))),
     upgrades: {
       permHpLevel: int(up.permHpLevel, 0, 0, 1000),
       permDamageLevel: int(up.permDamageLevel, 0, 0, 1000),
@@ -203,6 +207,13 @@ export function importSaveFromJson(json: string): SaveData | null {
 export function discoverWeapon(data: SaveData, weaponId: string): SaveData {
   if (data.armory[weaponId]) return data;
   const next = { ...data, armory: { ...data.armory, [weaponId]: true } };
+  writeSave(next);
+  return next;
+}
+
+export function discoverRelic(data: SaveData, relicId: string): SaveData {
+  if (!getRelic(relicId) || data.relics[relicId]) return data;
+  const next = { ...data, relics: { ...data.relics, [relicId]: true } };
   writeSave(next);
   return next;
 }
@@ -306,6 +317,7 @@ export function switchFaction(data: SaveData, faction: Faction): SaveData {
     gold: 0,
     armory: { pulse_pistol: true },
     bestiary: {},
+    relics: {},
     upgrades: { permHpLevel: 0, permDamageLevel: 0 },
     highScores: [],
     volume: data.volume,

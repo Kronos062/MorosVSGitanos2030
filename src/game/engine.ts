@@ -382,6 +382,7 @@ export class GameEngine {
   private onLevelUpCbs = new Set<(choices: SkillChoice[]) => void>();
   private onEndCbs = new Set<(result: 'victory' | 'defeat', stats: GameStats) => void>();
   private onWeaponDiscoverCbs = new Set<(id: string) => void>();
+  private onRelicDiscoverCbs = new Set<(id: string) => void>();
   private onKillCbs = new Set<(id: string, characterId: string) => void>();
   private upgrades: PermanentUpgrades = { permHpLevel: 0, permDamageLevel: 0 };
   private worldTime = 0;
@@ -542,6 +543,10 @@ export class GameEngine {
   onWeaponDiscover(cb: (id: string) => void) {
     this.onWeaponDiscoverCbs.add(cb);
     return () => this.onWeaponDiscoverCbs.delete(cb);
+  }
+  onRelicDiscover(cb: (id: string) => void) {
+    this.onRelicDiscoverCbs.add(cb);
+    return () => this.onRelicDiscoverCbs.delete(cb);
   }
   onKillRecord(cb: (id: string, characterId: string) => void) {
     this.onKillCbs.add(cb);
@@ -3470,6 +3475,7 @@ export class GameEngine {
         mods: item.mods.map((m) => ({ stat: m.stat, op: m.op, value: m.value })),
       });
       this.recalcStats();
+      for (const cb of this.onRelicDiscoverCbs) cb(item.id);
       const gained = p.maxHp - prevMax;
       if (gained > 0) p.hp = Math.min(p.maxHp, p.hp + gained);
       this.camera.shake = Math.max(this.camera.shake, 0.1);

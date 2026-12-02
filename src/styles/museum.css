@@ -1,0 +1,72 @@
+.overlay .screen .museum {
+  max-width: 1040px;
+  width: min(100%, 1040px);
+  text-align: left;
+}
+
+.museum-heading { margin-bottom: 12px; }
+.overlay .museum .museum-heading .section-title { margin: 0; text-align: left; }
+.museum-nav { display: flex; flex-wrap: wrap; gap: 7px; padding-block: 8px; border-block: 2px solid #6f563d; }
+.overlay .museum .museum-nav .menu-btn { min-height: 42px; min-width: 96px; padding-inline: 12px; }
+.museum-group { padding-top: 18px; }
+.museum-group h3 { margin: 0 0 7px; color: #ead09b; font-size: 1.15rem; }
+.museum-group h3 > span { margin-left: .5em; color: #b6c6ab; font-size: .85em; }
+.museum-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 305px), 1fr)); gap: 0 20px; }
+
+.museum-entry {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  gap: 10px;
+  align-items: start;
+  padding: 10px 0;
+  border-bottom: 1px solid #654f3d;
+}
+
+.museum-exhibit {
+  display: grid;
+  place-items: center;
+  width: 48px;
+  height: 48px;
+  padding: 4px;
+  object-fit: contain;
+  image-rendering: pixelated;
+  background: #2b2521;
+  border-bottom: 2px solid #8e6e4b;
+}
+
+.museum-exhibit [class$="-mark"] { transform: scale(1.45); }
+.museum-entry h4 { margin: 0; color: #f0dfc0; font-size: 1.05rem; line-height: 1.12; }
+.overlay .screen .museum-entry p { margin: 3px 0; color: #d2c3ad; line-height: 1.32; }
+.museum-entry ul { padding-inline-start: 18px; margin: 6px 0; font-size: .91rem; }
+.museum-entry li + li { margin-top: 5px; }
+.museum-entry summary { min-height: 28px; padding-top: 4px; cursor: pointer; color: #e4bc83; }
+.museum-entry details { margin-top: 4px; }
+.museum-entry .museum-state { color: #c5b191; }
+.museum-entry .museum-state[data-found="true"] { color: #a7d6ad; }
+.museum-pet-unknown { color: #ff9a37; font-size: 1.5rem; }
+
+.museum-boss-mark {
+  display: block;
+  width: 23px;
+  height: 21px;
+  background: currentColor;
+  color: #82674f;
+  clip-path: polygon(0 0, 18% 0, 18% 18%, 82% 18%, 82% 0, 100% 0, 100% 73%, 82% 73%, 82% 91%, 65% 91%, 65% 100%, 35% 100%, 35% 91%, 18% 91%, 18% 73%, 0 73%);
+}
+
+.museum-boss-mark::after {
+  display: block;
+  margin: 9px auto 0;
+  width: 11px;
+  height: 3px;
+  content: '';
+  background: linear-gradient(90deg, #211d1e 40%, transparent 40% 60%, #211d1e 60%);
+}
+
+.museum-footer { padding-top: 16px; }
+.overlay .museum .museum-footer .menu-btn { min-height: 42px; }
+
+@media (max-width: 760px) {
+  .overlay .screen .museum { padding: 7px; }
+  .overlay .museum .museum-nav .menu-btn { min-width: auto; }
+}
