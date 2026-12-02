@@ -6,6 +6,19 @@ export interface RangedAim {
   duration: number;
 }
 
+export interface PlasmaFanPattern {
+  pellets: number;
+  spread: number;
+  windup: number;
+  recovery: number;
+}
+
+export function plasmaFanAngles(angle: number, pattern: PlasmaFanPattern) {
+  const center = (pattern.pellets - 1) / 2;
+  const step = pattern.spread / Math.max(1, pattern.pellets - 1);
+  return Array.from({ length: pattern.pellets }, (_, i) => angle + (i - center) * step);
+}
+
 export function beginRangedAim(angle: number, attackCooldown: number, aimSeconds = .3): RangedAim {
   const duration = Math.max(.16, Math.min(aimSeconds, attackCooldown * .72));
   return { angle, remaining: duration, duration };

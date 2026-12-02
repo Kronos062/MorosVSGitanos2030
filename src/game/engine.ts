@@ -3,7 +3,7 @@ import { drawPetSprite } from './sprites/petSprites';
 import { drawEventNpc, EVENT_NPC_DEPARTURE_DURATION, getEventNpc } from './sprites/eventNpcs';
 import { spriteAtlas } from './sprites/spriteAtlas';
 import { drawHostileShot, drawRoomDoors } from './sprites/roomDoors';
-import { drawEnemyAim } from './sprites/enemyAim';
+import { drawEnemyAim, drawPlasmaFanAim } from './sprites/enemyAim';
 import { drawGroundSlamImpact, drawGroundSlamWarning } from './sprites/groundSlam';
 import { drawColossusRampart, drawColossusCounter } from './sprites/colossusResonance';
 import { drawBerserkerFury } from './sprites/berserkerResonance';
@@ -78,7 +78,7 @@ import { codeLabel, DEFAULT_BINDINGS, type PermanentUpgrades } from './persisten
 import { EnemyDirector, type DirectorContext } from './enemyDirector';
 import { EventDirector, EVENT_DEFS } from './eventDirector';
 import { RunDirector, type RunTelemetry } from './runDirector';
-import { advanceRangedAim, beginRangedAim, rangedStep } from './rangedCombat';
+import { advanceRangedAim, beginRangedAim, plasmaFanAngles, rangedStep } from './rangedCombat';
 import { beginGroundSlam, groundSlamContains, GROUND_SLAM_IMPACT_SECONDS, type GroundSlamPattern } from './groundSlam';
 import { hasCompleteLegacyBuild, trackFiredLegacy } from './achievements';
 import { LEGACY_KINDS, type RunSnapshot } from './runProgress';
@@ -2923,6 +2923,8 @@ export class GameEngine {
       if ((ph.minAscensionLevel ?? 0) > this.ascensionLevel) continue;
       if (hpPct <= ph.hpThreshold && (e.currentPhase ?? 0) < i + 1) {
         e.currentPhase = i + 1;
+        e.plasmaFan = ph.plasmaFan;
+        e.rangedAim = undefined;
         e.groundSlamPattern = ph.groundSlam;
         e.groundSlam = undefined;
         if (ph.phaseInvuln) e.phaseInvuln = ph.phaseInvuln;
@@ -3084,31 +3086,40 @@ export class GameEngine {
 
   private chargeEnemyShot(e: EnemyEntity, projectile: NonNullable<EnemyEntity['projectile']>, dt: number, angle: number, distance: number) {
     const aim = e.rangedAim;
+    const fan = e.plasmaFan;
     if (!aim) {
-      e.rangedAim = beginRangedAim(angle, e.attackCooldown, e.aimSeconds);
+      e.rangedAim = fan
+        ? { angle, remaining: fan.windup, duration: fan.windup }
+        : beginRangedAim(angle, e.attackCooldown, e.aimSeconds);
       return;
     }
     if (!advanceRangedAim(aim, dt, angle)) return;
     e.rangedAim = undefined;
-    e.attackTimer = Math.max(.12, e.attackCooldown - aim.duration);
-    const nx = Math.cos(aim.angle);
-    const ny = Math.sin(aim.angle);
-    const muzzle = Math.min(e.size, distance * .45);
-    const x = e.x + nx * muzzle;
-    const y = e.y + ny * muzzle;
-    this.muzzleFlash(x, y, aim.angle, projectile.color);
-    this.projectiles.push({
-      id: this.nextId++, x, y,
-      vx: nx * projectile.speed,
-      vy: ny * projectile.speed,
-      damage: e.damage,
-      color: projectile.color,
-      size: projectile.size,
-      pierce: 0,
-      pierced: new Set(),
-      life: 3,
-      owner: 'enemy',
-    });
+    e.attackTimer = fan?.recovery ?? Math.max(.12, e.attackCooldown - aim.duration);
+    const muzzle = fan ? 0 : Math.min(e.size, distance * .45);
+    const angles = fan ? plasmaFanAngles(aim.angle, fan) : [aim.angle];
+    const enemyVolley = fan ? { hitPlayer: false } : undefined;
+    for (const heading of angles) {
+      const nx = Math.cos(heading);
+      const ny = Math.sin(heading);
+      this.projectiles.push({
+        id: this.nextId++,
+        x: e.x + nx * muzzle,
+        y: e.y + ny * muzzle,
+        vx: nx * projectile.speed,
+        vy: ny * projectile.speed,
+        damage: e.damage,
+        color: projectile.color,
+        size: projectile.size,
+        pierce: 0,
+        pierced: new Set(),
+        life: fan ? e.attackRange / projectile.speed : 3,
+        owner: 'enemy',
+        enemyVolley,
+      });
+    }
+    const flashOffset = fan ? e.size : muzzle;
+    this.muzzleFlash(e.x + Math.cos(aim.angle) * flashOffset, e.y + Math.sin(aim.angle) * flashOffset, aim.angle, projectile.color);
   }
 
   private explodeEnemy(e: EnemyEntity) {
@@ -3301,7 +3312,11 @@ export class GameEngine {
       if (pr.owner !== 'enemy') continue;
       const d = Math.hypot(pr.x - p.x, pr.y - p.y);
       if (d < 14 + pr.size) {
-        this.damagePlayer(pr.damage);
+        const volley = pr.enemyVolley;
+        if (!volley?.hitPlayer) {
+          if (volley) volley.hitPlayer = true;
+          this.damagePlayer(pr.damage);
+        }
         pr.life = 0;
       }
     }
@@ -4344,7 +4359,22 @@ export class GameEngine {
         this.drawShape(ctx, e.shape, e.size);
         ctx.shadowBlur = 0;
       }
-      if (e.rangedAim && e.projectile) drawEnemyAim(ctx, e.rangedAim, e.size, e.projectile.color);
+      if (e.rangedAim && e.projectile) {
+        if (e.plasmaFan) {
+          const room = this.rooms.find(room => room.id === this.activeCombatRoomId);
+          if (room) {
+            const { x, y, w, h } = room.bounds;
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(x - e.x, y - e.y, w, h);
+            ctx.clip();
+            drawPlasmaFanAim(ctx, e.rangedAim, e.size, e.attackRange, e.plasmaFan);
+            ctx.restore();
+          }
+        } else {
+          drawEnemyAim(ctx, e.rangedAim, e.size, e.projectile.color);
+        }
+      }
       {
         const baseOff = e.id * 0.37;
         const count = e.size >= 30 ? 3 : 1;

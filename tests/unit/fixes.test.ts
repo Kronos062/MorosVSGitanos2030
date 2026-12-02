@@ -24,10 +24,30 @@ import { getLootTable, LootMemory, pickDirectedItem } from '../../src/game/lootD
 import { pickSkillChoices, skillWeight, SKILLS } from '../../src/content/skills';
 import { buyUpgrade, changeWallet, discoverRelic, discoverWeapon, drawPet, drawPets, equipPet, exportSaveToJson, importSaveFromJson, loadSave, recordRunResult, setBinding, switchFaction, writeSave, recordKills } from '../../src/game/persistence';
 import { LEGACY_KINDS, LEGACY_LEVEL_MS, newRunProgress, type RunSnapshot } from '../../src/game/runProgress';
-import { advanceRangedAim, beginRangedAim, isRangedAimLocked, rangedStep } from '../../src/game/rangedCombat';
+import { advanceRangedAim, beginRangedAim, isRangedAimLocked, plasmaFanAngles, rangedStep } from '../../src/game/rangedCombat';
 import { SECRET_PET_ART } from '../../src/game/sprites/secretPets';
 import { blackjackPayout, blackjackResult, finishDealer, handScore, roulettePayout, shuffledDeck } from '../../src/game/casino';
 import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, PET_ROLL_PRICE, UPGRADES, upgradeCost } from '../../src/game/lobbyEconomy';
+
+{
+  const phases = getBossPhases('boss_dragon_2030');
+  const patterns = phases.map(phase => phase.plasmaFan!);
+  assert.deepEqual(patterns.map(pattern => pattern.pellets), [3, 5, 7, 7, 9]);
+  assert.deepEqual(phases.slice(3).map(phase => phase.minAscensionLevel), [3, 6]);
+  for (const [index, pattern] of patterns.entries()) {
+    if (index > 0) {
+      assert.ok(pattern.spread > patterns[index - 1].spread);
+      assert.ok(pattern.windup < patterns[index - 1].windup);
+      assert.ok(pattern.recovery < patterns[index - 1].recovery);
+    }
+    const heading = Math.PI / 3;
+    const angles = plasmaFanAngles(heading, pattern);
+    assert.equal(angles.length, pattern.pellets);
+    assert.equal(angles[Math.floor(angles.length / 2)], heading);
+    assert.ok(Math.abs((angles.at(-1)! - angles[0]) - pattern.spread) < .000001);
+  }
+  assert.ok(BOSSES.filter(boss => boss.id !== 'boss_dragon_2030').every(boss => getBossPhases(boss.id).every(phase => !phase.plasmaFan)));
+}
 
 {
   const phases = getBossPhases('boss_golem_prime');
