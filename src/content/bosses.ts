@@ -8,6 +8,7 @@
  * ==================================================================== */
 
 import type { GroundSlamPattern } from '../game/groundSlam';
+import type { PlasmaFanPattern } from '../game/rangedCombat';
 
 export interface BossPhase {
   /** Activate when HP% (0..1) drops below this value. */
@@ -23,6 +24,7 @@ export interface BossPhase {
   /** Extra projectile attributes during this phase (merged with boss base). */
   extraProjectile?: { speed?: number; color?: string; size?: number };
   groundSlam?: GroundSlamPattern;
+  plasmaFan?: PlasmaFanPattern;
   /** Enemies to spawn when entering this phase (by defId). */
   adds?: Array<{ defId: string; count: number }>;
   /** Color/glow override (visual indicator of phase). */
@@ -55,14 +57,15 @@ export const BOSS_DEFS: BossDef[] = [
       {
         hpThreshold: 1.0,
         name: 'Vigilancia',
-        description: 'El dragón observa desde la distancia, disparando proyectiles de plasma.',
+        description: 'Traza tres líneas en el suelo antes de lanzar su aliento de plasma.',
+        plasmaFan: { pellets: 3, spread: .46, windup: .78, recovery: 1.15 },
       },
       {
         hpThreshold: 0.55,
         name: 'Furia Ígnea',
-        description: 'Enfurecido: dispara más rápido y sus ataques ganan velocidad.',
+        description: 'El aliento se abre en cinco proyectiles de plasma más rápidos.',
+        plasmaFan: { pellets: 5, spread: .62, windup: .72, recovery: 1.02 },
         speedMult: 1.15,
-        attackCooldownMult: 0.8,
         extraProjectile: { speed: 1.15, size: 1.2 },
         colorOverride: '#ffe14a',
         glowOverride: '#ff6a00',
@@ -71,8 +74,8 @@ export const BOSS_DEFS: BossDef[] = [
       {
         hpThreshold: 0.2,
         name: 'Eco del Dragón',
-        description: 'Invoca drones de apoyo. Desesperación total.',
-        attackCooldownMult: 0.7,
+        description: 'El aliento se abre en siete proyectiles e invoca drones de apoyo.',
+        plasmaFan: { pellets: 7, spread: .78, windup: .66, recovery: .94 },
         adds: [
           { defId: 'pulse_orb', count: 3 },
           { defId: 'grunt', count: 2 },
@@ -85,10 +88,10 @@ export const BOSS_DEFS: BossDef[] = [
       {
         hpThreshold: 0.12,
         name: 'Llamarada Final',
-        description: 'Fase de ascensión: el dragón arde. Invoca más drones, cadencia extrema.',
+        description: 'Acorta el aviso, ensancha el aliento e invoca refuerzos.',
+        plasmaFan: { pellets: 7, spread: .90, windup: .61, recovery: .85 },
         speedMult: 1.3,
         damageMult: 1.15,
-        attackCooldownMult: 0.6,
         adds: [
           { defId: 'cyber_hound', count: 2 },
           { defId: 'plasma_sentry', count: 1 },
@@ -101,10 +104,10 @@ export const BOSS_DEFS: BossDef[] = [
       {
         hpThreshold: 0.04,
         name: 'Apocalipsis Mecánico',
-        description: 'Fase suprema de ascensión: todo a la vez. Sin tregua.',
+        description: 'El aliento alcanza nueve proyectiles, con menos tiempo entre ráfagas.',
+        plasmaFan: { pellets: 9, spread: .98, windup: .56, recovery: .78 },
         speedMult: 1.5,
         damageMult: 1.25,
-        attackCooldownMult: 0.5,
         adds: [
           { defId: 'assassin', count: 2 },
           { defId: 'pulse_orb', count: 3 },

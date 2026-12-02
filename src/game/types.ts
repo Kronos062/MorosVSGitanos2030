@@ -1,4 +1,4 @@
-import type { RangedAim } from './rangedCombat';
+import type { PlasmaFanPattern, RangedAim } from './rangedCombat';
 import type { GroundSlam, GroundSlamImpact, GroundSlamPattern } from './groundSlam';
 
 export interface Vec2 {
@@ -19,6 +19,8 @@ export interface Projectile {
   pierced: Set<number>;
   life: number;
   owner: 'player' | 'enemy';
+  /** Shared by the pellets of a boss attack so the wave can only hit once. */
+  enemyVolley?: { hitPlayer: boolean };
   /** Solo visual: clave del sprite de proyectil (baseId del arma o id de enemigo). */
   sprite?: string;
   _bounceCount?: number;
@@ -59,6 +61,7 @@ export interface EnemyEntity {
   attackTimer: number;
   aimSeconds?: number;
   rangedAim?: RangedAim;
+  plasmaFan?: PlasmaFanPattern;
   groundSlamPattern?: GroundSlamPattern;
   groundSlam?: GroundSlam;
   groundSlamImpact?: GroundSlamImpact;
