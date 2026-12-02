@@ -1,5 +1,7 @@
 import type { Rarity } from './weapons';
 
+export type PetRarity = Rarity | 'secret';
+
 /* ==================================================================
    PETS — permanent, data-driven companions.
    ------------------------------------------------------------------
@@ -37,9 +39,8 @@ export interface PetEffect {
 }
 
 export interface PetStats {
-  /** Orbit radius around the player. */
+  /** Distance behind the player along their trail. */
   followDistance: number;
-  /** Orbit angular speed (rad/s). */
   /** Visual size. */
   size: number;
 }
@@ -49,7 +50,7 @@ export interface PetDef {
   name: string;
   description: string;
   ability: string;      // short human-readable summary of the main ability
-  rarity: Rarity;
+  rarity: PetRarity;
   icon: string;
   color: string;
   cost: number;
@@ -57,8 +58,12 @@ export interface PetDef {
   effects: PetEffect[];
 }
 
-export const PET_RARITY_COLORS: Record<Rarity, string> = {
-  common: '#94a3b8', uncommon: '#39ff88', rare: '#00c8ff', epic: '#b04dff', legendary: '#ffe14a',
+export const PET_RARITY_COLORS: Record<PetRarity, string> = {
+  common: '#94a3b8', uncommon: '#39ff88', rare: '#00c8ff', epic: '#b04dff', legendary: '#ffe14a', secret: '#ff9a37',
+};
+
+export const PET_RARITY_NAMES: Record<PetRarity, string> = {
+  common: 'Común', uncommon: 'Poco común', rare: 'Rara', epic: 'Épica', legendary: 'Legendaria', secret: 'Secreta',
 };
 
 export const PET_DEFS: PetDef[] = [
@@ -197,6 +202,46 @@ export const PET_DEFS: PetDef[] = [
       { kind: 'gold_boost', value: 0.25 },
       { kind: 'loot_luck', value: 0.25 },
       { kind: 'stat_boost', key: 'damageMult', op: 'mult', value: 0.08, synergyTags: ['experimental', 'void'] },
+    ],
+  },
+  {
+    id: 'pet_fentanily', name: 'Fentanily', rarity: 'secret', icon: '', color: '#b8e378', cost: 0,
+    description: 'Una jeringuilla viviente con un depósito fluorescente.',
+    ability: 'Dosis tóxica · Envenena a enemigos cercanos y aumenta un 8 % tu velocidad de movimiento.',
+    stats: { followDistance: 33, size: 13 },
+    effects: [
+      { kind: 'apply_status', key: 'toxic', radius: 165, interval: 1.4, value: 10 },
+      { kind: 'stat_boost', key: 'speedMult', op: 'mult', value: 0.08 },
+    ],
+  },
+  {
+    id: 'pet_al_la_chibi', name: 'Al·la Chibi', rarity: 'secret', icon: '', color: '#e8ca85', cost: 0,
+    description: 'Una pequeña figura envuelta en lino y luz dorada.',
+    ability: 'Velo protector · Otorga +2 de armadura y despeja proyectiles enemigos cercanos cada 1,2 s.',
+    stats: { followDistance: 39, size: 14 },
+    effects: [
+      { kind: 'stat_boost', key: 'armor', op: 'add', value: 2 },
+      { kind: 'block_projectiles', radius: 130, interval: 1.2 },
+    ],
+  },
+  {
+    id: 'pet_navajin', name: 'Navajin', rarity: 'secret', icon: '', color: '#cedde0', cost: 0,
+    description: 'Una navaja inquieta de mango remachado y mirada afilada.',
+    ability: 'Filo rápido · Añade 8 puntos porcentuales de crítico y reduce 0,15 s la recarga del dash.',
+    stats: { followDistance: 35, size: 13 },
+    effects: [
+      { kind: 'stat_boost', key: 'critChance', op: 'add', value: 0.08 },
+      { kind: 'stat_boost', key: 'dashCooldown', op: 'add', value: -0.15 },
+    ],
+  },
+  {
+    id: 'pet_cigalita', name: 'Cigalita', rarity: 'secret', icon: '', color: '#b27dba', cost: 0,
+    description: 'Un cantaor diminuto de traje oscuro y micro de mano.',
+    ability: 'Cante jondo · Ralentiza a enemigos cercanos y aumenta un 30 % la experiencia ganada.',
+    stats: { followDistance: 37, size: 14 },
+    effects: [
+      { kind: 'slow_aura', radius: 180, interval: 0.7 },
+      { kind: 'xp_boost', value: 0.30 },
     ],
   },
 ];

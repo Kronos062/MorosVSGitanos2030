@@ -1,5 +1,4 @@
-import { PET_DEFS } from '../content/pets';
-import type { Rarity } from '../content/weapons';
+import { PET_DEFS, PET_RARITY_NAMES, type PetRarity } from '../content/pets';
 
 export const UPGRADES = {
   hp: { field: 'permHpLevel', name: 'Vitalidad', effect: '+10 de vida por nivel', cap: 5, base: 140 },
@@ -17,12 +16,12 @@ export function upgradeCost(kind: UpgradeKind, level: number) {
 export const PET_ROLL_PRICE = 200;
 export const PET_DUPLICATE_REFUND = PET_ROLL_PRICE / 2;
 export const PET_ODDS = [
-  ['common', 'Común', 55], ['uncommon', 'Poco común', 25], ['rare', 'Rara', 12],
-  ['epic', 'Épica', 6], ['legendary', 'Legendaria', 2],
-] as const satisfies ReadonlyArray<readonly [Rarity, string, number]>;
+  ['common', 54.5], ['uncommon', 25], ['rare', 12],
+  ['epic', 6], ['legendary', 2], ['secret', 0.5],
+] as const satisfies ReadonlyArray<readonly [PetRarity, number]>;
 
-export const PET_GACHA_POOL = PET_ODDS.map(([rarity, label, odds]) => ({
-  rarity, label, odds, pets: PET_DEFS.filter(pet => pet.rarity === rarity),
+export const PET_GACHA_POOL = PET_ODDS.map(([rarity, odds]) => ({
+  rarity, label: PET_RARITY_NAMES[rarity], odds, pets: PET_DEFS.filter(pet => pet.rarity === rarity),
 })).filter(group => group.pets.length > 0);
 export const PET_GACHA_TOTAL = PET_GACHA_POOL.reduce((sum, group) => sum + group.odds, 0);
 

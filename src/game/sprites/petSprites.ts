@@ -1,4 +1,5 @@
 import type { PetDef } from '../../content/pets';
+import { SECRET_PET_ART } from './secretPets';
 
 // Original silhouettes shared by the game and the inventory. Periods are transparent.
 // k outline, d shadow, a body, l light, w eyes, b brass.
@@ -26,14 +27,15 @@ const atlas = new Map<string, PetBitmap>();
 function petBitmap(pet: PetDef): PetBitmap | null {
   const cached = atlas.get(pet.id);
   if (cached) return cached;
-  const rows = PIXELS[pet.id]?.split(' ');
+  const secretArt = SECRET_PET_ART[pet.id];
+  const rows = secretArt ? secretArt.rows.trim().split(/\s+/) : PIXELS[pet.id]?.split(' ');
   if (!rows) return null;
   const canvas = document.createElement('canvas');
   canvas.width = Math.max(...rows.map(row => row.length));
   canvas.height = rows.length;
   const ctx = canvas.getContext('2d');
   if (!ctx) return null;
-  const palette: Record<string, string> = {
+  const palette: Record<string, string> = secretArt?.palette ?? {
     k: '#202331', d: '#455267', a: pet.color, l: '#c7d2d7', w: '#fff2cc', b: '#c59453',
   };
   rows.forEach((row, y) => {
@@ -58,7 +60,7 @@ export function petSpriteUrl(pet: PetDef) {
 export function drawPetSprite(ctx: CanvasRenderingContext2D, pet: PetDef, x: number, y: number, time: number) {
   const sprite = petBitmap(pet)?.canvas;
   if (!sprite) return;
-  const scale = Math.max(2, Math.round(pet.stats.size / 5));
+  const scale = pet.rarity === 'secret' ? 1 : Math.max(2, Math.round(pet.stats.size / 5));
   const left = Math.round(x - sprite.width * scale / 2);
   const top = Math.round(y - sprite.height * scale / 2 + Math.sin(time * 5) * 2);
   ctx.save();
