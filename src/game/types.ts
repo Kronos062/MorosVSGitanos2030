@@ -466,6 +466,7 @@ export type GameScreen =
   | 'faction'
   | 'armory'
   | 'bestiary'
+  | 'museum'
   | 'shop'
   | 'casino'
   | 'pets'

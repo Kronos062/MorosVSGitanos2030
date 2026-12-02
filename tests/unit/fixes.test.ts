@@ -17,10 +17,28 @@ import { availableAncestralResonances } from '../../src/content/ancestralResonan
 import { LEGACY_RELICS, getItem, getLegacyRelic } from '../../src/content/items';
 import { getLootTable, LootMemory, pickDirectedItem } from '../../src/game/lootDirector';
 import { pickSkillChoices, skillWeight, SKILLS } from '../../src/content/skills';
-import { buyUpgrade, changeWallet, discoverWeapon, drawPet, equipPet, importSaveFromJson, loadSave, setBinding, writeSave, recordKills } from '../../src/game/persistence';
+import { buyUpgrade, changeWallet, discoverRelic, discoverWeapon, drawPet, equipPet, exportSaveToJson, importSaveFromJson, loadSave, setBinding, switchFaction, writeSave, recordKills } from '../../src/game/persistence';
 import { SECRET_PET_ART } from '../../src/game/sprites/secretPets';
 import { blackjackPayout, blackjackResult, finishDealer, handScore, roulettePayout, shuffledDeck } from '../../src/game/casino';
 import { PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, PET_ROLL_PRICE, UPGRADES, upgradeCost } from '../../src/game/lobbyEconomy';
+
+{
+  const old = importSaveFromJson(JSON.stringify({ gold: 920, bestiary: { boss_dragon_2030: 2 } }))!;
+  assert.deepEqual(old.relics, {});
+  const withLegacy = discoverRelic(old, 'relic_dragon_heart');
+  const withRelics = discoverRelic(withLegacy, 'item_eternal_ward');
+  assert.deepEqual(loadSave().relics, { relic_dragon_heart: true, item_eternal_ward: true });
+  assert.equal(loadSave().bestiary.boss_dragon_2030, 2);
+  assert.equal(loadSave().gold, 920);
+  assert.equal(discoverRelic(withRelics, 'relic_dragon_heart'), withRelics);
+  assert.equal(discoverRelic(withRelics, 'unknown'), withRelics);
+  const imported = importSaveFromJson(exportSaveToJson({
+    ...withRelics, relics: { ...withRelics.relics, unknown: true },
+  }))!;
+  assert.deepEqual(imported.relics, withRelics.relics);
+  assert.deepEqual(switchFaction(imported, 'bando_gitanos').relics, {});
+  store.clear();
+}
 
 {
   const original = { ...loadSave(), gold: 100_000 };
