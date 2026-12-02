@@ -3,6 +3,7 @@ import { drawPetSprite } from './sprites/petSprites';
 import { drawEventNpc, EVENT_NPC_DEPARTURE_DURATION, getEventNpc } from './sprites/eventNpcs';
 import { spriteAtlas } from './sprites/spriteAtlas';
 import { drawHostileShot, drawRoomDoors } from './sprites/roomDoors';
+import { drawColossusRampart, drawColossusCounter } from './sprites/colossusResonance';
 import { drawBerserkerFury } from './sprites/berserkerResonance';
 import { drawHunterCrest, drawHunterMark } from './sprites/hunterResonance';
 import { drawAncestralBurst, drawDragonHorns, drawDragonWings } from './sprites/dragonLegacy';
@@ -236,6 +237,8 @@ export class GameEngine {
   private berserkerFrenzyUntil = 0;
   private ancestralFuryUntil = 0;
   private ancestralEchoes: { remaining: number; expires: number } | null = null;
+  private ancestralRampart: { expires: number; counterReady: boolean } | null = null;
+  private colossusCounter: { x: number; y: number; start: number; radius: number } | null = null;
   private voidRift: VoidRift | null = null;
   private voidDashRift: VoidRift | null = null;
   private voidWave: { x: number; y: number; time: number } | null = null;
@@ -279,6 +282,11 @@ export class GameEngine {
     }
     this.burst(p.x, p.y, extended ? BERSERKER_COLOR : p.color, 24);
     this.markHunterTargets(durationMult);
+    const colossus = this.ancestralResonance?.evolution.colossus;
+    if (colossus) {
+      this.ancestralRampart = { expires: this.worldTime + colossus.seconds, counterReady: true };
+      this.burstJuice(p.x, p.y, COLOSSUS_COLOR, 18, 1.2, .15);
+    }
     const arcane = this.ancestralResonance?.evolution.arcane;
     if (arcane) {
       this.ancestralEchoes = { remaining: arcane.charges, expires: this.worldTime + arcane.seconds };
@@ -825,6 +833,7 @@ export class GameEngine {
       ancestralResonanceId: this.ancestralResonance?.id ?? null,
       ancestralFuryRemaining: Math.max(0, this.ancestralFuryUntil - this.worldTime),
       ancestralArcaneEchoes: this.activeAncestralEchoes()?.remaining ?? 0,
+      ancestralRampartRemaining: Math.max(0, (this.ancestralRampart?.expires ?? 0) - this.worldTime),
       resonanceBosses: [...this.defeatedResonanceBosses],
       resonanceOwnedPets: [...this.resonanceOwnedPets],
       availableResonanceIds: this.availableResonances().map(resonance => resonance.id),
@@ -1391,6 +1400,7 @@ export class GameEngine {
     this.berserkerFrenzyUntil = 0;
     this.ancestralFuryUntil = 0;
     this.ancestralEchoes = null;
+    this.ancestralRampart = this.colossusCounter = null;
     this.dragonTrailUntil = this.nextDragonEmber = 0;
     this.ancestralBurst = null;
     this.hunterMarks.clear();
@@ -2443,6 +2453,7 @@ export class GameEngine {
       this.ancestralEchoes = null;
       this.projectiles = this.projectiles.filter(projectile => projectile.arcaneEcho !== 'ancestral');
     }
+    this.ancestralRampart = this.colossusCounter = null;
     this.ancestralResonance = resonance;
     const { x, y } = this.player;
     if (resonance.evolution.dragon) {
@@ -2450,7 +2461,7 @@ export class GameEngine {
     } else {
       const effect = resonance.evolution.hunter ? 'impact_crit'
         : resonance.evolution.berserker ? 'impact_fire'
-        : resonance.evolution.arcane ? 'impact_electric' : 'impact_dark';
+        : resonance.evolution.arcane ? 'impact_electric' : resonance.evolution.colossus ? 'impact_hit' : 'impact_dark';
       spriteAtlas.spawnEffect(effect, x, y, this.worldTime);
     }
     this.burstJuice(x, y, resonance.color, 26, 1.5, .2);
@@ -2462,6 +2473,11 @@ export class GameEngine {
   private hasBerserkerLowHp() {
     const p = this.player;
     return this.berserkerWeapons.size >= 5 && p.hp > 0 && p.hp <= p.maxHp * BERSERKER_LOW_HP;
+  }
+
+  private activeAncestralRampart() {
+    const rampart = this.ancestralRampart;
+    return rampart && this.worldTime < rampart.expires ? rampart : null;
   }
 
   private activeAncestralEchoes() {
@@ -3079,7 +3095,9 @@ export class GameEngine {
     if (this.blockColossusHit()) return;
 
     const ascDmgMult = this.runDirector.getAscensionState()?.enemyDamageMult ?? 1;
-    const dmg = Math.max(1, amount * ascDmgMult - p.armor) * (this.assistMode ? 0.75 : 1);
+    const rampart = this.activeAncestralRampart();
+    const colossus = rampart ? this.ancestralResonance?.evolution.colossus : undefined;
+    const dmg = Math.max(1, amount * ascDmgMult - p.armor) * (this.assistMode ? .75 : 1) * (colossus?.damageTakenMult ?? 1);
     // "Intocable": solo falla si pierdes vida; un golpe absorbido por el escudo no cuenta.
     if (this.currentEvent?.combatRules?.noDamage) {
       this.challengeFailed = true;
@@ -3107,6 +3125,14 @@ export class GameEngine {
     if (p.hp <= 0) {
       p.hp = 0;
       this.endRun('defeat');
+    } else if (colossus && rampart?.counterReady) {
+      rampart.counterReady = false;
+      const room = this.rooms.find(room => rectsOverlapPoint(room.bounds, p.x, p.y));
+      if (room) {
+        this.colossusCounter = { x: p.x, y: p.y, start: this.worldTime, radius: colossus.counterRadius };
+        this.burstJuice(p.x, p.y, COLOSSUS_COLOR, 14, 1.2, .15);
+        this.damageEnemiesInRadius(p.x, p.y, colossus.counterRadius, colossus.counterDamage * this.attackDamageMult(), room.bounds);
+      }
     }
   }
 
@@ -4372,6 +4398,15 @@ export class GameEngine {
         ctx.fillRect(x - 13, y + 10, 5, 3);
         ctx.fillRect(x + 9, y + 10, 5, 3);
       }
+    }
+
+    if (this.colossusCounter) {
+      const { x, y, start, radius } = this.colossusCounter;
+      drawColossusCounter(ctx, x, y, this.worldTime - start, radius);
+    }
+    const rampart = this.activeAncestralRampart();
+    if (this.ancestralResonance?.evolution.colossus && p.hp > 0 && !blink) {
+      drawColossusRampart(ctx, p.x, p.y, this.worldTime, !!rampart, rampart?.counterReady ?? false);
     }
 
     if (p.shield > 0) {
