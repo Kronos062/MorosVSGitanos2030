@@ -31,7 +31,8 @@
     "score": 25,
     "xp": 20,
     "aiProfile": "ranged_kiter",
-    "attackRange": 280,
+    "attackRange": 360,
+    "aimSeconds": 0.3,
     "attackCooldown": 1.8,
     "projectile": { "speed": 220, "color": "#b04dff", "size": 5 },
     "tags": ["ranged", "elite"]
@@ -105,7 +106,8 @@
     "score": 40,
     "xp": 35,
     "aiProfile": "ranged_kiter",
-    "attackRange": 450,
+    "attackRange": 560,
+    "aimSeconds": 0.56,
     "attackCooldown": 2.8,
     "projectile": { "speed": 450, "color": "#ff2bd6", "size": 4 },
     "tags": ["ranged", "sniper"]
@@ -160,7 +162,8 @@
     "score": 70,
     "xp": 60,
     "aiProfile": "ranged_kiter",
-    "attackRange": 300,
+    "attackRange": 380,
+    "aimSeconds": 0.36,
     "attackCooldown": 3.0,
     "projectile": { "speed": 180, "color": "#b04dff", "size": 6 },
     "tags": ["summoner", "support"]
@@ -197,7 +200,8 @@
     "score": 35,
     "xp": 30,
     "aiProfile": "ranged_kiter",
-    "attackRange": 320,
+    "attackRange": 420,
+    "aimSeconds": 0.24,
     "attackCooldown": 1.6,
     "projectile": { "speed": 260, "color": "#6ef0ff", "size": 5 },
     "tags": ["ranged", "plasma"]
@@ -216,7 +220,8 @@
     "score": 55,
     "xp": 45,
     "aiProfile": "ranged_kiter",
-    "attackRange": 400,
+    "attackRange": 510,
+    "aimSeconds": 0.46,
     "attackCooldown": 2.5,
     "projectile": { "speed": 200, "color": "#ff3b5c", "size": 7 },
     "tags": ["artillery", "heavy"]
@@ -325,7 +330,8 @@
     "score": 500,
     "xp": 300,
     "aiProfile": "ranged_kiter",
-    "attackRange": 350,
+    "attackRange": 430,
+    "aimSeconds": 0.38,
     "attackCooldown": 1.0,
     "projectile": { "speed": 300, "color": "#ff3b5c", "size": 8 },
     "tags": ["boss", "dragon"]
@@ -344,7 +350,8 @@
     "score": 650,
     "xp": 400,
     "aiProfile": "ranged_kiter",
-    "attackRange": 380,
+    "attackRange": 450,
+    "aimSeconds": 0.4,
     "attackCooldown": 1.2,
     "projectile": { "speed": 280, "color": "#00f0ff", "size": 9 },
     "tags": ["boss", "kraken"]

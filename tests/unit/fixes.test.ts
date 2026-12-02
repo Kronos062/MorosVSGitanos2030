@@ -13,6 +13,7 @@ import { EnemyDirector, EncounterMemory } from '../../src/game/enemyDirector';
 import { EventDirector, EVENT_DEFS } from '../../src/game/eventDirector';
 import { CHESTS, getChest } from '../../src/content/chests';
 import { CHARACTERS } from '../../src/content/characters';
+import { BOSSES, ENEMIES, getEnemy } from '../../src/content/enemies';
 import { ACHIEVEMENTS, hasCompleteLegacyBuild, trackFiredLegacy } from '../../src/game/achievements';
 import { getPet } from '../../src/content/pets';
 import { availableAncestralResonances } from '../../src/content/ancestralResonances';
@@ -21,9 +22,36 @@ import { getLootTable, LootMemory, pickDirectedItem } from '../../src/game/lootD
 import { pickSkillChoices, skillWeight, SKILLS } from '../../src/content/skills';
 import { buyUpgrade, changeWallet, discoverRelic, discoverWeapon, drawPet, drawPets, equipPet, exportSaveToJson, importSaveFromJson, loadSave, recordRunResult, setBinding, switchFaction, writeSave, recordKills } from '../../src/game/persistence';
 import { LEGACY_KINDS, LEGACY_LEVEL_MS, newRunProgress, type RunSnapshot } from '../../src/game/runProgress';
+import { advanceRangedAim, beginRangedAim, isRangedAimLocked, rangedStep } from '../../src/game/rangedCombat';
 import { SECRET_PET_ART } from '../../src/game/sprites/secretPets';
 import { blackjackPayout, blackjackResult, finishDealer, handScore, roulettePayout, shuffledDeck } from '../../src/game/casino';
 import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, PET_ROLL_PRICE, UPGRADES, upgradeCost } from '../../src/game/lobbyEconomy';
+
+{
+  const sniper = getEnemy('sniper')!;
+  const aim = beginRangedAim(0, sniper.attackCooldown, sniper.aimSeconds);
+  assert.equal(sniper.attackRange, 560);
+  assert.equal(advanceRangedAim(aim, .25, .6), false);
+  assert.equal(aim.angle, .6);
+  assert.equal(advanceRangedAim(aim, .13, 1.2), false);
+  assert.equal(isRangedAimLocked(aim), true);
+  assert.equal(advanceRangedAim(aim, .3, -1), true);
+  assert.equal(aim.angle, .6);
+  for (const def of [...ENEMIES, ...BOSSES].filter(enemy => enemy.aiProfile === 'ranged_kiter')) {
+    assert.ok(def.projectile && def.attackRange < def.projectile.speed * 3);
+    assert.ok(beginRangedAim(0, def.attackCooldown, def.aimSeconds).duration < def.attackCooldown);
+  }
+  const enemy = { x: 16, y: 120, size: 16, attackRange: 360, id: 2 };
+  const room = { x: 0, y: 0, w: 600, h: 400 };
+  assert.deepEqual(rangedStep(enemy, { x: 1, y: 0 }, 400, 10, room), { x: 26, y: 120 });
+  assert.deepEqual(rangedStep({ ...enemy, x: 40 }, { x: 1, y: 0 }, 110, 10, room), { x: 30, y: 120 });
+  const lateral = rangedStep(enemy, { x: 1, y: 0 }, 110, 10, room);
+  assert.equal(lateral.x, enemy.x);
+  assert.ok(lateral.y > enemy.y);
+  const opposite = rangedStep({ ...enemy, y: 384 }, { x: 1, y: 0 }, 110, 10, room);
+  assert.equal(opposite.x, enemy.x);
+  assert.ok(opposite.y < 384);
+}
 
 {
   const [first, second] = CHARACTERS;

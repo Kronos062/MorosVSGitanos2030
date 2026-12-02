@@ -3,6 +3,7 @@ import { drawPetSprite } from './sprites/petSprites';
 import { drawEventNpc, EVENT_NPC_DEPARTURE_DURATION, getEventNpc } from './sprites/eventNpcs';
 import { spriteAtlas } from './sprites/spriteAtlas';
 import { drawHostileShot, drawRoomDoors } from './sprites/roomDoors';
+import { drawEnemyAim } from './sprites/enemyAim';
 import { drawColossusRampart, drawColossusCounter } from './sprites/colossusResonance';
 import { drawBerserkerFury } from './sprites/berserkerResonance';
 import { drawHunterCrest, drawHunterMark } from './sprites/hunterResonance';
@@ -76,6 +77,7 @@ import { codeLabel, DEFAULT_BINDINGS, type PermanentUpgrades } from './persisten
 import { EnemyDirector, type DirectorContext } from './enemyDirector';
 import { EventDirector, EVENT_DEFS } from './eventDirector';
 import { RunDirector, type RunTelemetry } from './runDirector';
+import { advanceRangedAim, beginRangedAim, rangedStep } from './rangedCombat';
 import { hasCompleteLegacyBuild, trackFiredLegacy } from './achievements';
 import { LEGACY_KINDS, type RunSnapshot } from './runProgress';
 import { pickBiomeForMap, type BiomeDef } from '../content/biomes';
@@ -2616,6 +2618,7 @@ export class GameEngine {
       attackRange: def.attackRange,
       attackCooldown: def.attackCooldown,
       attackTimer: 0.5,
+      aimSeconds: def.aimSeconds,
       projectile: def.projectile,
       explosionRadius: def.explosionRadius,
       hitFlash: 0,
@@ -2951,6 +2954,7 @@ export class GameEngine {
   private updateEnemies(dt: number) {
     const p = this.player;
     const room = this.rooms.find((r) => r.id === (this.activeCombatRoomId ?? this.currentRoomId));
+    const targetInRoom = !!room && !this.inCorridor && rectsOverlapPoint(room.bounds, p.x, p.y);
     for (const e of this.enemies) {
       if (e.dead) continue;
       if (e.spawnAnim > 0) e.spawnAnim -= dt;
@@ -2983,7 +2987,10 @@ export class GameEngine {
       }
       if (e.hp <= 0) { this.killEnemy(e); continue; }
 
-      if (this.stealth > 0 || (this.stunUntil.get(e.id) ?? 0) > this.worldTime) continue;
+      if (this.stealth > 0 || (this.stunUntil.get(e.id) ?? 0) > this.worldTime) {
+        e.rangedAim = undefined;
+        continue;
+      }
       const dx = p.x - e.x;
       const dy = p.y - e.y;
       const dist = Math.hypot(dx, dy) || 1;
@@ -2995,34 +3002,15 @@ export class GameEngine {
         e.x += nx * spd * dt;
         e.y += ny * spd * dt;
       } else if (e.aiProfile === 'ranged_kiter') {
-        const ideal = e.attackRange * 0.85;
-        if (dist < ideal * 0.6) {
-          e.x -= nx * spd * dt;
-          e.y -= ny * spd * dt;
-        } else if (dist > e.attackRange * .95) {
-          e.x += nx * spd * 0.7 * dt;
-          e.y += ny * spd * 0.7 * dt;
+        const canAim = targetInRoom && !!room && rectsOverlapPoint(room.bounds, e.x, e.y) &&
+          e.spawnAnim <= 0 && (e.phaseInvuln ?? 0) <= 0;
+        if (canAim && e.projectile && (e.rangedAim || (dist <= e.attackRange && e.attackTimer <= 0))) {
+          this.chargeEnemyShot(e, e.projectile, dt, Math.atan2(ny, nx), dist);
         } else {
-          e.x += -ny * spd * 0.5 * dt;
-          e.y += nx * spd * 0.5 * dt;
-        }
-        if (dist <= e.attackRange && e.attackTimer <= 0 && e.projectile) {
-          e.attackTimer = e.attackCooldown;
-          this.muzzleFlash(e.x + nx * e.size, e.y + ny * e.size, Math.atan2(ny, nx), e.projectile.color);
-          this.projectiles.push({
-            id: this.nextId++,
-            x: e.x,
-            y: e.y,
-            vx: nx * e.projectile.speed,
-            vy: ny * e.projectile.speed,
-            damage: e.damage,
-            color: e.projectile.color,
-            size: e.projectile.size,
-            pierce: 0,
-            pierced: new Set(),
-            life: 3,
-            owner: 'enemy',
-          });
+          e.rangedAim = undefined;
+          const pos = rangedStep(e, { x: nx, y: ny }, dist, spd * dt, room?.bounds);
+          e.x = pos.x;
+          e.y = pos.y;
         }
       } else if (e.aiProfile === 'bomber_rush') {
         e.x += nx * spd * 1.3 * dt;
@@ -3044,7 +3032,7 @@ export class GameEngine {
         e.y += (sepDy / sepDist) * push;
       }
 
-      if (dist < e.size + 14 && e.attackTimer <= 0 && e.aiProfile !== 'bomber_rush') {
+      if (dist < e.size + 14 && e.attackTimer <= 0 && e.aiProfile === 'chaser') {
         e.attackTimer = e.attackCooldown;
         this.damagePlayer(e.damage);
       }
@@ -3056,6 +3044,35 @@ export class GameEngine {
       }
     }
     this.enemies = this.enemies.filter((e) => e.hp > 0 && !e.dead);
+  }
+
+  private chargeEnemyShot(e: EnemyEntity, projectile: NonNullable<EnemyEntity['projectile']>, dt: number, angle: number, distance: number) {
+    const aim = e.rangedAim;
+    if (!aim) {
+      e.rangedAim = beginRangedAim(angle, e.attackCooldown, e.aimSeconds);
+      return;
+    }
+    if (!advanceRangedAim(aim, dt, angle)) return;
+    e.rangedAim = undefined;
+    e.attackTimer = Math.max(.12, e.attackCooldown - aim.duration);
+    const nx = Math.cos(aim.angle);
+    const ny = Math.sin(aim.angle);
+    const muzzle = Math.min(e.size, distance * .45);
+    const x = e.x + nx * muzzle;
+    const y = e.y + ny * muzzle;
+    this.muzzleFlash(x, y, aim.angle, projectile.color);
+    this.projectiles.push({
+      id: this.nextId++, x, y,
+      vx: nx * projectile.speed,
+      vy: ny * projectile.speed,
+      damage: e.damage,
+      color: projectile.color,
+      size: projectile.size,
+      pierce: 0,
+      pierced: new Set(),
+      life: 3,
+      owner: 'enemy',
+    });
   }
 
   private explodeEnemy(e: EnemyEntity) {
@@ -4280,7 +4297,7 @@ export class GameEngine {
         trackX: e.x,
         trackY: e.y,
         weaponId: e.weaponId,
-        aimAngle: Math.atan2(faceY, faceX),
+        aimAngle: e.rangedAim?.angle ?? Math.atan2(faceY, faceX),
       });
       ctx.restore();
       if (!enemySprite) {
@@ -4290,6 +4307,7 @@ export class GameEngine {
         this.drawShape(ctx, e.shape, e.size);
         ctx.shadowBlur = 0;
       }
+      if (e.rangedAim && e.projectile) drawEnemyAim(ctx, e.rangedAim, e.size, e.projectile.color);
       {
         const baseOff = e.id * 0.37;
         const count = e.size >= 30 ? 3 : 1;

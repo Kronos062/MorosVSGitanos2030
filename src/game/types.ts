@@ -1,3 +1,5 @@
+import type { RangedAim } from './rangedCombat';
+
 export interface Vec2 {
   x: number;
   y: number;
@@ -54,6 +56,8 @@ export interface EnemyEntity {
   attackRange: number;
   attackCooldown: number;
   attackTimer: number;
+  aimSeconds?: number;
+  rangedAim?: RangedAim;
   projectile?: { speed: number; color: string; size: number };
   explosionRadius?: number;
   hitFlash: number;
@@ -485,3 +489,4 @@ export type GameScreen =
   | 'itempickup'
   | 'pickupchoice'
   | 'event';
+
