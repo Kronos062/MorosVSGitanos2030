@@ -12,15 +12,54 @@ import { runRandom } from '../../src/game/random';
 import { EnemyDirector, EncounterMemory } from '../../src/game/enemyDirector';
 import { EventDirector, EVENT_DEFS } from '../../src/game/eventDirector';
 import { CHESTS, getChest } from '../../src/content/chests';
+import { CHARACTERS } from '../../src/content/characters';
 import { getPet } from '../../src/content/pets';
 import { availableAncestralResonances } from '../../src/content/ancestralResonances';
 import { LEGACY_RELICS, getItem, getLegacyRelic } from '../../src/content/items';
 import { getLootTable, LootMemory, pickDirectedItem } from '../../src/game/lootDirector';
 import { pickSkillChoices, skillWeight, SKILLS } from '../../src/content/skills';
-import { buyUpgrade, changeWallet, discoverRelic, discoverWeapon, drawPet, drawPets, equipPet, exportSaveToJson, importSaveFromJson, loadSave, setBinding, switchFaction, writeSave, recordKills } from '../../src/game/persistence';
+import { buyUpgrade, changeWallet, discoverRelic, discoverWeapon, drawPet, drawPets, equipPet, exportSaveToJson, importSaveFromJson, loadSave, recordRunResult, setBinding, switchFaction, writeSave, recordKills } from '../../src/game/persistence';
+import { LEGACY_LEVEL_MS, newRunProgress, type RunSnapshot } from '../../src/game/runProgress';
 import { SECRET_PET_ART } from '../../src/game/sprites/secretPets';
 import { blackjackPayout, blackjackResult, finishDealer, handScore, roulettePayout, shuffledDeck } from '../../src/game/casino';
 import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, PET_ROLL_PRICE, UPGRADES, upgradeCost } from '../../src/game/lobbyEconomy';
+
+{
+  const [first, second] = CHARACTERS;
+  const entry = { date: '2026-12-03T13:00:00.000Z', characterId: first.id, score: 1200, wave: 5, kills: 16 };
+  const original = importSaveFromJson(JSON.stringify({ gold: 500, highScores: [{ ...entry, date: '2026-11-29T13:00:00.000Z' }] }))!;
+  assert.deepEqual(original.progress, newRunProgress());
+  const victory: RunSnapshot = {
+    cycle: 1, won: true, playedMs: 380_000, kills: 16, bosses: 2, gold: 180, legacyMs: { dragon: LEGACY_LEVEL_MS },
+  };
+  const afterVictory = recordRunResult(original, entry, victory);
+  assert.equal(afterVictory.highestAscension, 1);
+  assert.equal(afterVictory.gold, 680);
+  assert.equal(afterVictory.progress.runs, 1);
+  assert.equal(afterVictory.progress.wins, 1);
+  const ended = { ...victory, cycle: 2, won: false, playedMs: 450_000, kills: 31, bosses: 3, gold: 210, legacyMs: { ...victory.legacyMs, arcane: 70_000 } };
+  const endlessEntry = { ...entry, score: 1800, kills: 31 };
+  const afterEndless = recordRunResult(loadSave(), endlessEntry, ended);
+  assert.equal(afterEndless.gold, 710);
+  assert.equal(afterEndless.highScores.length, 2);
+  assert.equal(afterEndless.highScores[0].score, 1800);
+  assert.deepEqual(
+    { ...afterEndless.progress, latest: null },
+    { runs: 1, wins: 1, playedMs: 450_000, kills: 31, bosses: 3, gold: 210, bestCycle: 2,
+      legacyMs: { dragon: LEGACY_LEVEL_MS, arcane: 70_000 }, characterRuns: { [first.id]: 1 }, latest: null },
+  );
+  assert.deepEqual(recordRunResult(loadSave(), endlessEntry, ended), afterEndless);
+  assert.equal(recordRunResult(loadSave(), endlessEntry, victory).gold, afterEndless.gold);
+  const otherEntry = { ...entry, date: '2026-12-03T14:00:00.000Z', characterId: second.id };
+  const other = recordRunResult(afterEndless, otherEntry, { ...victory, won: false });
+  assert.equal(other.progress.runs, 2);
+  assert.equal(other.progress.wins, 1);
+  assert.deepEqual(other.progress.characterRuns, { [first.id]: 1, [second.id]: 1 });
+  assert.deepEqual(other.progress.legacyMs, { dragon: LEGACY_LEVEL_MS * 2, arcane: 70_000 });
+  assert.deepEqual(importSaveFromJson(exportSaveToJson(other))?.progress, other.progress);
+  assert.deepEqual(switchFaction(other, 'bando_gitanos').progress, newRunProgress());
+  store.clear();
+}
 
 {
   const old = importSaveFromJson(JSON.stringify({ gold: 920, bestiary: { boss_dragon_2030: 2 } }))!;

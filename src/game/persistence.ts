@@ -1,7 +1,8 @@
 import type { InputAction, KeyBindings } from './types';
-import type { Faction } from '../content/characters';
+import { CHARACTERS, type Faction } from '../content/characters';
 import { getRelic } from '../content/items';
 import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_ROLL_PRICE, pickGachaPet, UPGRADES, upgradeCost, type PetDraw, type PetDrawCount, type UpgradeKind } from './lobbyEconomy';
+import { LEGACY_KINDS, newRunProgress, registerRunSnapshot, type LegacyPlaytime, type RunProgress, type RunSnapshot } from './runProgress';
 
 export interface HighScore {
   score: number;
@@ -26,6 +27,7 @@ export interface SaveData {
   relics: Record<string, boolean>;
   upgrades: PermanentUpgrades;
   highScores: HighScore[];
+  progress: RunProgress;
   volume: number;
   bindings: KeyBindings;
   /** Permanently unlocked pets (id → true). */
@@ -71,6 +73,7 @@ const DEFAULT_SAVE: SaveData = {
   relics: {},
   upgrades: { permHpLevel: 0, permDamageLevel: 0 },
   highScores: [],
+  progress: newRunProgress(),
   volume: 0.7,
   sfxVolume: 0.7,
   bindings: { ...DEFAULT_BINDINGS },
@@ -120,6 +123,40 @@ function sanitizeHighScores(v: unknown): HighScore[] {
   return out.sort((a, b) => b.score - a.score).slice(0, 10);
 }
 
+function sanitizeRunProgress(input: unknown): RunProgress {
+  if (!isObj(input)) return newRunProgress();
+  const count = (value: unknown) => int(value, 0, 0, Number.MAX_SAFE_INTEGER);
+  const counts = (value: Record<string, unknown>) => ({
+    playedMs: count(value.playedMs), kills: count(value.kills), bosses: count(value.bosses), gold: count(value.gold),
+  });
+  const legacyTimes = (value: unknown): LegacyPlaytime => {
+    if (!isObj(value)) return {};
+    return Object.fromEntries(LEGACY_KINDS.flatMap(kind => {
+      const time = count(value[kind]);
+      return time > 0 ? [[kind, time]] : [];
+    }));
+  };
+  const characters = isObj(input.characterRuns) ? input.characterRuns : {};
+  const runs = count(input.runs);
+  const last = input.latest;
+  const snapshot = isObj(last) && isObj(last.snapshot) ? last.snapshot : null;
+  return {
+    ...counts(input),
+    runs,
+    wins: Math.min(runs, count(input.wins)),
+    bestCycle: count(input.bestCycle),
+    legacyMs: legacyTimes(input.legacyMs),
+    characterRuns: Object.fromEntries(CHARACTERS.flatMap(({ id }) => {
+      const played = count(characters[id]);
+      return played > 0 ? [[id, played]] : [];
+    })),
+    latest: isObj(last) && typeof last.id === 'string' && last.id && snapshot ? {
+      id: last.id,
+      snapshot: { ...counts(snapshot), cycle: count(snapshot.cycle), won: snapshot.won === true, legacyMs: legacyTimes(snapshot.legacyMs) },
+    } : null,
+  };
+}
+
 function mergeBindingsSafe(raw: unknown): KeyBindings {
   const out: KeyBindings = { ...DEFAULT_BINDINGS };
   if (!isObj(raw)) return out;
@@ -152,6 +189,7 @@ function normalizeSave(input: unknown): SaveData {
       permDashLevel: int(up.permDashLevel, 0, 0, UPGRADES.dash.cap),
     },
     highScores: sanitizeHighScores(parsed.highScores),
+    progress: sanitizeRunProgress(parsed.progress),
     volume,
     sfxVolume: num(parsed.sfxVolume, volume, 0, 1),
     bindings: mergeBindingsSafe(parsed.bindings),
@@ -238,12 +276,6 @@ export function recordKills(data: SaveData, counts: Record<string, number>): Sav
   return next;
 }
 
-export function addGold(data: SaveData, amount: number): SaveData {
-  const next = { ...data, gold: data.gold + amount };
-  writeSave(next);
-  return next;
-}
-
 export function buyUpgrade(data: SaveData, kind: UpgradeKind): SaveData | null {
   const { field, cap } = UPGRADES[kind];
   const level = data.upgrades[field] ?? 0;
@@ -255,18 +287,18 @@ export function buyUpgrade(data: SaveData, kind: UpgradeKind): SaveData | null {
   return next;
 }
 
-export function upsertHighScore(data: SaveData, entry: HighScore): SaveData {
-  const idx = data.highScores.findIndex((h) => h.date === entry.date);
-  let highScores: HighScore[];
-  if (idx !== -1) {
-    highScores = [...data.highScores];
-    highScores[idx] = entry;
-    highScores.sort((a, b) => b.score - a.score);
-    highScores = highScores.slice(0, 10);
-  } else {
-    highScores = [...data.highScores, entry].sort((a, b) => b.score - a.score).slice(0, 10);
-  }
-  const next = { ...data, highScores };
+export function recordRunResult(data: SaveData, entry: HighScore, snapshot: RunSnapshot): SaveData {
+  const { next: progress, goldDelta } = registerRunSnapshot(data.progress, entry.date, entry.characterId, snapshot);
+  const highScores = [...data.highScores];
+  const index = highScores.findIndex(score => score.date === entry.date);
+  if (index >= 0) highScores[index] = entry;
+  else highScores.push(entry);
+  highScores.sort((a, b) => b.score - a.score);
+  const next = {
+    ...data, progress, highScores: highScores.slice(0, 10),
+    gold: Math.min(Number.MAX_SAFE_INTEGER, data.gold + goldDelta),
+    highestAscension: snapshot.won ? Math.max(data.highestAscension, Math.min(data.activeAscension + 1, 9)) : data.highestAscension,
+  };
   writeSave(next);
   return next;
 }
@@ -320,6 +352,7 @@ export function switchFaction(data: SaveData, faction: Faction): SaveData {
     relics: {},
     upgrades: { permHpLevel: 0, permDamageLevel: 0 },
     highScores: [],
+    progress: newRunProgress(),
     volume: data.volume,
     sfxVolume: data.sfxVolume,
     bindings: { ...data.bindings },
