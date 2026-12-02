@@ -1,4 +1,5 @@
 import type { RangedAim } from './rangedCombat';
+import type { GroundSlam, GroundSlamImpact, GroundSlamPattern } from './groundSlam';
 
 export interface Vec2 {
   x: number;
@@ -58,6 +59,9 @@ export interface EnemyEntity {
   attackTimer: number;
   aimSeconds?: number;
   rangedAim?: RangedAim;
+  groundSlamPattern?: GroundSlamPattern;
+  groundSlam?: GroundSlam;
+  groundSlamImpact?: GroundSlamImpact;
   projectile?: { speed: number; color: string; size: number };
   explosionRadius?: number;
   hitFlash: number;

@@ -4,6 +4,7 @@ import { drawEventNpc, EVENT_NPC_DEPARTURE_DURATION, getEventNpc } from './sprit
 import { spriteAtlas } from './sprites/spriteAtlas';
 import { drawHostileShot, drawRoomDoors } from './sprites/roomDoors';
 import { drawEnemyAim } from './sprites/enemyAim';
+import { drawGroundSlamImpact, drawGroundSlamWarning } from './sprites/groundSlam';
 import { drawColossusRampart, drawColossusCounter } from './sprites/colossusResonance';
 import { drawBerserkerFury } from './sprites/berserkerResonance';
 import { drawHunterCrest, drawHunterMark } from './sprites/hunterResonance';
@@ -78,6 +79,7 @@ import { EnemyDirector, type DirectorContext } from './enemyDirector';
 import { EventDirector, EVENT_DEFS } from './eventDirector';
 import { RunDirector, type RunTelemetry } from './runDirector';
 import { advanceRangedAim, beginRangedAim, rangedStep } from './rangedCombat';
+import { beginGroundSlam, groundSlamContains, GROUND_SLAM_IMPACT_SECONDS, type GroundSlamPattern } from './groundSlam';
 import { hasCompleteLegacyBuild, trackFiredLegacy } from './achievements';
 import { LEGACY_KINDS, type RunSnapshot } from './runProgress';
 import { pickBiomeForMap, type BiomeDef } from '../content/biomes';
@@ -2921,6 +2923,8 @@ export class GameEngine {
       if ((ph.minAscensionLevel ?? 0) > this.ascensionLevel) continue;
       if (hpPct <= ph.hpThreshold && (e.currentPhase ?? 0) < i + 1) {
         e.currentPhase = i + 1;
+        e.groundSlamPattern = ph.groundSlam;
+        e.groundSlam = undefined;
         if (ph.phaseInvuln) e.phaseInvuln = ph.phaseInvuln;
         if (ph.speedMult) e.speed *= ph.speedMult;
         if (ph.damageMult) e.damage = Math.floor(e.damage * ph.damageMult);
@@ -2961,6 +2965,9 @@ export class GameEngine {
       if (e.hitFlash > 0) e.hitFlash -= dt;
       if (e.attackTimer > 0) e.attackTimer -= dt;
       if (e.phaseInvuln && e.phaseInvuln > 0) e.phaseInvuln -= dt;
+      if (e.groundSlamImpact && this.worldTime - e.groundSlamImpact.startedAt >= GROUND_SLAM_IMPACT_SECONDS) {
+        e.groundSlamImpact = undefined;
+      }
 
       if (e.isBoss) this.checkBossPhase(e);
 
@@ -2989,6 +2996,7 @@ export class GameEngine {
 
       if (this.stealth > 0 || (this.stunUntil.get(e.id) ?? 0) > this.worldTime) {
         e.rangedAim = undefined;
+        e.groundSlam = undefined;
         continue;
       }
       const dx = p.x - e.x;
@@ -2998,12 +3006,19 @@ export class GameEngine {
       const ny = dy / dist;
       const spd = e.speed * slowFactor;
 
+      const slamPattern = e.groundSlamPattern;
+      const canAim = (slamPattern || e.aiProfile === 'ranged_kiter') &&
+        targetInRoom && !!room && rectsOverlapPoint(room.bounds, e.x, e.y) &&
+        e.spawnAnim <= 0 && (e.phaseInvuln ?? 0) <= 0;
+      if (slamPattern) {
+        if (!canAim) e.groundSlam = undefined;
+        else if (this.updateGroundSlam(e, slamPattern, dist, dt)) continue;
+      }
+
       if (e.aiProfile === 'chaser') {
         e.x += nx * spd * dt;
         e.y += ny * spd * dt;
       } else if (e.aiProfile === 'ranged_kiter') {
-        const canAim = targetInRoom && !!room && rectsOverlapPoint(room.bounds, e.x, e.y) &&
-          e.spawnAnim <= 0 && (e.phaseInvuln ?? 0) <= 0;
         if (canAim && e.projectile && (e.rangedAim || (dist <= e.attackRange && e.attackTimer <= 0))) {
           this.chargeEnemyShot(e, e.projectile, dt, Math.atan2(ny, nx), dist);
         } else {
@@ -3032,7 +3047,7 @@ export class GameEngine {
         e.y += (sepDy / sepDist) * push;
       }
 
-      if (dist < e.size + 14 && e.attackTimer <= 0 && e.aiProfile === 'chaser') {
+      if (dist < e.size + 14 && e.attackTimer <= 0 && e.aiProfile === 'chaser' && !slamPattern) {
         e.attackTimer = e.attackCooldown;
         this.damagePlayer(e.damage);
       }
@@ -3044,6 +3059,27 @@ export class GameEngine {
       }
     }
     this.enemies = this.enemies.filter((e) => e.hp > 0 && !e.dead);
+  }
+
+  private updateGroundSlam(enemy: EnemyEntity, pattern: GroundSlamPattern, distance: number, dt: number) {
+    const slam = enemy.groundSlam;
+    if (!slam) {
+      if (enemy.attackTimer > 0 || distance > pattern.radius * .85) return false;
+      enemy.groundSlam = beginGroundSlam(enemy, pattern);
+      return true;
+    }
+
+    slam.remaining -= dt;
+    if (slam.remaining <= 0) {
+      const { x, y } = slam;
+      enemy.groundSlam = undefined;
+      enemy.attackTimer = slam.pattern.recovery;
+      enemy.groundSlamImpact = { x, y, radius: slam.pattern.radius, startedAt: this.worldTime };
+      this.burstJuice(x, y, '#db8e53', 18, 1.2, .22);
+      audio.play('explosion');
+      if (groundSlamContains(slam, this.player)) this.damagePlayer(enemy.damage);
+    }
+    return true;
   }
 
   private chargeEnemyShot(e: EnemyEntity, projectile: NonNullable<EnemyEntity['projectile']>, dt: number, angle: number, distance: number) {
@@ -4218,6 +4254,7 @@ export class GameEngine {
     ctx.translate(-camX, -camY);
 
     this.drawWorld(ctx);
+    this.drawGroundSlams(ctx);
     if (this.voidRift) drawVoidRift(ctx, this.voidRift.x, this.voidRift.y, this.worldTime, this.voidRift.pullSpeed > 0);
     if (this.voidDashRift) drawVoidRift(ctx, this.voidDashRift.x, this.voidDashRift.y, this.worldTime, true, true);
     if (this.voidWave) drawVoidWave(ctx, this.voidWave.x, this.voidWave.y, this.worldTime - this.voidWave.time);
@@ -4580,6 +4617,23 @@ export class GameEngine {
 
     ctx.restore();
 
+  }
+
+  private drawGroundSlams(ctx: CanvasRenderingContext2D) {
+    if (!this.enemies.some(enemy => !enemy.dead && (enemy.groundSlam || enemy.groundSlamImpact))) return;
+    const room = this.rooms.find(room => room.id === this.activeCombatRoomId);
+    if (!room) return;
+    const { x, y, w, h } = room.bounds;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+    for (const enemy of this.enemies) {
+      if (enemy.dead) continue;
+      if (enemy.groundSlam) drawGroundSlamWarning(ctx, enemy.groundSlam);
+      if (enemy.groundSlamImpact) drawGroundSlamImpact(ctx, enemy.groundSlamImpact, this.worldTime);
+    }
+    ctx.restore();
   }
 
   private drawChest(ctx: CanvasRenderingContext2D, c: ChestEntity) {

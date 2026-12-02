@@ -7,6 +7,8 @@
  * Adding a new boss requires ZERO engine changes.
  * ==================================================================== */
 
+import type { GroundSlamPattern } from '../game/groundSlam';
+
 export interface BossPhase {
   /** Activate when HP% (0..1) drops below this value. */
   hpThreshold: number;
@@ -20,6 +22,7 @@ export interface BossPhase {
   attackCooldownMult?: number;
   /** Extra projectile attributes during this phase (merged with boss base). */
   extraProjectile?: { speed?: number; color?: string; size?: number };
+  groundSlam?: GroundSlamPattern;
   /** Enemies to spawn when entering this phase (by defId). */
   adds?: Array<{ defId: string; count: number }>;
   /** Color/glow override (visual indicator of phase). */
@@ -192,12 +195,14 @@ export const BOSS_DEFS: BossDef[] = [
       {
         hpThreshold: 1.0,
         name: 'Vigilia',
-        description: 'El titán avanza lentamente, aplastando todo a su paso.',
+        description: 'El titán marca el suelo antes de golpear. Sal del círculo mientras carga el impacto.',
+        groundSlam: { radius: 120, windup: .85, recovery: 1.38 },
       },
       {
         hpThreshold: 0.50,
         name: 'Sismo',
-        description: 'El ritmo aumenta. Los ataques generan ondas expansivas.',
+        description: 'El golpe sísmico alcanza una zona mayor y se prepara más rápido.',
+        groundSlam: { radius: 160, windup: .76, recovery: 1.3 },
         speedMult: 1.25,
         damageMult: 1.15,
         attackCooldownMult: 0.85,
@@ -208,7 +213,8 @@ export const BOSS_DEFS: BossDef[] = [
       {
         hpThreshold: 0.22,
         name: 'Ruptura Tectónica',
-        description: 'Modo rabia: velocidad máxima, invoca constructos de apoyo.',
+        description: 'El titán abre grietas más amplias e invoca constructos de apoyo.',
+        groundSlam: { radius: 195, windup: .68, recovery: 1.25 },
         speedMult: 1.5,
         damageMult: 1.25,
         attackCooldownMult: 0.7,
@@ -224,7 +230,8 @@ export const BOSS_DEFS: BossDef[] = [
       {
         hpThreshold: 0.12,
         name: 'Coloso Despiadado',
-        description: 'Fase de ascensión: el titán golpea con furia renovada. Refuerzos pesados.',
+        description: 'El impacto gana alcance y llegan refuerzos pesados.',
+        groundSlam: { radius: 208, windup: .65, recovery: 1.15 },
         speedMult: 1.6,
         damageMult: 1.2,
         attackCooldownMult: 0.6,
@@ -240,7 +247,8 @@ export const BOSS_DEFS: BossDef[] = [
       {
         hpThreshold: 0.04,
         name: 'Tierra en Llamas',
-        description: 'Fase suprema de ascensión: el titán arde. Todo a la vez, sin piedad.',
+        description: 'El golpe alcanza su mayor radio y deja menos tiempo para esquivarlo.',
+        groundSlam: { radius: 225, windup: .62, recovery: 1.04 },
         speedMult: 1.8,
         damageMult: 1.3,
         attackCooldownMult: 0.5,
