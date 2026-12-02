@@ -1,5 +1,6 @@
 import type { PlasmaFanPattern, RangedAim } from './rangedCombat';
 import type { GroundSlam, GroundSlamImpact, GroundSlamPattern } from './groundSlam';
+import type { TentaclePattern, TentacleStrike } from './tentacleStrike';
 
 export interface Vec2 {
   x: number;
@@ -62,6 +63,9 @@ export interface EnemyEntity {
   aimSeconds?: number;
   rangedAim?: RangedAim;
   plasmaFan?: PlasmaFanPattern;
+  tentaclePattern?: TentaclePattern;
+  tentacleStrike?: TentacleStrike;
+  tentaclesNext?: boolean;
   groundSlamPattern?: GroundSlamPattern;
   groundSlam?: GroundSlam;
   groundSlamImpact?: GroundSlamImpact;

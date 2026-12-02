@@ -5,6 +5,7 @@ import { spriteAtlas } from './sprites/spriteAtlas';
 import { drawHostileShot, drawRoomDoors } from './sprites/roomDoors';
 import { drawEnemyAim, drawPlasmaFanAim } from './sprites/enemyAim';
 import { drawGroundSlamImpact, drawGroundSlamWarning } from './sprites/groundSlam';
+import { drawTentacleStrike } from './sprites/tentacleStrike';
 import { drawColossusRampart, drawColossusCounter } from './sprites/colossusResonance';
 import { drawBerserkerFury } from './sprites/berserkerResonance';
 import { drawHunterCrest, drawHunterMark } from './sprites/hunterResonance';
@@ -80,6 +81,7 @@ import { EventDirector, EVENT_DEFS } from './eventDirector';
 import { RunDirector, type RunTelemetry } from './runDirector';
 import { advanceRangedAim, beginRangedAim, plasmaFanAngles, rangedStep } from './rangedCombat';
 import { beginGroundSlam, groundSlamContains, GROUND_SLAM_IMPACT_SECONDS, type GroundSlamPattern } from './groundSlam';
+import { beginTentacleStrike, TENTACLE_LINGER, type TentaclePattern } from './tentacleStrike';
 import { hasCompleteLegacyBuild, trackFiredLegacy } from './achievements';
 import { LEGACY_KINDS, type RunSnapshot } from './runProgress';
 import { pickBiomeForMap, type BiomeDef } from '../content/biomes';
@@ -2925,6 +2927,9 @@ export class GameEngine {
         e.currentPhase = i + 1;
         e.plasmaFan = ph.plasmaFan;
         e.rangedAim = undefined;
+        e.tentaclePattern = ph.tentacles;
+        e.tentacleStrike = undefined;
+        e.tentaclesNext = !!ph.tentacles;
         e.groundSlamPattern = ph.groundSlam;
         e.groundSlam = undefined;
         if (ph.phaseInvuln) e.phaseInvuln = ph.phaseInvuln;
@@ -2999,6 +3004,7 @@ export class GameEngine {
       if (this.stealth > 0 || (this.stunUntil.get(e.id) ?? 0) > this.worldTime) {
         e.rangedAim = undefined;
         e.groundSlam = undefined;
+        e.tentacleStrike = undefined;
         continue;
       }
       const dx = p.x - e.x;
@@ -3009,12 +3015,21 @@ export class GameEngine {
       const spd = e.speed * slowFactor;
 
       const slamPattern = e.groundSlamPattern;
+      const tentaclePattern = e.tentaclePattern;
       const canAim = (slamPattern || e.aiProfile === 'ranged_kiter') &&
         targetInRoom && !!room && rectsOverlapPoint(room.bounds, e.x, e.y) &&
         e.spawnAnim <= 0 && (e.phaseInvuln ?? 0) <= 0;
       if (slamPattern) {
         if (!canAim) e.groundSlam = undefined;
         else if (this.updateGroundSlam(e, slamPattern, dist, dt)) continue;
+      }
+      if (tentaclePattern) {
+        if (!canAim || !room) {
+          e.tentacleStrike = undefined;
+        } else if (e.tentacleStrike || (e.tentaclesNext && e.attackTimer <= 0 && dist <= e.attackRange)) {
+          this.updateTentacleStrike(e, room.bounds, tentaclePattern, dt);
+          continue;
+        }
       }
 
       if (e.aiProfile === 'chaser') {
@@ -3084,6 +3099,34 @@ export class GameEngine {
     return true;
   }
 
+  private updateTentacleStrike(enemy: EnemyEntity, bounds: RoomBounds, pattern: TentaclePattern, dt: number) {
+    const strike = enemy.tentacleStrike;
+    if (!strike) {
+      enemy.tentacleStrike = beginTentacleStrike(this.player, bounds, pattern);
+      return;
+    }
+
+    strike.elapsed += dt;
+    while (strike.nextImpact < strike.spots.length) {
+      const spot = strike.spots[strike.nextImpact];
+      if (strike.elapsed < spot.strikesAt) break;
+      if (strike.nextImpact === 0) audio.play('explosion');
+      strike.nextImpact++;
+      this.burstJuice(spot.x, spot.y, '#67dfd7', 10, 1.1, .10);
+      if (!strike.hitPlayer && !this.player.isDashing &&
+          Math.hypot(this.player.x - spot.x, this.player.y - spot.y) <= strike.pattern.radius) {
+        strike.hitPlayer = true;
+        this.damagePlayer(enemy.damage);
+      }
+    }
+
+    if (strike.elapsed >= strike.spots[strike.spots.length - 1].strikesAt + TENTACLE_LINGER) {
+      enemy.tentacleStrike = undefined;
+      enemy.tentaclesNext = false;
+      enemy.attackTimer = strike.pattern.recovery;
+    }
+  }
+
   private chargeEnemyShot(e: EnemyEntity, projectile: NonNullable<EnemyEntity['projectile']>, dt: number, angle: number, distance: number) {
     const aim = e.rangedAim;
     const fan = e.plasmaFan;
@@ -3095,6 +3138,7 @@ export class GameEngine {
     }
     if (!advanceRangedAim(aim, dt, angle)) return;
     e.rangedAim = undefined;
+    if (e.tentaclePattern) e.tentaclesNext = true;
     e.attackTimer = fan?.recovery ?? Math.max(.12, e.attackCooldown - aim.duration);
     const muzzle = fan ? 0 : Math.min(e.size, distance * .45);
     const angles = fan ? plasmaFanAngles(aim.angle, fan) : [aim.angle];
@@ -4269,7 +4313,7 @@ export class GameEngine {
     ctx.translate(-camX, -camY);
 
     this.drawWorld(ctx);
-    this.drawGroundSlams(ctx);
+    this.drawGroundAttacks(ctx);
     if (this.voidRift) drawVoidRift(ctx, this.voidRift.x, this.voidRift.y, this.worldTime, this.voidRift.pullSpeed > 0);
     if (this.voidDashRift) drawVoidRift(ctx, this.voidDashRift.x, this.voidDashRift.y, this.worldTime, true, true);
     if (this.voidWave) drawVoidWave(ctx, this.voidWave.x, this.voidWave.y, this.worldTime - this.voidWave.time);
@@ -4649,8 +4693,8 @@ export class GameEngine {
 
   }
 
-  private drawGroundSlams(ctx: CanvasRenderingContext2D) {
-    if (!this.enemies.some(enemy => !enemy.dead && (enemy.groundSlam || enemy.groundSlamImpact))) return;
+  private drawGroundAttacks(ctx: CanvasRenderingContext2D) {
+    if (!this.enemies.some(enemy => !enemy.dead && (enemy.groundSlam || enemy.groundSlamImpact || enemy.tentacleStrike))) return;
     const room = this.rooms.find(room => room.id === this.activeCombatRoomId);
     if (!room) return;
     const { x, y, w, h } = room.bounds;
@@ -4662,6 +4706,7 @@ export class GameEngine {
       if (enemy.dead) continue;
       if (enemy.groundSlam) drawGroundSlamWarning(ctx, enemy.groundSlam);
       if (enemy.groundSlamImpact) drawGroundSlamImpact(ctx, enemy.groundSlamImpact, this.worldTime);
+      if (enemy.tentacleStrike) drawTentacleStrike(ctx, enemy.tentacleStrike);
     }
     ctx.restore();
   }

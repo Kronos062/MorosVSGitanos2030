@@ -16,6 +16,7 @@ import { CHARACTERS } from '../../src/content/characters';
 import { BOSSES, ENEMIES, getEnemy } from '../../src/content/enemies';
 import { getBossPhases } from '../../src/content/bosses';
 import { beginGroundSlam, groundSlamContains } from '../../src/game/groundSlam';
+import { beginTentacleStrike } from '../../src/game/tentacleStrike';
 import { ACHIEVEMENTS, hasCompleteLegacyBuild, trackFiredLegacy } from '../../src/game/achievements';
 import { getPet } from '../../src/content/pets';
 import { availableAncestralResonances } from '../../src/content/ancestralResonances';
@@ -28,6 +29,37 @@ import { advanceRangedAim, beginRangedAim, isRangedAimLocked, plasmaFanAngles, r
 import { SECRET_PET_ART } from '../../src/game/sprites/secretPets';
 import { blackjackPayout, blackjackResult, finishDealer, handScore, roulettePayout, shuffledDeck } from '../../src/game/casino';
 import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, PET_ROLL_PRICE, UPGRADES, upgradeCost } from '../../src/game/lobbyEconomy';
+
+{
+  const phases = getBossPhases('boss_cyber_kraken');
+  const patterns = phases.map(phase => phase.tentacles!);
+  assert.deepEqual(patterns.map(pattern => pattern.count), [2, 3, 4, 5, 6]);
+  assert.deepEqual(phases.slice(3).map(phase => phase.minAscensionLevel), [3, 6]);
+  const bounds = { x: 100, y: 200, w: 900, h: 700 };
+  for (const [index, pattern] of patterns.entries()) {
+    if (index > 0) {
+      assert.ok(pattern.radius > patterns[index - 1].radius);
+      assert.ok(pattern.windup < patterns[index - 1].windup);
+      assert.ok(pattern.interval < patterns[index - 1].interval);
+    }
+    for (const x of [100, 150, 550, 940, 1000]) {
+      for (const y of [200, 235, 550, 865, 900]) {
+        const target = { x, y };
+        const strike = beginTentacleStrike(target, bounds, pattern);
+        assert.equal(strike.spots.length, pattern.count);
+        assert.deepEqual(strike.spots[0], { x, y, strikesAt: pattern.windup });
+        target.x += 40;
+        strike.spots.forEach((spot, spotIndex) => {
+          assert.equal(spot.strikesAt, pattern.windup + spotIndex * pattern.interval);
+          assert.ok(spot.x >= 100 && spot.x <= 1000 && spot.y >= 200 && spot.y <= 900);
+          for (const prior of strike.spots.slice(0, spotIndex)) {
+            assert.ok(Math.hypot(prior.x - spot.x, prior.y - spot.y) >= pattern.radius * 2);
+          }
+        });
+      }
+    }
+  }
+}
 
 {
   const phases = getBossPhases('boss_dragon_2030');
