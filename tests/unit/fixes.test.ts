@@ -14,6 +14,8 @@ import { EventDirector, EVENT_DEFS } from '../../src/game/eventDirector';
 import { CHESTS, getChest } from '../../src/content/chests';
 import { CHARACTERS } from '../../src/content/characters';
 import { BOSSES, ENEMIES, getEnemy } from '../../src/content/enemies';
+import { getBossPhases } from '../../src/content/bosses';
+import { beginGroundSlam, groundSlamContains } from '../../src/game/groundSlam';
 import { ACHIEVEMENTS, hasCompleteLegacyBuild, trackFiredLegacy } from '../../src/game/achievements';
 import { getPet } from '../../src/content/pets';
 import { availableAncestralResonances } from '../../src/content/ancestralResonances';
@@ -26,6 +28,23 @@ import { advanceRangedAim, beginRangedAim, isRangedAimLocked, rangedStep } from 
 import { SECRET_PET_ART } from '../../src/game/sprites/secretPets';
 import { blackjackPayout, blackjackResult, finishDealer, handScore, roulettePayout, shuffledDeck } from '../../src/game/casino';
 import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, PET_ROLL_PRICE, UPGRADES, upgradeCost } from '../../src/game/lobbyEconomy';
+
+{
+  const phases = getBossPhases('boss_golem_prime');
+  const patterns = phases.map(phase => phase.groundSlam!);
+  assert.equal(patterns.length, 5);
+  assert.ok(patterns.every((pattern, i) => pattern.radius > 0 && pattern.windup > .5 && pattern.recovery > 1 &&
+    (i === 0 || (pattern.radius > patterns[i - 1].radius && pattern.windup < patterns[i - 1].windup))));
+  assert.deepEqual(phases.slice(3).map(phase => phase.minAscensionLevel), [3, 6]);
+  const boss = { x: 100, y: 180 };
+  const slam = beginGroundSlam(boss, patterns[0]);
+  boss.x = 130;
+  assert.equal(slam.x, 100);
+  assert.equal(groundSlamContains(slam, { x: 220, y: 180 }), true);
+  assert.equal(groundSlamContains(slam, { x: 221, y: 180 }), false);
+  assert.equal(groundSlamContains(slam, { x: 215, y: 230 }), false);
+  assert.ok(BOSSES.filter(boss => boss.id !== 'boss_golem_prime').every(boss => getBossPhases(boss.id).every(phase => !phase.groundSlam)));
+}
 
 {
   const sniper = getEnemy('sniper')!;
