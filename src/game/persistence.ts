@@ -1,6 +1,7 @@
 import type { InputAction, KeyBindings } from './types';
 import { CHARACTERS, type Faction } from '../content/characters';
 import { getRelic } from '../content/items';
+import { ACHIEVEMENTS, checkAchievements, type AchievementFlags } from './achievements';
 import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_ROLL_PRICE, pickGachaPet, UPGRADES, upgradeCost, type PetDraw, type PetDrawCount, type UpgradeKind } from './lobbyEconomy';
 import { LEGACY_KINDS, newRunProgress, registerRunSnapshot, type LegacyPlaytime, type RunProgress, type RunSnapshot } from './runProgress';
 
@@ -138,18 +139,24 @@ function sanitizeRunProgress(input: unknown): RunProgress {
   };
   const characters = isObj(input.characterRuns) ? input.characterRuns : {};
   const runs = count(input.runs);
+  const wins = Math.min(runs, count(input.wins));
+  const bestCycle = count(input.bestCycle);
+  const flags = isObj(input.achievements) ? input.achievements : {};
+  const achievements: AchievementFlags = {};
+  for (const { id } of ACHIEVEMENTS) if (flags[id] === true) achievements[id] = true;
   const last = input.latest;
   const snapshot = isObj(last) && isObj(last.snapshot) ? last.snapshot : null;
   return {
     ...counts(input),
     runs,
-    wins: Math.min(runs, count(input.wins)),
-    bestCycle: count(input.bestCycle),
+    wins,
+    bestCycle,
     legacyMs: legacyTimes(input.legacyMs),
     characterRuns: Object.fromEntries(CHARACTERS.flatMap(({ id }) => {
       const played = count(characters[id]);
       return played > 0 ? [[id, played]] : [];
     })),
+    achievements: checkAchievements(achievements, wins, bestCycle),
     latest: isObj(last) && typeof last.id === 'string' && last.id && snapshot ? {
       id: last.id,
       snapshot: { ...counts(snapshot), cycle: count(snapshot.cycle), won: snapshot.won === true, legacyMs: legacyTimes(snapshot.legacyMs) },

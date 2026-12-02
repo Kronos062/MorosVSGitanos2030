@@ -76,6 +76,7 @@ import { codeLabel, DEFAULT_BINDINGS, type PermanentUpgrades } from './persisten
 import { EnemyDirector, type DirectorContext } from './enemyDirector';
 import { EventDirector, EVENT_DEFS } from './eventDirector';
 import { RunDirector, type RunTelemetry } from './runDirector';
+import { hasCompleteLegacyBuild, trackFiredLegacy } from './achievements';
 import { LEGACY_KINDS, type RunSnapshot } from './runProgress';
 import { pickBiomeForMap, type BiomeDef } from '../content/biomes';
 import { getBossPhases } from '../content/bosses';
@@ -391,6 +392,8 @@ export class GameEngine {
   private legacySeconds: Partial<Record<WeaponLegacyKind, number>> = {};
   private activeLegacyWeaponId: string | null = null;
   private activeWeaponLegacy?: WeaponLegacyKind;
+  private firedLegacy: WeaponLegacyKind | false | null = null;
+  private finalBossWithCompleteBuild = false;
   private damageTakenTotal = 0;
   private healsUsed = 0;
   private bossesDefeated = 0;
@@ -1625,6 +1628,8 @@ export class GameEngine {
     this.legacySeconds = {};
     this.activeLegacyWeaponId = null;
     this.activeWeaponLegacy = undefined;
+    this.firedLegacy = null;
+    this.finalBossWithCompleteBuild = false;
     this.mapNumber = 1;
     this.cycle = 1;
     this.scoreMultBaseline = 0;
@@ -2623,6 +2628,7 @@ export class GameEngine {
 
   private fireWeapon(p: PlayerState, dx: number, dy: number) {
     const w = getWeapon(p.weaponId);
+    this.firedLegacy = trackFiredLegacy(this.firedLegacy, w.baseId);
     p.fireCooldown = 1 / (w.fireRate * Math.max(0.1, p.fireRateMult));
     if (this.characterId === 'rayo' && this.ultimateRoom === this.currentRoomId) {
       this.daggerStrike();
@@ -3272,6 +3278,11 @@ export class GameEngine {
       this.enemyDirector.onBossDefeated();
       this.runDirector.onBossDefeated(e.defId);
       this.defeatedResonanceBosses.add(e.defId);
+      if (this.mapNumber === TOTAL_MAPS && BOSSES.some(boss => boss.id === e.defId) &&
+          this.rooms.some(room => room.id === this.activeCombatRoomId && room.kind === 'boss') &&
+          hasCompleteLegacyBuild(getWeapon(this.player.weaponId).baseId, kind => this.getLegacyWeapons(kind).size, this.collectedLegacyRelics)) {
+        this.finalBossWithCompleteBuild = true;
+      }
     }
     const gain = Math.floor(e.score * this.comboMultiplier());
     this.score += gain;
@@ -4119,6 +4130,11 @@ export class GameEngine {
       gold: this.goldGross,
       cycle: this.cycle,
       won: result === 'victory',
+      milestones: {
+        completedLegacies: LEGACY_KINDS.filter(kind => this.getLegacyWeapons(kind).size >= 5),
+        monoLegacyVictory: result === 'victory' && typeof this.firedLegacy === 'string',
+        finalBossWithCompleteBuild: this.finalBossWithCompleteBuild,
+      },
       legacyMs: Object.fromEntries(LEGACY_KINDS.flatMap(kind => {
         const seconds = this.legacySeconds[kind];
         return seconds ? [[kind, Math.round(seconds * 1000)]] : [];

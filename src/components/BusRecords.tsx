@@ -2,13 +2,14 @@ import { useState } from 'react';
 import { CHARACTERS, getCharacter } from '../content/characters';
 import { WEAPON_LEGACIES } from '../content/weaponLegacies';
 import { audio } from '../game/audio';
+import { ACHIEVEMENTS } from '../game/achievements';
 import type { SaveData } from '../game/persistence';
 import { LEGACY_KINDS, LEGACY_LEVEL_MS } from '../game/runProgress';
 import { CharacterPortrait } from './CharacterPortrait';
 import { LegacyMark } from './DragonLegacy';
 import '../styles/records.css';
 
-const TABS = [['scores', 'Clasificación'], ['history', 'Historial'], ['mastery', 'Dominio']] as const;
+const TABS = [['scores', 'Clasificación'], ['history', 'Historial'], ['mastery', 'Dominio'], ['achievements', 'Logros']] as const;
 const number = new Intl.NumberFormat('es-ES');
 
 function playtime(milliseconds: number) {
@@ -21,6 +22,7 @@ function playtime(milliseconds: number) {
 export function BusRecords({ save, onClose }: { save: Pick<SaveData, 'highScores' | 'progress'>; onClose: () => void }) {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>('scores');
   const { highScores, progress } = save;
+  const unlocked = ACHIEVEMENTS.filter(({ id }) => progress.achievements[id]).length;
   const characters = CHARACTERS.map(character => ({
     character, runs: progress.characterRuns[character.id] ?? 0,
   })).filter(item => item.runs > 0).sort((a, b) => b.runs - a.runs);
@@ -92,6 +94,27 @@ export function BusRecords({ save, onClose }: { save: Pick<SaveData, 'highScores
                   <progress value={time % LEGACY_LEVEL_MS} max={LEGACY_LEVEL_MS} style={{ color: legacy.color }}
                     aria-label={`Progreso de ${legacy.name} hasta el nivel ${level + 1}`} />
                   <small>{playtime(time)} de uso</small>
+                </li>;
+              })}
+            </ul>
+          </section>
+        )}
+
+        {tab === 'achievements' && (
+          <section aria-labelledby="achievement-title">
+            <h3 className="records-subtitle" id="achievement-title">Logros · {unlocked}/{ACHIEVEMENTS.length}</h3>
+            <ul className="records-achievements">
+              {ACHIEVEMENTS.map(({ id, name, description, legacy }) => {
+                const earned = !!progress.achievements[id];
+                return <li key={id} data-earned={earned}>
+                  <span className="records-achievement-icon" aria-hidden="true">
+                    {legacy ? <LegacyMark kind={legacy} /> : <i />}
+                  </span>
+                  <div>
+                    <h4>{name}</h4>
+                    <p>{description}</p>
+                    <small>{earned ? 'Conseguido' : 'Pendiente'}</small>
+                  </div>
                 </li>;
               })}
             </ul>
