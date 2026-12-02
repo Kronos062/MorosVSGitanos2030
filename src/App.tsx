@@ -51,6 +51,7 @@ import {
   type SaveData,
 } from './game/persistence';
 import { newRunProgress } from './game/runProgress';
+import { ACHIEVEMENTS, type AchievementFlags } from './game/achievements';
 
 const emptyStats: GameStats = {
   hp: 0, maxHp: 1, shield: 0, maxShield: 0, level: 1, xp: 0, xpToNext: 55, dashPct: 1,
@@ -414,8 +415,8 @@ export default function App() {
   const [eventData, setEventData] = useState<{ instance: EventInstance; resolve: (idx: number | null) => void } | null>(null);
   const [pauseSection, setPauseSection] = useState<PauseSection>('overview');
   const [mapOrigin, setMapOrigin] = useState<'playing' | 'paused'>('playing');
-  const runStartRef = useRef<{ armory: Record<string, boolean>; bestiary: Record<string, number>; highestAscension: number; topScore: number }>({
-    armory: {}, bestiary: {}, highestAscension: 0, topScore: 0,
+  const runStartRef = useRef<{ armory: Record<string, boolean>; bestiary: Record<string, number>; highestAscension: number; topScore: number; achievements: AchievementFlags }>({
+    armory: {}, bestiary: {}, highestAscension: 0, topScore: 0, achievements: {},
   });
   const runIdRef = useRef<string | null>(null);
   const [seedInput, setSeedInput] = useState('');
@@ -622,6 +623,7 @@ export default function App() {
       bestiary: { ...save.bestiary },
       highestAscension: save.highestAscension,
       topScore: save.highScores[0]?.score ?? 0,
+      achievements: save.progress.achievements,
     };
     runIdRef.current = new Date().toISOString();
     const engine = engineRef.current;
@@ -635,7 +637,7 @@ export default function App() {
     }
     setSeedInput('');
     setEndResult(null); setSkillChoices([]); setScreen('playing');
-  }, [selectedChar, save.upgrades, save.bindings, save.equippedPet, save.activeAscension, save.assistMode, save.armory, save.bestiary, save.highestAscension, save.highScores, save.pets, seedInput]);
+  }, [selectedChar, save.upgrades, save.bindings, save.equippedPet, save.activeAscension, save.assistMode, save.armory, save.bestiary, save.highestAscension, save.highScores, save.progress.achievements, save.pets, seedInput]);
 
   const playFromMenu = () => {
     if (window.matchMedia('(hover: none) and (pointer: coarse)').matches &&
@@ -1674,11 +1676,13 @@ export default function App() {
                   }).map(({ id }) => id),
                   ascension: save.highestAscension > start.highestAscension ? save.highestAscension : null,
                   newHighScore: stats.score > start.topScore,
+                  achievements: ACHIEVEMENTS.filter(({ id }) => save.progress.achievements[id] && !start.achievements[id]),
                 };
                 const hasUnlocks =
                   runUnlocks.weapons.length > 0 ||
                   runUnlocks.bestiary.length > 0 ||
                   runUnlocks.ascension !== null ||
+                  runUnlocks.achievements.length > 0 ||
                   runUnlocks.newHighScore;
                 if (!hasUnlocks) return null;
                 return (
@@ -1688,6 +1692,9 @@ export default function App() {
                     </div>
                     {runUnlocks.newHighScore && (
                       <div style={{ fontSize: '0.85rem', color: '#39ff88', marginBottom: 6 }}>NUEVO RÉCORD DE PUNTUACIÓN</div>
+                    )}
+                    {runUnlocks.achievements.length > 0 && (
+                      <p><strong>Logros desbloqueados</strong> · {runUnlocks.achievements.map(achievement => achievement.name).join(' · ')}</p>
                     )}
                     {runUnlocks.ascension !== null && (() => {
                       const al = ASCENSION_LEVELS.find((l) => l.level === runUnlocks.ascension);

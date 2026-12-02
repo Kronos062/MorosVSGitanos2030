@@ -13,13 +13,14 @@ import { EnemyDirector, EncounterMemory } from '../../src/game/enemyDirector';
 import { EventDirector, EVENT_DEFS } from '../../src/game/eventDirector';
 import { CHESTS, getChest } from '../../src/content/chests';
 import { CHARACTERS } from '../../src/content/characters';
+import { ACHIEVEMENTS, hasCompleteLegacyBuild, trackFiredLegacy } from '../../src/game/achievements';
 import { getPet } from '../../src/content/pets';
 import { availableAncestralResonances } from '../../src/content/ancestralResonances';
 import { LEGACY_RELICS, getItem, getLegacyRelic } from '../../src/content/items';
 import { getLootTable, LootMemory, pickDirectedItem } from '../../src/game/lootDirector';
 import { pickSkillChoices, skillWeight, SKILLS } from '../../src/content/skills';
 import { buyUpgrade, changeWallet, discoverRelic, discoverWeapon, drawPet, drawPets, equipPet, exportSaveToJson, importSaveFromJson, loadSave, recordRunResult, setBinding, switchFaction, writeSave, recordKills } from '../../src/game/persistence';
-import { LEGACY_LEVEL_MS, newRunProgress, type RunSnapshot } from '../../src/game/runProgress';
+import { LEGACY_KINDS, LEGACY_LEVEL_MS, newRunProgress, type RunSnapshot } from '../../src/game/runProgress';
 import { SECRET_PET_ART } from '../../src/game/sprites/secretPets';
 import { blackjackPayout, blackjackResult, finishDealer, handScore, roulettePayout, shuffledDeck } from '../../src/game/casino';
 import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, PET_ROLL_PRICE, UPGRADES, upgradeCost } from '../../src/game/lobbyEconomy';
@@ -46,7 +47,8 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
   assert.deepEqual(
     { ...afterEndless.progress, latest: null },
     { runs: 1, wins: 1, playedMs: 450_000, kills: 31, bosses: 3, gold: 210, bestCycle: 2,
-      legacyMs: { dragon: LEGACY_LEVEL_MS, arcane: 70_000 }, characterRuns: { [first.id]: 1 }, latest: null },
+      legacyMs: { dragon: LEGACY_LEVEL_MS, arcane: 70_000 }, characterRuns: { [first.id]: 1 },
+      achievements: { first_victory: true, endless_cycle: true }, latest: null },
   );
   assert.deepEqual(recordRunResult(loadSave(), endlessEntry, ended), afterEndless);
   assert.equal(recordRunResult(loadSave(), endlessEntry, victory).gold, afterEndless.gold);
@@ -58,6 +60,47 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
   assert.deepEqual(other.progress.legacyMs, { dragon: LEGACY_LEVEL_MS * 2, arcane: 70_000 });
   assert.deepEqual(importSaveFromJson(exportSaveToJson(other))?.progress, other.progress);
   assert.deepEqual(switchFaction(other, 'bando_gitanos').progress, newRunProgress());
+  store.clear();
+}
+
+{
+  assert.equal(ACHIEVEMENTS.length, new Set(ACHIEVEMENTS.map(achievement => achievement.id)).size);
+  const firstFire = trackFiredLegacy(null, 'rattler45');
+  assert.equal(firstFire, 'dragon');
+  assert.equal(trackFiredLegacy(firstFire, 'street_sawed'), 'dragon');
+  assert.equal(trackFiredLegacy(firstFire, 'pulse_pistol'), false);
+  assert.equal(trackFiredLegacy(firstFire, 'unknown'), false);
+  assert.equal(trackFiredLegacy(false, 'rattler45'), false);
+
+  const dragonHeart = new Set(['relic_dragon_heart']);
+  const fiveDragonWeapons = (kind: string) => kind === 'dragon' ? 5 : 0;
+  assert.equal(hasCompleteLegacyBuild('rattler45', fiveDragonWeapons, dragonHeart), true);
+  assert.equal(hasCompleteLegacyBuild('pulse_pistol', fiveDragonWeapons, dragonHeart), false);
+  assert.equal(hasCompleteLegacyBuild('rattler45', () => 4, dragonHeart), false);
+  assert.equal(hasCompleteLegacyBuild('rattler45', fiveDragonWeapons, new Set(['relic_void_shard'])), false);
+
+  let save = importSaveFromJson(JSON.stringify({
+    gold: 50, progress: { runs: 4, wins: 1, bestCycle: 2, achievements: { unknown: true } },
+  }))!;
+  assert.deepEqual(save.progress.achievements, { first_victory: true, endless_cycle: true });
+  const characterId = CHARACTERS[0].id;
+  for (const [index, kind] of LEGACY_KINDS.entries()) {
+    save = recordRunResult(save, { date: `legacy-${kind}`, characterId, score: 50, wave: 1, kills: 1 }, {
+      playedMs: 2000, kills: 1, bosses: 0, gold: 0, cycle: 1, won: false, legacyMs: {},
+      milestones: { completedLegacies: [kind], monoLegacyVictory: false, finalBossWithCompleteBuild: false },
+    });
+    assert.equal(save.progress.achievements[`legacy_${kind}`], true);
+    assert.equal(!!save.progress.achievements.all_legacies, index === LEGACY_KINDS.length - 1);
+  }
+  const finalEntry = { date: 'final', characterId, score: 3000, wave: 10, kills: 99 };
+  const won: RunSnapshot = {
+    playedMs: 300_000, kills: 99, bosses: 10, gold: 70, cycle: 1, won: true, legacyMs: {},
+    milestones: { completedLegacies: ['dragon'], monoLegacyVictory: true, finalBossWithCompleteBuild: true },
+  };
+  const all = recordRunResult(save, finalEntry, won);
+  assert.equal(Object.keys(all.progress.achievements).length, ACHIEVEMENTS.length);
+  assert.deepEqual(recordRunResult(loadSave(), finalEntry, won), all);
+  assert.deepEqual(importSaveFromJson(exportSaveToJson(all))?.progress.achievements, all.progress.achievements);
   store.clear();
 }
 

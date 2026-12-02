@@ -1,4 +1,5 @@
 import { WEAPON_LEGACIES, type WeaponLegacyKind } from '../content/weaponLegacies';
+import { checkAchievements, type AchievementFlags, type RunAchievementMilestones } from './achievements';
 
 export const LEGACY_KINDS = Object.keys(WEAPON_LEGACIES) as WeaponLegacyKind[];
 export const LEGACY_LEVEL_MS = 5 * 60 * 1000;
@@ -14,6 +15,7 @@ export interface RunSnapshot {
   cycle: number;
   won: boolean;
   legacyMs: LegacyPlaytime;
+  milestones?: RunAchievementMilestones;
 }
 
 export interface RunProgress {
@@ -26,12 +28,13 @@ export interface RunProgress {
   bestCycle: number;
   legacyMs: LegacyPlaytime;
   characterRuns: Record<string, number>;
+  achievements: AchievementFlags;
   /** Only the latest run can resume into Endless. Its checkpoint prevents double awards. */
   latest: { id: string; snapshot: RunSnapshot } | null;
 }
 
 export function newRunProgress(): RunProgress {
-  return { runs: 0, wins: 0, playedMs: 0, kills: 0, bosses: 0, gold: 0, bestCycle: 0, legacyMs: {}, characterRuns: {}, latest: null };
+  return { runs: 0, wins: 0, playedMs: 0, kills: 0, bosses: 0, gold: 0, bestCycle: 0, legacyMs: {}, characterRuns: {}, achievements: {}, latest: null };
 }
 
 const delta = (current: number, previous = 0) => Math.max(0, current - previous);
@@ -49,18 +52,21 @@ export function registerRunSnapshot(progress: RunProgress, id: string, character
     legacyMs[kind] = total(legacyMs[kind] ?? 0, delta(time, checkpointLegacy[kind]));
     checkpointLegacy[kind] = time;
   }
+  const wins = total(progress.wins, wonNow ? 1 : 0);
+  const bestCycle = Math.max(progress.bestCycle, snapshot.cycle);
   const next: RunProgress = {
     runs: total(progress.runs, previous ? 0 : 1),
-    wins: total(progress.wins, wonNow ? 1 : 0),
+    wins,
     playedMs: total(progress.playedMs, delta(snapshot.playedMs, previous?.playedMs)),
     kills: total(progress.kills, delta(snapshot.kills, previous?.kills)),
     bosses: total(progress.bosses, delta(snapshot.bosses, previous?.bosses)),
     gold: total(progress.gold, goldDelta),
-    bestCycle: Math.max(progress.bestCycle, snapshot.cycle),
+    bestCycle,
     legacyMs,
     characterRuns: previous ? progress.characterRuns : {
       ...progress.characterRuns, [characterId]: total(progress.characterRuns[characterId] ?? 0, 1),
     },
+    achievements: checkAchievements(progress.achievements, wins, bestCycle, snapshot.milestones),
     latest: {
       id,
       snapshot: {

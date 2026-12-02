@@ -30,6 +30,44 @@
 .records-mastery progress::-moz-progress-bar { background: currentColor; }
 .records-footer { margin-top: 15px; }
 
+.records-achievements {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 278px), 1fr));
+  gap: 0 18px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.records-achievements > li {
+  display: grid;
+  grid-template-columns: 35px minmax(0, 1fr);
+  gap: 9px;
+  align-items: start;
+  padding: 10px 0;
+  border-bottom: 1px solid #70553f;
+}
+.records-achievements h4 { margin: 0; color: #e9d8bb; }
+.overlay .screen .records-achievements p { margin: 3px 0; line-height: 1.28; }
+.records-achievements small { color: #b7a38b; }
+.records-achievements [data-earned='true'] h4 { color: #f0cc88; }
+.records-achievements [data-earned='true'] small { color: #9bd6ae; }
+.records-achievement-icon {
+  display: grid;
+  place-items: center;
+  width: 35px;
+  height: 35px;
+  color: #c29659;
+  background: #312820;
+  border-bottom: 2px solid #8e6e4b;
+}
+.records-achievements [data-earned='false'] .records-achievement-icon { filter: grayscale(1); opacity: .7; }
+.records-achievement-icon i {
+  width: 17px;
+  height: 19px;
+  background: linear-gradient(to bottom, #f3cb83 0 52%, currentColor 52% 82%, #efcb91 82%);
+  clip-path: polygon(0 0, 100% 0, 100% 39%, 82% 39%, 82% 58%, 62% 58%, 62% 80%, 88% 80%, 88% 100%, 12% 100%, 12% 80%, 38% 80%, 38% 58%, 18% 58%, 18% 39%, 0 39%);
+}
+
 @media (max-width: 760px) {
   .overlay .screen .records-screen { padding: 7px; }
 }
