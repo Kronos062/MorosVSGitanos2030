@@ -12,11 +12,13 @@ import { runRandom } from '../../src/game/random';
 import { EnemyDirector, EncounterMemory } from '../../src/game/enemyDirector';
 import { EventDirector, EVENT_DEFS } from '../../src/game/eventDirector';
 import { CHESTS, getChest } from '../../src/content/chests';
+import { getPet } from '../../src/content/pets';
 import { availableAncestralResonances } from '../../src/content/ancestralResonances';
 import { LEGACY_RELICS, getItem, getLegacyRelic } from '../../src/content/items';
 import { getLootTable, LootMemory, pickDirectedItem } from '../../src/game/lootDirector';
 import { pickSkillChoices, skillWeight, SKILLS } from '../../src/content/skills';
-import { buyUpgrade, changeWallet, discoverWeapon, drawPet, importSaveFromJson, loadSave, setBinding, writeSave, recordKills } from '../../src/game/persistence';
+import { buyUpgrade, changeWallet, discoverWeapon, drawPet, equipPet, importSaveFromJson, loadSave, setBinding, writeSave, recordKills } from '../../src/game/persistence';
+import { SECRET_PET_ART } from '../../src/game/sprites/secretPets';
 import { blackjackPayout, blackjackResult, finishDealer, handScore, roulettePayout, shuffledDeck } from '../../src/game/casino';
 import { PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, PET_ROLL_PRICE, UPGRADES, upgradeCost } from '../../src/game/lobbyEconomy';
 
@@ -31,7 +33,28 @@ import { PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, PET_ROLL_PRICE, 
   assert.deepEqual(repeat.next.pets, fresh.next.pets);
   assert.equal(drawPet({ ...original, gold: PET_ROLL_PRICE - 1 }), null);
   assert.equal(PET_GACHA_TOTAL, 100);
-  assert.equal(new Set(PET_GACHA_POOL.flatMap(group => group.pets.map(pet => pet.id))).size, 15);
+  assert.equal(new Set(PET_GACHA_POOL.flatMap(group => group.pets.map(pet => pet.id))).size, 19);
+  const secret = PET_GACHA_POOL.find(group => group.rarity === 'secret')!;
+  assert.equal(secret.odds, 0.5);
+  assert.deepEqual(secret.pets.map(pet => pet.id), ['pet_fentanily', 'pet_al_la_chibi', 'pet_navajin', 'pet_cigalita']);
+  const drawSecret = (index: number) => {
+    const values = [0.997, (index + 0.5) / secret.pets.length];
+    return () => values.shift()!;
+  };
+  secret.pets.forEach((pet, index) => {
+    const unlock = drawPet({ ...original, pets: {} }, drawSecret(index))!;
+    assert.equal(unlock.pet, pet);
+    assert.equal(unlock.refund, 0);
+    const equipped = equipPet(loadSave(), pet.id);
+    assert.equal(loadSave().equippedPet, pet.id);
+    assert.equal(getPet(pet.id), pet);
+    const duplicate = drawPet(equipped, drawSecret(index))!;
+    assert.equal(duplicate.refund, PET_DUPLICATE_REFUND);
+    assert.equal(duplicate.next.gold, original.gold - PET_ROLL_PRICE * 2 + PET_DUPLICATE_REFUND);
+    const art = SECRET_PET_ART[pet.id];
+    assert.ok(art.rows.trim().split(/\s+/).length >= 24);
+    for (const pixel of art.rows.replace(/[.\s]/g, '')) assert.ok(art.palette[pixel]);
+  });
   assert.equal(changeWallet({ ...original, gold: 10 }, -11), null);
   for (const kind of ['hp', 'damage', 'armor', 'dash'] as const) {
     const { field, cap } = UPGRADES[kind];

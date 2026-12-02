@@ -6,6 +6,7 @@ import { PetPortrait } from './components/PetPortrait';
 import { TouchJoystick } from './components/TouchJoystick';
 import { BusLobby, type BusService } from './components/BusLobby';
 import { BusCasino } from './components/BusCasino';
+import { BusGacha } from './components/BusGacha';
 import { getLegacyRelic, LEGACY_RELICS } from './content/items';
 import { DragonMark, LegacyMark, LegacyProgress, LegacyRelic, VoidMark } from './components/DragonLegacy';
 import { DEFAULT_ULTIMATE_ENERGY_COST, getWeaponLegacyKind, WEAPON_LEGACIES } from './content/weaponLegacies';
@@ -16,7 +17,7 @@ import { ASCENSION_LEVELS } from './content/ascension';
 import { ANCESTRAL_RESONANCES } from './content/ancestralResonances';
 import { BESTIARY_LORE, getEnemy } from './content/enemies';
 import { PET_DEFS, getPet, PET_RARITY_COLORS } from './content/pets';
-import { PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, PET_ROLL_PRICE, UPGRADES, upgradeCost, type UpgradeKind } from './game/lobbyEconomy';
+import { UPGRADES, upgradeCost, type UpgradeKind } from './game/lobbyEconomy';
 import { GameEngine } from './game/engine';
 import { audio } from './game/audio';
 import { music, MENU_TRACKS } from './game/music';
@@ -397,7 +398,6 @@ export default function App() {
   const [save, setSave] = useState<SaveData>(() => loadSave());
   const economySave = useRef(save);
   economySave.current = save;
-  const [petRoll, setPetRoll] = useState<{ pet: (typeof PET_DEFS)[number]; refund: number } | null>(null);
   const mapShown = useRef(0);
   const [arrival, setArrival] = useState<{ name: string; skills: boolean } | null>(null);
   const [selectedChar, setSelectedChar] = useState('tariq');
@@ -678,11 +678,10 @@ export default function App() {
 
   const onDrawPet = () => {
     const result = drawPet(economySave.current);
-    if (!result) return;
+    if (!result) return null;
     economySave.current = result.next;
     setSave(result.next);
-    setPetRoll({ pet: result.pet, refund: result.refund });
-    audio.play('pickup');
+    return { pet: result.pet, refund: result.refund };
   };
   const onEquipPet = (petId: string | null) => {
     audio.play('button');
@@ -1163,44 +1162,7 @@ export default function App() {
 
         {screen === 'casino' && <BusCasino gold={save.gold} onWallet={onCasinoWallet} onClose={returnToBus} />}
 
-        {screen === 'gacha' && (
-          <div className="screen">
-            <div className="screen-content economy-screen">
-              <header className="economy-header">
-                <h2 className="section-title">Gacha de mascotas</h2>
-                <span className="economy-balance"><CoinMark /> {save.gold.toLocaleString()} monedas</span>
-              </header>
-              <div className="economy-actions">
-                <button className="menu-btn primary" type="button" disabled={save.gold < PET_ROLL_PRICE} onClick={onDrawPet}>
-                  Tirar · <CoinMark /> {PET_ROLL_PRICE}
-                </button>
-                <span>Repetida · devolución de {PET_DUPLICATE_REFUND} monedas</span>
-              </div>
-              {petRoll && <div className="gacha-result" aria-live="polite">
-                <PetPortrait pet={petRoll.pet} />
-                <div>
-                  <strong style={{ color: PET_RARITY_COLORS[petRoll.pet.rarity] }}>{petRoll.pet.name}</strong>
-                  <p>{petRoll.refund ? `Repetida · +${petRoll.refund} monedas` : 'Nueva mascota'}</p>
-                  <p>{petRoll.pet.ability}</p>
-                </div>
-              </div>}
-              <details className="gacha-catalog">
-                <summary>Mascotas y probabilidades por tirada</summary>
-                {PET_GACHA_POOL.map(({ rarity, label, odds, pets }) => {
-                  const chance = odds / pets.length / PET_GACHA_TOTAL;
-                  return <section key={rarity}>
-                    <h3 style={{ color: PET_RARITY_COLORS[rarity] }}>{label}</h3>
-                    <ul>{pets.map(pet => <li key={pet.id}>
-                      <PetPortrait pet={pet} /><span>{pet.name}</span>
-                      <strong>{chance.toLocaleString('es', { style: 'percent', maximumFractionDigits: 2 })}</strong>
-                    </li>)}</ul>
-                  </section>;
-                })}
-              </details>
-              <button type="button" className="menu-btn full-width" onClick={returnToBus}>Volver al autobús</button>
-            </div>
-          </div>
-        )}
+        {screen === 'gacha' && <BusGacha gold={save.gold} ownedPets={save.pets} onDraw={onDrawPet} onClose={returnToBus} />}
 
         {screen === 'pets' && (() => {
           const eqPet = save.equippedPet ? getPet(save.equippedPet) : undefined;
