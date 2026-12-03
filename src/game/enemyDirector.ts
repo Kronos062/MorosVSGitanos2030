@@ -1,5 +1,6 @@
 import {
   ENEMIES,
+  VOID_ENEMIES,
   type EnemyDef,
 } from '../content/enemies';
 import type { RunDirector } from './runDirector';
@@ -367,6 +368,12 @@ export class EnemyDirector {
     }
 
     return adds;
+  }
+
+  generateVoidWave(map: number, sanctum: boolean): EnemyDef[] {
+    const [splitter, lantern] = VOID_ENEMIES;
+    const wave = sanctum ? [splitter, lantern, splitter] : [VOID_ENEMIES[runRandom.int('encounter', VOID_ENEMIES.length)]];
+    return wave.map(enemy => this.scaleEnemy(enemy, map));
   }
 
   getIntensity(): number {

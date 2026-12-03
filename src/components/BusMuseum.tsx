@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { getBossPhases } from '../content/bosses';
 import { BOSSES } from '../content/enemies';
-import { getLegacyRelic, ITEMS, LEGACY_RELICS } from '../content/items';
+import { getLegacyRelic, ITEMS, LEGACY_RELICS, VOID_RELIC } from '../content/items';
 import { PET_DEFS, PET_RARITY_COLORS, PET_RARITY_NAMES } from '../content/pets';
 import { getWeaponLegacyKind, WEAPON_LEGACIES, type WeaponLegacyKind } from '../content/weaponLegacies';
 import { RARITY_COLORS, WEAPON_BASES } from '../content/weapons';
@@ -52,7 +52,7 @@ export function BusMuseum({ save, onArmory, onClose }: {
 
         {section === 'relics' && (
           <section aria-label="Reliquias">
-            {RELIC_GROUPS.map(({ name, entries }) => {
+            {(save.relics[VOID_RELIC.id] ? [...RELIC_GROUPS, { name: 'Secretas', entries: [VOID_RELIC] }] : RELIC_GROUPS).map(({ name, entries }) => {
               const found = entries.filter(relic => save.relics[relic.id]).length;
               return <div key={name} className="museum-group">
                 <h3>{name} <span>{found}/{entries.length}</span></h3>
