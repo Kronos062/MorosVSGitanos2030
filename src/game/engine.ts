@@ -2594,7 +2594,11 @@ export class GameEngine {
       }
     }
     if (room.kind === 'boss') {
-      this.spawnChest('chest_boss', room.bounds.x + room.bounds.w / 2, room.bounds.y + room.bounds.h / 2 - 40, room.id);
+      const bonusChest = this.runDirector.getWorldEvent()?.mods.bossBonusChest;
+      const chestX = room.bounds.x + room.bounds.w / 2;
+      const chestY = room.bounds.y + room.bounds.h / 2 - 40;
+      this.spawnChest('chest_boss', chestX - (bonusChest ? 48 : 0), chestY, room.id);
+      if (bonusChest) this.spawnChest(bonusChest, chestX + 48, chestY, room.id);
       const eq = this.directedEquipment('reward');
       this.spawnPickup(room.bounds.x + room.bounds.w / 2 - 30, room.bounds.y + room.bounds.h / 2 - 60, 'item', eq.color, 0, undefined, eq.genId);
       const isFinal = this.mapNumber >= TOTAL_MAPS;
@@ -2639,7 +2643,7 @@ export class GameEngine {
       glow: def.glow,
       shape: def.shape,
       score: def.score,
-      xp: def.xp,
+      xp: def.role === 'boss' ? def.xp * (mods?.bossXp ?? 1) : def.xp,
       aiProfile: def.aiProfile,
       attackRange: def.attackRange,
       attackCooldown: def.attackCooldown,
@@ -2652,6 +2656,7 @@ export class GameEngine {
       hitFlash: 0,
       spawnAnim: 0.4,
       isBoss: isBoss || def.tags.includes('boss'),
+      royalFury: def.role === 'boss' && mods?.bossFury ? false : undefined,
       currentPhase: 0,
       phaseInvuln: 0,
     });
@@ -2943,8 +2948,16 @@ export class GameEngine {
 
   private checkBossPhase(e: EnemyEntity): void {
     const phases = getBossPhases(e.defId);
-    if (phases.length === 0) return;
     const hpPct = e.hp / e.maxHp;
+    if (e.royalFury === false) {
+      const fury = this.runDirector.getWorldEvent()?.mods.bossFury;
+      if (fury && hpPct <= fury.hpThreshold) {
+        e.royalFury = true;
+        e.speed *= fury.speed;
+        e.damage = Math.round(e.damage * fury.damage);
+        this.burst(e.x, e.y, '#ffd687', 24);
+      }
+    }
     for (let i = phases.length - 1; i >= 0; i--) {
       const ph = phases[i];
       if ((ph.minAscensionLevel ?? 0) > this.ascensionLevel) continue;
@@ -4540,6 +4553,16 @@ export class GameEngine {
         ctx.fillRect(-bw / 2, barY, bw, 4);
         ctx.fillStyle = e.isBoss ? '#ffe14a' : '#ff2a4b';
         ctx.fillRect(-bw / 2, barY, bw * (e.hp / e.maxHp), 4);
+        if (e.royalFury !== undefined) {
+          const x = -bw / 2 - 17;
+          ctx.fillStyle = '#211614';
+          ctx.fillRect(x - 2, barY - 5, 15, 11);
+          ctx.fillStyle = e.royalFury ? '#ffd687' : '#a58552';
+          ctx.fillRect(x, barY - 1, 11, 5);
+          ctx.fillRect(x, barY - 3, 2, 2);
+          ctx.fillRect(x + 4, barY - 4, 3, 3);
+          ctx.fillRect(x + 9, barY - 3, 2, 2);
+        }
       }
       ctx.restore();
     }

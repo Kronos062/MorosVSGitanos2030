@@ -46,6 +46,7 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
   assert.equal(draw(.949, .7)?.id, 'merchant_festival');
   assert.equal(draw(.949, .99)?.id, 'ghost_fog');
   assert.equal(draw(.95)?.id, 'eclipse');
+  assert.equal(draw(.989, .99)?.id, 'royal_hunt');
   assert.equal(draw(.99), undefined);
 
   runRandom.setSeed(247);
