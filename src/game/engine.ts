@@ -30,7 +30,8 @@ import {
   getBaseWeapon,
   type GeneratedWeapon,
 } from '../content/weapons';
-import { BOSSES, getEnemy, VOID_ENEMIES, type EnemyDef } from '../content/enemies';
+import { BOSSES, getEnemy, isEliteEnemy, VOID_ENEMIES, type EnemyDef } from '../content/enemies';
+import { CHAMPION_MUTATION } from '../content/mutations';
 import { pickSkillChoices, SKILLS, type SkillDef, type SkillContext } from '../content/skills';
 import { getChest, type ChestDef } from '../content/chests';
 import { getPet, petStatBoosts, type PetDef } from '../content/pets';
@@ -2267,7 +2268,8 @@ export class GameEngine {
       ? this.enemyDirector.generateVoidWave(ctx.mapNumber, true)
       : this.enemyDirector.generateWave(ctx, this.player, dt, this.runDirector, this.currentBiome);
     if (room.voidVariant === 'corrupted') {
-      list.splice(0, 1, ...this.enemyDirector.generateVoidWave(ctx.mapNumber, false));
+      const index = list.findIndex(enemy => !enemy.champion);
+      list.splice(index < 0 ? list.length : index, index < 0 ? 0 : 1, ...this.enemyDirector.generateVoidWave(ctx.mapNumber, false));
     }
     this.enemiesToSpawn = list;
     this.spawnTimer = 0.2;
@@ -2651,7 +2653,8 @@ export class GameEngine {
     const voidCreature = VOID_ENEMIES.some(enemy => enemy.id === def.id);
     const opponent = voidCreature ? undefined : this.opposingRoster[this.nextOpponent++ % this.opposingRoster.length];
     const mods = this.runDirector.getWorldEvent()?.mods;
-    const hp = mods?.enemyHp ? Math.round(def.hp * mods.enemyHp) : def.hp;
+    const champion = def.champion ? CHAMPION_MUTATION : undefined;
+    const hp = champion || mods?.enemyHp ? Math.round(def.hp * (mods?.enemyHp ?? 1) * (champion?.hp ?? 1)) : def.hp;
     this.enemies.push({
       id: this.nextId++,
       defId: def.id,
@@ -2662,20 +2665,20 @@ export class GameEngine {
       y,
       hp,
       maxHp: hp,
-      speed: def.speed * (mods?.enemySpeed ?? 1),
-      damage: mods?.enemyDamage ? Math.round(def.damage * mods.enemyDamage) : def.damage,
-      size: def.size,
+      speed: def.speed * (mods?.enemySpeed ?? 1) * (champion?.speed ?? 1),
+      damage: champion || mods?.enemyDamage ? Math.round(def.damage * (mods?.enemyDamage ?? 1) * (champion?.damage ?? 1)) : def.damage,
+      size: def.size * (champion?.size ?? 1),
       color: def.color,
-      glow: def.glow,
+      glow: champion?.color ?? def.glow,
       shape: def.shape,
-      score: def.score,
-      xp: def.role === 'boss' ? def.xp * (mods?.bossXp ?? 1) : def.xp,
+      score: def.score * (champion?.score ?? 1),
+      xp: def.xp * (def.role === 'boss' ? mods?.bossXp ?? 1 : champion?.xp ?? 1),
       aiProfile: def.aiProfile,
       attackRange: def.attackRange,
       attackCooldown: def.attackCooldown,
       attackTimer: 0.5,
       detectionDelay: mods?.detectionDelay,
-      evadePattern: def.evadePattern,
+      evadePattern: def.evadePattern ?? (champion ? { distance: 64, cooldown: 4.5 } : undefined),
       aimSeconds: def.aimSeconds,
       projectile: def.projectile,
       explosionRadius: def.explosionRadius,
@@ -2683,6 +2686,7 @@ export class GameEngine {
       spawnAnim: 0.4,
       isBoss: isBoss || def.tags.includes('boss'),
       royalFury: def.role === 'boss' && mods?.bossFury ? false : undefined,
+      champion: def.champion,
       currentPhase: 0,
       phaseInvuln: 0,
     });
@@ -3508,9 +3512,9 @@ export class GameEngine {
     this.combo += 1;
     this.comboTimer = 3;
     this.enemyDirector.onKill();
+    const def = getEnemy(e.defId);
     if (this.hunterWeapons.size >= 4 && this.ultimateCooldown > 0) {
-      const def = getEnemy(e.defId);
-      if (def?.tags.includes('elite') || def?.role === 'miniboss') {
+      if (e.champion || def?.tags.includes('elite') || def?.role === 'miniboss') {
         this.ultimateCooldown = Math.max(0, this.ultimateCooldown - HUNTER_ULTIMATE_REFUND);
         this.burst(e.x, e.y, HUNTER_COLOR, 12);
       }
@@ -3528,7 +3532,8 @@ export class GameEngine {
     }
     const gain = Math.floor(e.score * this.comboMultiplier());
     this.score += gain;
-    const eventGold = this.runDirector.getWorldEvent()?.mods.killGold ?? 1;
+    const eventMods = this.runDirector.getWorldEvent()?.mods;
+    const eventGold = eventMods?.killGold ?? 1;
     const goldDrop = Math.max(1, Math.floor((e.score / 8) * this.petGoldMult() * this.player.goldMult * eventGold * (this.characterId === 'hechicera_lola' && this.ultimateRoom === this.currentRoomId ? 1.25 : 1)));
     this.goldEarned += goldDrop;
     this.goldGross += goldDrop;
@@ -3567,9 +3572,9 @@ export class GameEngine {
       const relic = this.directedItem('enemy_boss');
       this.spawnPickup(e.x - 20, e.y - 20, 'relic', relic.color, 0, undefined, relic.id);
     } else {
-      const def = getEnemy(e.defId);
-      const isMiniboss = def?.tags.includes('miniboss') ?? false;
-      const table = getLootTable(isMiniboss ? 'enemy_miniboss' : 'enemy_normal');
+      const eliteTable = isEliteEnemy(def) ? eventMods?.eliteLootTable : undefined;
+      const tableId = e.champion ? 'enemy_champion' : def?.tags.includes('miniboss') ? 'enemy_miniboss' : eliteTable ?? 'enemy_normal';
+      const table = getLootTable(tableId);
       const cat = rollLootCategory(table, this.runDirector);
       switch (cat) {
         case 'gold':
@@ -4568,7 +4573,7 @@ export class GameEngine {
 
     for (const e of this.enemies) {
       const scale = e.spawnAnim > 0 ? 1 - e.spawnAnim * 1.5 : 1;
-      const actorScale = e.isBoss ? 1.65 : 1;
+      const actorScale = e.isBoss ? 1.65 : e.champion ? CHAMPION_MUTATION.size : 1;
       ctx.save();
       ctx.translate(e.x, e.y);
       ctx.scale(Math.max(0.2, scale), Math.max(0.2, scale));
@@ -4628,13 +4633,22 @@ export class GameEngine {
       if ((this.hunterMarks.get(e.id) ?? 0) > this.worldTime) {
         drawHunterMark(ctx, Math.max(14, e.size + 3), this.worldTime);
       }
-      if (e.hp < e.maxHp || e.isBoss) {
+      if (e.hp < e.maxHp || e.isBoss || e.champion) {
         const bw = e.size * 2;
         const barY = enemySprite ? e.size * 0.8 - 64 * actorScale - 6 : -e.size - 12;
         ctx.fillStyle = 'rgba(0,0,0,0.6)';
         ctx.fillRect(-bw / 2, barY, bw, 4);
-        ctx.fillStyle = e.isBoss ? '#ffe14a' : '#ff2a4b';
+        ctx.fillStyle = e.isBoss || e.champion ? '#ffe14a' : '#ff2a4b';
         ctx.fillRect(-bw / 2, barY, bw * (e.hp / e.maxHp), 4);
+        if (e.champion) {
+          ctx.fillStyle = '#211614';
+          ctx.fillRect(-bw / 2 - 15, barY - 5, 13, 14);
+          ctx.fillStyle = CHAMPION_MUTATION.color;
+          ctx.fillRect(-bw / 2 - 13, barY - 1, 9, 6);
+          ctx.fillRect(-bw / 2 - 10, barY - 4, 3, 12);
+          ctx.fillStyle = '#fff4bd';
+          ctx.fillRect(-bw / 2 - 10, barY, 3, 3);
+        }
         if (e.royalFury !== undefined) {
           const x = -bw / 2 - 17;
           ctx.fillStyle = '#211614';

@@ -87,6 +87,7 @@ export interface EnemyEntity {
   spawnAnim: number;
   isBoss: boolean;
   royalFury?: boolean;
+  champion?: boolean;
   dead?: boolean;
   /** Affix-driven status effects (generic, engine-handled). */
   burnTimer?: number;

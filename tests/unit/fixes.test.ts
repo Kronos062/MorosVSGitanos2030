@@ -10,10 +10,10 @@ let quotaFull = false;
 };
 import { runRandom } from '../../src/game/random';
 import { planVoidCorruption } from '../../src/game/voidCorruption';
-import type { RoomNode } from '../../src/game/types';
+import type { PlayerState, RoomNode } from '../../src/game/types';
 import { RunDirector } from '../../src/game/runDirector';
 import { pickWorldEvent, WORLD_EVENTS } from '../../src/content/worldEvents';
-import { EnemyDirector, EncounterMemory } from '../../src/game/enemyDirector';
+import { EnemyDirector, EncounterMemory, type DirectorContext } from '../../src/game/enemyDirector';
 import { EventDirector, EVENT_DEFS } from '../../src/game/eventDirector';
 import { CHESTS, getChest } from '../../src/content/chests';
 import { CHARACTERS } from '../../src/content/characters';
@@ -27,7 +27,7 @@ import { ACHIEVEMENTS, hasCompleteLegacyBuild, trackFiredLegacy } from '../../sr
 import { getPet } from '../../src/content/pets';
 import { availableAncestralResonances } from '../../src/content/ancestralResonances';
 import { LEGACY_RELICS, getItem, getLegacyRelic } from '../../src/content/items';
-import { getLootTable, LootMemory, pickDirectedItem } from '../../src/game/lootDirector';
+import { getLootTable, LootMemory, pickDirectedItem, rollDirectedQuality, rollLootCategory } from '../../src/game/lootDirector';
 import { pickSkillChoices, skillWeight, SKILLS } from '../../src/content/skills';
 import { buyUpgrade, changeWallet, discoverRelic, discoverWeapon, drawPet, drawPets, equipPet, exportSaveToJson, importSaveFromJson, loadSave, recordRunResult, recordWorldEvent, setBinding, switchFaction, writeSave, recordKills } from '../../src/game/persistence';
 import { LEGACY_KINDS, LEGACY_LEVEL_MS, newRunProgress, type RunSnapshot } from '../../src/game/runProgress';
@@ -48,8 +48,9 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
   assert.equal(draw(.949, .7)?.id, 'merchant_festival');
   assert.equal(draw(.949, .99)?.id, 'ghost_fog');
   assert.equal(draw(.95)?.id, 'eclipse');
-  assert.equal(draw(.989, .5)?.id, 'royal_hunt');
-  assert.equal(draw(.989, .99)?.id, 'void_corruption');
+  assert.equal(draw(.989, .35)?.id, 'royal_hunt');
+  assert.equal(draw(.989, .6)?.id, 'void_corruption');
+  assert.equal(draw(.989, .99)?.id, 'ancestral_invasion');
   assert.equal(draw(.99), undefined);
 
   runRandom.setSeed(247);
@@ -76,6 +77,47 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
   director.resetRun();
   assert.equal(director.getWorldEvent(), undefined);
   assert.equal(director.getEnemyEliteWeightMult(), 1);
+}
+
+{
+  const invasion = WORLD_EVENTS.find(event => event.id === 'ancestral_invasion')!;
+  const director = new RunDirector();
+  const player = {} as PlayerState; // The wave director uses its context for player statistics.
+  const ctx: DirectorContext = {
+    mapNumber: 1, roomId: 1, roomKind: 'combat', totalRunTime: 0, roomTime: 0,
+    playerHpRatio: 1, playerShield: 0, playerLevel: 1, playerWeaponId: 'pulse_pistol',
+    weaponRarity: 'common', equippedSets: [], totalKills: 0, recentKills: 0, killRate: 0,
+    recentDamageTaken: 0, nearDeathCount: 0, gold: 0, chestsOpened: 0, bossesDefeated: 0, roomCleared: false,
+  };
+  const countChampionWaves = (mapNumber: number) => {
+    runRandom.setSeed(42);
+    const enemies = new EnemyDirector();
+    return Array.from({ length: 240 }, () => {
+      const champions = enemies.generateWave({ ...ctx, mapNumber }, player, 1 / 60, director).filter(def => def.champion);
+      assert.ok(champions.length < 2);
+      assert.ok(champions.every(def => def.role !== 'miniboss' && def.aiProfile !== 'bomber_rush'));
+      return champions.length;
+    }).reduce((sum, count) => sum + count, 0);
+  };
+  assert.equal(countChampionWaves(1), 0);
+  const ordinaryLate = countChampionWaves(10);
+  assert.ok(ordinaryLate > 0);
+  director.setWorldEvent(invasion);
+  assert.ok(countChampionWaves(1) > ordinaryLate * 2);
+  assert.ok(countChampionWaves(10) > ordinaryLate * 2);
+
+  const table = getLootTable('enemy_champion');
+  const lootContext = { mapNumber: 1, totalMaps: 10, setCounts: {}, weaponTags: [] };
+  for (let i = 0; i < 100; i++) {
+    assert.ok(['weapon', 'equipment', 'relic'].includes(rollLootCategory(table, director)));
+    assert.ok(['rare', 'epic', 'legendary'].includes(rollDirectedQuality(table, lootContext, director)));
+  }
+  assert.equal(getLootTable('unknown').id, 'enemy_normal');
+  const normal = getLootTable('enemy_normal');
+  const elite = getLootTable(invasion.mods.eliteLootTable!);
+  assert.ok((['weapon', 'equipment', 'relic'] as const).every(cat =>
+    elite.categories[cat]! > normal.categories[cat]!,
+  ));
 }
 
 {
