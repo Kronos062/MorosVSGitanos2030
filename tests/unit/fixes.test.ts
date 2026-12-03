@@ -18,6 +18,7 @@ import { getBossPhases } from '../../src/content/bosses';
 import { beginGroundSlam, groundSlamContains } from '../../src/game/groundSlam';
 import { beginTentacleStrike } from '../../src/game/tentacleStrike';
 import { beginEyeSweep, eyeSweepAngle, eyeSweepHits } from '../../src/game/eyeSweep';
+import { advanceEnemyEvade, EVADE_MOVE, EVADE_TELL, planEnemyEvade } from '../../src/game/enemyEvade';
 import { ACHIEVEMENTS, hasCompleteLegacyBuild, trackFiredLegacy } from '../../src/game/achievements';
 import { getPet } from '../../src/content/pets';
 import { availableAncestralResonances } from '../../src/content/ancestralResonances';
@@ -30,6 +31,28 @@ import { advanceRangedAim, beginRangedAim, bossVolleyAngles, isRangedAimLocked, 
 import { SECRET_PET_ART } from '../../src/game/sprites/secretPets';
 import { blackjackPayout, blackjackResult, finishDealer, handScore, roulettePayout, shuffledDeck } from '../../src/game/casino';
 import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, PET_ROLL_PRICE, UPGRADES, upgradeCost } from '../../src/game/lobbyEconomy';
+
+{
+  const agile = ENEMIES.filter(enemy => enemy.evadePattern);
+  assert.deepEqual(agile.map(enemy => enemy.id), ['assassin', 'cyber_hound', 'warp_stalker']);
+  const profile = agile[0].evadePattern!;
+  const room = { x: 0, y: 0, w: 600, h: 400 };
+  const player = { x: 100, y: 200 };
+  const enemy = { id: 2, x: 250, y: 200, size: 12 };
+  const shot = { owner: 'player' as const, x: 100, y: 200, vx: 600, vy: 0, life: .9, size: 4, pierced: new Set<number>() };
+  const evade = planEnemyEvade(enemy, player, [shot], room, profile)!;
+  assert.equal(evade.dy, profile.distance);
+  assert.equal(advanceEnemyEvade(evade, EVADE_TELL).y, 0);
+  const moving = advanceEnemyEvade(evade, EVADE_MOVE / 2);
+  assert.ok(moving.y > 0 && moving.y < profile.distance);
+  assert.ok(Math.abs(moving.y + advanceEnemyEvade(evade, EVADE_MOVE).y - profile.distance) < 1e-8);
+  assert.equal(planEnemyEvade({ ...enemy, y: 373 }, player, [{ ...shot, y: 373 }], room, profile)?.dy, -profile.distance);
+  assert.equal(planEnemyEvade(enemy, player, [{ ...shot, y: 250 }], room, profile), undefined);
+  assert.equal(planEnemyEvade(enemy, player, [{ ...shot, vx: -600 }], room, profile), undefined);
+  assert.equal(planEnemyEvade(enemy, player, [{ ...shot, life: .2 }], room, profile), undefined);
+  assert.equal(planEnemyEvade(enemy, player, [{ ...shot, owner: 'enemy' }], room, profile), undefined);
+  assert.equal(planEnemyEvade(enemy, player, [{ ...shot, pierced: new Set([enemy.id]) }], room, profile), undefined);
+}
 
 {
   const phases = getBossPhases('boss_ojo_zoco');

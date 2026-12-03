@@ -7,6 +7,7 @@ import { drawEnemyAim, drawSpreadAim } from './sprites/enemyAim';
 import { drawGroundSlamImpact, drawGroundSlamWarning } from './sprites/groundSlam';
 import { drawTentacleStrike } from './sprites/tentacleStrike';
 import { drawEyeSweep } from './sprites/eyeSweep';
+import { drawEnemyEvade } from './sprites/enemyEvade';
 import { drawColossusRampart, drawColossusCounter } from './sprites/colossusResonance';
 import { drawBerserkerFury } from './sprites/berserkerResonance';
 import { drawHunterCrest, drawHunterMark } from './sprites/hunterResonance';
@@ -84,6 +85,7 @@ import { advanceRangedAim, beginRangedAim, bossVolleyAngles, rangedStep } from '
 import { beginGroundSlam, groundSlamContains, GROUND_SLAM_IMPACT_SECONDS, type GroundSlamPattern } from './groundSlam';
 import { beginTentacleStrike, TENTACLE_LINGER, type TentaclePattern } from './tentacleStrike';
 import { beginEyeSweep, eyeSweepHits, type EyeSweepPattern } from './eyeSweep';
+import { advanceEnemyEvade, EVADE_TOTAL, planEnemyEvade } from './enemyEvade';
 import { hasCompleteLegacyBuild, trackFiredLegacy } from './achievements';
 import { LEGACY_KINDS, type RunSnapshot } from './runProgress';
 import { pickBiomeForMap, type BiomeDef } from '../content/biomes';
@@ -2624,6 +2626,7 @@ export class GameEngine {
       attackRange: def.attackRange,
       attackCooldown: def.attackCooldown,
       attackTimer: 0.5,
+      evadePattern: def.evadePattern,
       aimSeconds: def.aimSeconds,
       projectile: def.projectile,
       explosionRadius: def.explosionRadius,
@@ -2978,6 +2981,7 @@ export class GameEngine {
       if (e.spawnAnim > 0) e.spawnAnim -= dt;
       if (e.hitFlash > 0) e.hitFlash -= dt;
       if (e.attackTimer > 0) e.attackTimer -= dt;
+      if (e.evadeCooldown && e.evadeCooldown > 0) e.evadeCooldown -= dt;
       if (e.phaseInvuln && e.phaseInvuln > 0) e.phaseInvuln -= dt;
       if (e.groundSlamImpact && this.worldTime - e.groundSlamImpact.startedAt >= GROUND_SLAM_IMPACT_SECONDS) {
         e.groundSlamImpact = undefined;
@@ -3013,7 +3017,14 @@ export class GameEngine {
         e.groundSlam = undefined;
         e.tentacleStrike = undefined;
         e.eyeSweep = undefined;
+        e.evade = undefined;
         continue;
+      }
+      if (e.evadePattern && room && targetInRoom && e.spawnAnim <= 0 && slowFactor === 1 &&
+          rectsOverlapPoint(room.bounds, e.x, e.y, -e.size)) {
+        if (this.updateEnemyEvade(e, room.bounds, dt)) continue;
+      } else {
+        e.evade = undefined;
       }
       const dx = p.x - e.x;
       const dy = p.y - e.y;
@@ -3112,6 +3123,23 @@ export class GameEngine {
       audio.play('explosion');
       if (groundSlamContains(slam, this.player)) this.damagePlayer(enemy.damage);
     }
+    return true;
+  }
+
+  private updateEnemyEvade(enemy: EnemyEntity, bounds: RoomBounds, dt: number) {
+    if (enemy.evade) {
+      const step = advanceEnemyEvade(enemy.evade, dt);
+      enemy.x = Math.max(bounds.x + enemy.size, Math.min(bounds.x + bounds.w - enemy.size, enemy.x + step.x));
+      enemy.y = Math.max(bounds.y + enemy.size, Math.min(bounds.y + bounds.h - enemy.size, enemy.y + step.y));
+      if (enemy.evade.elapsed >= EVADE_TOTAL) enemy.evade = undefined;
+      return true;
+    }
+
+    if (!enemy.evadePattern || (enemy.evadeCooldown ?? 0) > 0) return false;
+    const evade = planEnemyEvade(enemy, this.player, this.projectiles, bounds, enemy.evadePattern);
+    if (!evade) return false;
+    enemy.evade = evade;
+    enemy.evadeCooldown = enemy.evadePattern.cooldown;
     return true;
   }
 
@@ -4457,6 +4485,7 @@ export class GameEngine {
           drawEnemyAim(ctx, e.rangedAim, e.size, e.projectile.color);
         }
       }
+      if (e.evade) drawEnemyEvade(ctx, e.evade, e.color);
       {
         const baseOff = e.id * 0.37;
         const count = e.size >= 30 ? 3 : 1;
