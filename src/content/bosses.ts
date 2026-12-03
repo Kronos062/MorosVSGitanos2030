@@ -8,7 +8,7 @@
  * ==================================================================== */
 
 import type { GroundSlamPattern } from '../game/groundSlam';
-import type { PlasmaFanPattern } from '../game/rangedCombat';
+import type { NeonBeatPattern, PlasmaFanPattern } from '../game/rangedCombat';
 import type { TentaclePattern } from '../game/tentacleStrike';
 
 export interface BossPhase {
@@ -26,6 +26,7 @@ export interface BossPhase {
   extraProjectile?: { speed?: number; color?: string; size?: number };
   groundSlam?: GroundSlamPattern;
   plasmaFan?: PlasmaFanPattern;
+  neonBeat?: NeonBeatPattern;
   tentacles?: TentaclePattern;
   /** Enemies to spawn when entering this phase (by defId). */
   adds?: Array<{ defId: string; count: number }>;
@@ -282,15 +283,15 @@ export const BOSS_DEFS: BossDef[] = [
       {
         hpThreshold: 1.0,
         name: 'Compás Inicial',
-        description: 'El duende marca el ritmo con disparos rápidos de plasma rosa.',
-        attackCooldownMult: 0.95,
+        description: 'Marca seis trayectorias alrededor del duende. El siguiente pulso apunta a los huecos del anterior.',
+        neonBeat: { rays: 6, windup: .72, recovery: .92 },
       },
       {
         hpThreshold: 0.55,
         name: 'Zapateado Eléctrico',
-        description: 'Acelera su danza. Cadencia y velocidad aumentan, proyectiles más grandes.',
+        description: 'El zapateado se abre en ocho trayectorias con proyectiles más grandes.',
+        neonBeat: { rays: 8, windup: .65, recovery: .85 },
         speedMult: 1.25,
-        attackCooldownMult: 0.75,
         extraProjectile: { speed: 1.15, size: 1.3 },
         colorOverride: '#b04dff',
         glowOverride: '#ff2bd6',
@@ -299,8 +300,8 @@ export const BOSS_DEFS: BossDef[] = [
       {
         hpThreshold: 0.2,
         name: 'Trance del Duende',
-        description: 'Invoca cánidos y orbes. La pista se llena de peligro.',
-        attackCooldownMult: 0.65,
+        description: 'Diez trayectorias por pulso. Invoca cánidos y orbes.',
+        neonBeat: { rays: 10, windup: .60, recovery: .8 },
         damageMult: 1.15,
         adds: [
           { defId: 'cyber_hound', count: 3 },
@@ -314,10 +315,10 @@ export const BOSS_DEFS: BossDef[] = [
       {
         hpThreshold: 0.12,
         name: 'Quejío Tóxico',
-        description: 'Fase de ascensión: veneno y fuego. Invoca engendros biotóxicos.',
+        description: 'Acorta el aviso entre pulsos e invoca engendros biotóxicos.',
+        neonBeat: { rays: 10, windup: .56, recovery: .76 },
         speedMult: 1.35,
         damageMult: 1.2,
-        attackCooldownMult: 0.6,
         adds: [
           { defId: 'bio_fiend', count: 2 },
           { defId: 'warp_stalker', count: 1 },
@@ -330,10 +331,10 @@ export const BOSS_DEFS: BossDef[] = [
       {
         hpThreshold: 0.04,
         name: 'Fin de Fiesta',
-        description: 'Fase suprema: el duende enloquece. Todo al máximo.',
+        description: 'El zapateado alcanza doce trayectorias y acelera el compás.',
+        neonBeat: { rays: 12, windup: .53, recovery: .71 },
         speedMult: 1.5,
         damageMult: 1.3,
-        attackCooldownMult: 0.5,
         adds: [
           { defId: 'assassin', count: 2 },
           { defId: 'plasma_sentry', count: 2 },
