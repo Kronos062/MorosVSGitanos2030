@@ -114,6 +114,7 @@
   },
   {
     "id": "assassin",
+    "evadePattern": { "distance": 84, "cooldown": 3.2 },
     "type": "enemies",
     "name": "Asesino Neón",
     "hp": 35,
@@ -170,6 +171,7 @@
   },
   {
     "id": "cyber_hound",
+    "evadePattern": { "distance": 68, "cooldown": 3.8 },
     "type": "enemies",
     "name": "Ciber Cánido",
     "hp": 28,
@@ -228,6 +230,7 @@
   },
   {
     "id": "warp_stalker",
+    "evadePattern": { "distance": 76, "cooldown": 3.5 },
     "type": "enemies",
     "name": "Acechador del Vacío",
     "hp": 38,

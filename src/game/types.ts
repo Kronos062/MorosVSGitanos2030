@@ -2,6 +2,7 @@ import type { NeonBeatPattern, PlasmaFanPattern, RangedAim } from './rangedComba
 import type { GroundSlam, GroundSlamImpact, GroundSlamPattern } from './groundSlam';
 import type { TentaclePattern, TentacleStrike } from './tentacleStrike';
 import type { EyeSweep, EyeSweepPattern } from './eyeSweep';
+import type { EnemyEvade, EvadePattern } from './enemyEvade';
 
 export interface Vec2 {
   x: number;
@@ -61,6 +62,9 @@ export interface EnemyEntity {
   attackRange: number;
   attackCooldown: number;
   attackTimer: number;
+  evadePattern?: EvadePattern;
+  evadeCooldown?: number;
+  evade?: EnemyEvade;
   aimSeconds?: number;
   rangedAim?: RangedAim;
   plasmaFan?: PlasmaFanPattern;
