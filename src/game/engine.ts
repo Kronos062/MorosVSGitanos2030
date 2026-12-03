@@ -8,6 +8,7 @@ import { drawGroundSlamImpact, drawGroundSlamWarning } from './sprites/groundSla
 import { drawTentacleStrike } from './sprites/tentacleStrike';
 import { drawEyeSweep } from './sprites/eyeSweep';
 import { drawEnemyEvade } from './sprites/enemyEvade';
+import { drawGhostFog } from './sprites/ghostFog';
 import { drawColossusRampart, drawColossusCounter } from './sprites/colossusResonance';
 import { drawBerserkerFury } from './sprites/berserkerResonance';
 import { drawHunterCrest, drawHunterMark } from './sprites/hunterResonance';
@@ -2643,6 +2644,7 @@ export class GameEngine {
       attackRange: def.attackRange,
       attackCooldown: def.attackCooldown,
       attackTimer: 0.5,
+      detectionDelay: mods?.detectionDelay,
       evadePattern: def.evadePattern,
       aimSeconds: def.aimSeconds,
       projectile: def.projectile,
@@ -2996,6 +2998,7 @@ export class GameEngine {
     const targetInRoom = !!room && !this.inCorridor && rectsOverlapPoint(room.bounds, p.x, p.y);
     for (const e of this.enemies) {
       if (e.dead) continue;
+      const spawnTime = Math.max(0, e.spawnAnim);
       if (e.spawnAnim > 0) e.spawnAnim -= dt;
       if (e.hitFlash > 0) e.hitFlash -= dt;
       if (e.attackTimer > 0) e.attackTimer -= dt;
@@ -3037,6 +3040,10 @@ export class GameEngine {
         e.eyeSweep = undefined;
         e.evade = undefined;
         continue;
+      }
+      if (e.detectionDelay && e.detectionDelay > 0) {
+        if (targetInRoom) e.detectionDelay = Math.max(0, e.detectionDelay - Math.max(0, dt - spawnTime));
+        if (e.detectionDelay > 0) continue;
       }
       if (e.evadePattern && room && targetInRoom && e.spawnAnim <= 0 && slowFactor === 1 &&
           rectsOverlapPoint(room.bounds, e.x, e.y, -e.size)) {
@@ -4535,6 +4542,10 @@ export class GameEngine {
         ctx.fillRect(-bw / 2, barY, bw * (e.hp / e.maxHp), 4);
       }
       ctx.restore();
+    }
+
+    if (event?.visionRadius) {
+      drawGhostFog(ctx, this.player, { x: camX, y: camY, w, h }, event.visionRadius, event.tint);
     }
 
     for (const pr of this.projectiles) {
