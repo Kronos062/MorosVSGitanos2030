@@ -25,6 +25,7 @@ export interface WorldEventMods {
   voidCorruption?: { portalChance: number };
   championWaveChance?: number;
   eliteLootTable?: string;
+  grandHunt?: { intermission: number; victoryGoldBonus: number };
 }
 
 export interface WorldEventDef {

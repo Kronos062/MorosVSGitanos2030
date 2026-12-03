@@ -219,6 +219,7 @@ export class GameEngine {
   private roomCombatActive = false;
   private roomWave = 0;
   private roomWaveTotal = COMBAT_WAVES;
+  private previousRoomBossId?: string;
   private inCorridor = false;
   private keys = new Set<string>();
   private pressedKeys = new Set<string>();
@@ -374,6 +375,8 @@ export class GameEngine {
   private goldEarned = 0;
   /** Oro ganado acumulado en la partida (no baja al gastar en mercaderes). Es el que se premia al acabar. */
   private goldGross = 0;
+  private goldCycleBaseline = 0;
+  private victoryGoldBonus = 0;
   private mapNumber = 1;
   private cycle = 1;
   /** Puntuación ya multiplicada por Ascensión/Endless en finales anteriores (el multiplicador solo afecta a lo ganado después). */
@@ -671,6 +674,7 @@ export class GameEngine {
     const w = getWeapon(this.player.weaponId);
     const boss = this.enemies.find((e) => e.isBoss && !e.dead);
     const room = this.rooms.find((r) => r.id === this.currentRoomId);
+    const showBossSequence = room?.kind === 'boss' && this.roomCombatActive && this.roomWaveTotal > 1;
     const cleared = this.rooms.filter((r) => r.status === 'cleared').length;
     const cp = this.closestPickup;
     const voidPortal = this.visibleVoidGate();
@@ -697,8 +701,16 @@ export class GameEngine {
       boss: boss ? (() => {
         const phases = getBossPhases(boss.defId);
         const idx = Math.max(0, (boss.currentPhase ?? 1) - 1);
-        return { name: boss.name, hp: boss.hp, maxHp: boss.maxHp, phase: phases[idx]?.name };
+        const name = showBossSequence ? getEnemy(boss.defId)?.name ?? boss.name : boss.name;
+        return { name, hp: boss.hp, maxHp: boss.maxHp, phase: phases[idx]?.name };
       })() : null,
+      bossSequence: showBossSequence ? {
+        current: this.roomWave,
+        total: this.roomWaveTotal,
+        nextIn: this.roomWave > 1 && this.enemiesToSpawn[0]?.role === 'boss'
+          ? Math.ceil(this.spawnTimer)
+          : undefined,
+      } : undefined,
       weaponPrompt: cp?.kind === 'weapon'
         ? { name: this.weaponPickupLabel(cp.weaponId), color: cp.color }
         : null,
@@ -724,6 +736,7 @@ export class GameEngine {
       ended: this.ended,
       goldEarned: this.goldEarned,
       goldGross: this.goldGross,
+      victoryGoldBonus: this.victoryGoldBonus,
       currentRoomLabel: this.inCorridor
         ? 'Pasillo'
         : room?.label
@@ -1695,6 +1708,8 @@ export class GameEngine {
     this.bossesDefeated = 0;
     this.goldEarned = getAscensionLevel(this.ascensionLevel).startingGoldBonus;
     this.goldGross = this.goldEarned;
+    this.goldCycleBaseline = this.goldGross;
+    this.victoryGoldBonus = 0;
     this.pendingSkills = null;
     this.pendingItemPickup = null;
     this.pendingPickupChoice = false;
@@ -1714,6 +1729,7 @@ export class GameEngine {
     if (this.ended !== 'victory') return;
     this.cycle += 1;
     this.mapNumber = 1;
+    this.victoryGoldBonus = 0;
     this.ended = null;
     this.pendingItemPickup = null;
     this.pendingPickupChoice = false;
@@ -2168,11 +2184,10 @@ export class GameEngine {
     }
     if (room.kind === 'boss') {
       this.roomCombatActive = true;
-      this.roomWaveTotal = 1;
-      this.roomWave = 1;
+      this.roomWaveTotal = this.runDirector.getWorldEvent()?.mods.grandHunt ? 2 : 1;
+      this.previousRoomBossId = undefined;
       this.wave = room.id;
-      audio.play('wave_start');
-      this.queueBossEnemies(room);
+      this.startNextWave(room);
       return;
     }
     this.roomCombatActive = true;
@@ -2185,7 +2200,15 @@ export class GameEngine {
   private startNextWave(room: RoomNode) {
     this.roomWave += 1;
     audio.play('wave_start');
-    this.queueCombatWave(room, this.roomWave);
+    if (room.kind === 'boss') {
+      if (this.roomWave > 1) {
+        this.projectiles = this.projectiles.filter(projectile => projectile.owner !== 'enemy');
+        this.lootVacuum = true;
+      }
+      this.queueBossEnemies(room);
+    } else {
+      this.queueCombatWave(room, this.roomWave);
+    }
   }
 
   private buildDirectorContext(): DirectorContext {
@@ -2229,17 +2252,18 @@ export class GameEngine {
   }
 
   private queueBossEnemies(room: RoomNode) {
-    const bossPool = BOSSES.map((b) => ({
+    const bossPool = BOSSES.filter(boss => boss.id !== this.previousRoomBossId).map((b) => ({
       boss: b,
       weight: this.currentBiome?.bossWeights?.[b.id] ?? 1,
     }));
     const totalW = bossPool.reduce((s, x) => s + x.weight, 0);
     let r = runRandom.next('encounter') * totalW;
-    let chosenBoss = BOSSES[Math.min(2, Math.floor(room.id / 2)) % BOSSES.length];
+    let chosenBoss = bossPool[Math.min(2, Math.floor(room.id / 2)) % bossPool.length].boss;
     for (const item of bossPool) {
       r -= item.weight;
       if (r <= 0) { chosenBoss = item.boss; break; }
     }
+    this.previousRoomBossId = chosenBoss.id;
 
     const ctx = this.buildDirectorContext();
     const adds = this.enemyDirector.generateBossAdds(chosenBoss.id, ctx.mapNumber, this.currentBiome, this.runDirector);
@@ -2254,7 +2278,8 @@ export class GameEngine {
       ...adds,
     ];
     this.enemiesToSpawn = list;
-    this.spawnTimer = 0.15;
+    const intermission = this.runDirector.getWorldEvent()?.mods.grandHunt?.intermission;
+    this.spawnTimer = this.roomWave > 1 ? intermission ?? 0.15 : 0.15;
   }
 
   private queueCombatWave(room: RoomNode, _waveNum: number) {
@@ -2300,7 +2325,7 @@ export class GameEngine {
         }
 
         if (this.enemies.length === 0 && this.enemiesToSpawn.length === 0) {
-          if ((room.kind === 'combat' || room.kind === 'event') && this.roomWave < this.roomWaveTotal) {
+          if (this.roomWave < this.roomWaveTotal) {
             this.startNextWave(room);
           } else {
             this.clearRoom(room);
@@ -2621,9 +2646,10 @@ export class GameEngine {
       }
     }
     if (room.kind === 'boss') {
-      const bonusChest = this.runDirector.getWorldEvent()?.mods.bossBonusChest;
+      const mods = this.runDirector.getWorldEvent()?.mods;
+      const bonusChest = mods?.bossBonusChest;
       const chestX = room.bounds.x + room.bounds.w / 2;
-      const chestY = room.bounds.y + room.bounds.h / 2 - 40;
+      const chestY = room.bounds.y + room.bounds.h / 2 - (mods?.grandHunt ? 104 : 40);
       this.spawnChest('chest_boss', chestX - (bonusChest ? 48 : 0), chestY, room.id);
       if (bonusChest) this.spawnChest(bonusChest, chestX + 48, chestY, room.id);
       const eq = this.directedEquipment('reward');
@@ -3524,7 +3550,7 @@ export class GameEngine {
       this.enemyDirector.onBossDefeated();
       this.runDirector.onBossDefeated(e.defId);
       this.defeatedResonanceBosses.add(e.defId);
-      if (this.mapNumber === TOTAL_MAPS && BOSSES.some(boss => boss.id === e.defId) &&
+      if (this.mapNumber === TOTAL_MAPS && this.roomWave >= this.roomWaveTotal && BOSSES.some(boss => boss.id === e.defId) &&
           this.rooms.some(room => room.id === this.activeCombatRoomId && room.kind === 'boss') &&
           hasCompleteLegacyBuild(getWeapon(this.player.weaponId).baseId, kind => this.getLegacyWeapons(kind).size, this.collectedLegacyRelics)) {
         this.finalBossWithCompleteBuild = true;
@@ -4424,6 +4450,11 @@ export class GameEngine {
     const gainedSinceLastEnd = this.score - this.scoreMultBaseline;
     this.score = this.scoreMultBaseline + Math.round(gainedSinceLastEnd * scoreMult);
     this.scoreMultBaseline = this.score;
+    const bonusRate = result === 'victory' ? this.runDirector.getWorldEvent()?.mods.grandHunt?.victoryGoldBonus ?? 0 : 0;
+    this.victoryGoldBonus = Math.floor(Math.max(0, this.goldGross - this.goldCycleBaseline) * bonusRate);
+    this.goldGross += this.victoryGoldBonus;
+    this.goldEarned += this.victoryGoldBonus;
+    this.goldCycleBaseline = this.goldGross;
     if (!silent) audio.play(result === 'victory' ? 'levelup' : 'death');
     const stats = this.getStats();
     const snapshot: RunSnapshot = {
