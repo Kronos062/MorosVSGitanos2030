@@ -3,6 +3,7 @@ export type RandomStream =
   | 'loot'
   | 'encounter'
   | 'event'
+  | 'worldEvent'
   | 'combat'
   | 'choice'
   | 'visual';

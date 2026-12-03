@@ -169,11 +169,12 @@ export function rollDirectedQuality(
   table: LootTableDef,
   ctx: BuildContext,
   runDirector?: RunDirector,
+  weapon = false,
 ): Rarity {
   const curve = mapCurve(ctx.mapNumber, ctx.totalMaps);
   const pool = RARITIES.map((rarity) => {
     if (rarity === 'legendary' && !table.allowLegendary) return { rarity, weight: 0 };
-    const runMult = runDirector ? runDirector.getLootQualityWeightMult(rarity, table.id) : 1;
+    const runMult = runDirector ? runDirector.getLootQualityWeightMult(rarity, table.id, weapon) : 1;
     const w =
       BASE_QUALITY_WEIGHT[rarity] *
       curve[rarity] *
@@ -228,7 +229,7 @@ export function pickDirectedWeapon(
     if (r <= 0) { chosen = p.base; break; }
   }
 
-  const quality = rollDirectedQuality(table, ctx, runDirector);
+  const quality = rollDirectedQuality(table, ctx, runDirector, true);
 
   let affixId: string | null = null;
   if (runRandom.next('loot') < (AFFIX_CHANCE[quality] ?? 0)) {

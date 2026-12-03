@@ -90,6 +90,7 @@ import { hasCompleteLegacyBuild, trackFiredLegacy } from './achievements';
 import { LEGACY_KINDS, type RunSnapshot } from './runProgress';
 import { pickBiomeForMap, type BiomeDef } from '../content/biomes';
 import { getBossPhases } from '../content/bosses';
+import { pickWorldEvent } from '../content/worldEvents';
 import { getAscensionLevel } from '../content/ascension';
 import { createRunSeed, runRandom } from './random';
 
@@ -730,6 +731,7 @@ export class GameEngine {
       biomeName: worldPres.name ?? this.currentBiome?.name ?? 'Distrito Neón',
       biomeIcon: worldPres.icon ?? this.currentBiome?.icon ?? '🏙️',
       biomeColor: this.currentBiome?.theme?.wallColor ?? '#00f0ff',
+      worldEvent: this.runDirector.getWorldEvent(),
       minimap: this.buildMinimap(),
       build: this.getBuildStats(),
     };
@@ -1660,6 +1662,7 @@ export class GameEngine {
     this.eventDirector.resetRun();
     this.runDirector.resetRun();
     this.runDirector.setAscensionLevel(this.ascensionLevel);
+    this.runDirector.setWorldEvent(pickWorldEvent(() => runRandom.next('worldEvent')));
     this.acquiredSkills = [];
     this.score = 0;
     this.kills = 0;
@@ -1837,7 +1840,8 @@ export class GameEngine {
     this.colossusGuardCooldown = Math.max(0, this.colossusGuardCooldown - dt);
     this.stealth = Math.max(0,this.stealth-dt);
     const energyRegen = this.arcaneWeapons.size >= 3 ? ARCANE_ENERGY_REGEN : .25;
-    this.energy = Math.min(getCharacter(this.characterId).energy, this.energy + dt * (energyRegen + this.player.energyRegenBonus));
+    const energyMult = this.runDirector.getWorldEvent()?.mods.energyRegen ?? 1;
+    this.energy = Math.min(getCharacter(this.characterId).energy, this.energy + dt * (energyRegen + this.player.energyRegenBonus) * energyMult);
     if (this.isPressed('ultimate')) this.activateUltimate();
     if (this.isPressed('swapWeapon')) this.swapWeapon();
     this.playedSeconds += dt;
@@ -2566,7 +2570,9 @@ export class GameEngine {
     this.roomCombatActive = false;
     audio.play('levelup');
     if (room.kind === 'combat') {
-      this.spawnChest('chest_street', room.bounds.x + room.bounds.w / 2, room.bounds.y + room.bounds.h / 2, room.id);
+      const upgradeChance = this.runDirector.getWorldEvent()?.mods.rareChestChance;
+      const chestId = upgradeChance && runRandom.next('worldEvent') < upgradeChance ? 'chest_armory' : 'chest_street';
+      this.spawnChest(chestId, room.bounds.x + room.bounds.w / 2, room.bounds.y + room.bounds.h / 2, room.id);
       if (runRandom.next('loot') < 0.3) {
         const eq = this.directedEquipment('reward');
         this.spawnPickup(room.bounds.x + room.bounds.w / 2 + 30, room.bounds.y + room.bounds.h / 2 - 20, 'item', eq.color, 0, undefined, eq.genId);
@@ -2604,6 +2610,8 @@ export class GameEngine {
     }
 
     const opponent = this.opposingRoster[this.nextOpponent++ % this.opposingRoster.length];
+    const mods = this.runDirector.getWorldEvent()?.mods;
+    const hp = mods?.enemyHp ? Math.round(def.hp * mods.enemyHp) : def.hp;
     this.enemies.push({
       id: this.nextId++,
       defId: def.id,
@@ -2612,10 +2620,10 @@ export class GameEngine {
       name: opponent.name,
       x,
       y,
-      hp: def.hp,
-      maxHp: def.hp,
-      speed: def.speed,
-      damage: def.damage,
+      hp,
+      maxHp: hp,
+      speed: def.speed * (mods?.enemySpeed ?? 1),
+      damage: mods?.enemyDamage ? Math.round(def.damage * mods.enemyDamage) : def.damage,
       size: def.size,
       color: def.color,
       glow: def.glow,
@@ -2703,7 +2711,8 @@ export class GameEngine {
     const count = w.count + p.countBonus;
     const ancestralDamage = this.ancestralResonance?.evolution.arcane?.echoDamageMult ?? ARCANE_ECHO_DAMAGE_MULT;
     const echoDamage = arcaneEcho === 'ancestral' ? ancestralDamage : arcaneEcho ? ARCANE_ECHO_DAMAGE_MULT : 1;
-    const damageMult = this.attackDamageMult() * echoDamage;
+    const arcaneBonus = isArcaneWeapon(w.baseId) ? this.runDirector.getWorldEvent()?.mods.arcaneDamage ?? 1 : 1;
+    const damageMult = this.attackDamageMult() * echoDamage * arcaneBonus;
     const offset = arcaneEcho ? 8 : 0;
     const originX = p.x - Math.sin(baseAngle) * offset;
     const originY = p.y + Math.cos(baseAngle) * offset;
@@ -4379,6 +4388,14 @@ export class GameEngine {
     ctx.translate(-camX, -camY);
 
     this.drawWorld(ctx);
+    const event = this.runDirector.getWorldEvent();
+    if (event) {
+      ctx.save();
+      ctx.globalAlpha = event.tintAlpha;
+      ctx.fillStyle = event.tint;
+      ctx.fillRect(camX, camY, w, h);
+      ctx.restore();
+    }
     this.drawGroundAttacks(ctx);
     if (this.voidRift) drawVoidRift(ctx, this.voidRift.x, this.voidRift.y, this.worldTime, this.voidRift.pullSpeed > 0);
     if (this.voidDashRift) drawVoidRift(ctx, this.voidDashRift.x, this.voidDashRift.y, this.worldTime, true, true);

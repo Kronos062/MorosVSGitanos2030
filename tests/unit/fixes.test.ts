@@ -9,6 +9,8 @@ let quotaFull = false;
   removeItem: (k: string) => { store.delete(k); },
 };
 import { runRandom } from '../../src/game/random';
+import { RunDirector } from '../../src/game/runDirector';
+import { pickWorldEvent, WORLD_EVENTS } from '../../src/content/worldEvents';
 import { EnemyDirector, EncounterMemory } from '../../src/game/enemyDirector';
 import { EventDirector, EVENT_DEFS } from '../../src/game/eventDirector';
 import { CHESTS, getChest } from '../../src/content/chests';
@@ -31,6 +33,43 @@ import { advanceRangedAim, beginRangedAim, bossVolleyAngles, isRangedAimLocked, 
 import { SECRET_PET_ART } from '../../src/game/sprites/secretPets';
 import { blackjackPayout, blackjackResult, finishDealer, handScore, roulettePayout, shuffledDeck } from '../../src/game/casino';
 import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, PET_ROLL_PRICE, UPGRADES, upgradeCost } from '../../src/game/lobbyEconomy';
+
+{
+  const draw = (rarity: number, entry = 0) => {
+    const values = [rarity, entry];
+    return pickWorldEvent(() => values.shift()!);
+  };
+  assert.equal(draw(.749), undefined);
+  assert.equal(draw(.75)?.id, 'blood_moon');
+  assert.equal(draw(.949, .75)?.id, 'arcane_storm');
+  assert.equal(draw(.95)?.id, 'eclipse');
+  assert.equal(draw(.99), undefined);
+
+  runRandom.setSeed(247);
+  const ordinaryLoot = runRandom.next('loot');
+  runRandom.setSeed(247);
+  const selected = pickWorldEvent(() => runRandom.next('worldEvent'));
+  assert.equal(runRandom.next('loot'), ordinaryLoot);
+  runRandom.setSeed(247);
+  assert.equal(pickWorldEvent(() => runRandom.next('worldEvent'))?.id, selected?.id);
+
+  const director = new RunDirector();
+  director.setAscensionLevel(0);
+  const [bloodMoon, arcaneStorm, eclipse] = WORLD_EVENTS;
+  director.setWorldEvent(bloodMoon);
+  director.onNextMap();
+  assert.equal(director.getWorldEvent(), bloodMoon);
+  assert.equal(director.getEnemyEliteWeightMult(), 1.35);
+  director.setWorldEvent(arcaneStorm);
+  assert.equal(director.getLootCategoryWeightMult('relic', 'enemy_normal'), 1.4);
+  assert.equal(director.getLootCategoryWeightMult('heal', 'enemy_normal'), 1);
+  director.setWorldEvent(eclipse);
+  assert.equal(director.getLootQualityWeightMult('legendary', 'enemy_boss', true), 1.45);
+  assert.equal(director.getLootQualityWeightMult('legendary', 'enemy_boss'), 1);
+  director.resetRun();
+  assert.equal(director.getWorldEvent(), undefined);
+  assert.equal(director.getEnemyEliteWeightMult(), 1);
+}
 
 {
   const agile = ENEMIES.filter(enemy => enemy.evadePattern);
