@@ -41,8 +41,9 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
   };
   assert.equal(draw(.749), undefined);
   assert.equal(draw(.75)?.id, 'blood_moon');
-  assert.equal(draw(.949, .5)?.id, 'arcane_storm');
-  assert.equal(draw(.949, .99)?.id, 'solar_blessing');
+  assert.equal(draw(.949, .3)?.id, 'arcane_storm');
+  assert.equal(draw(.949, .6)?.id, 'solar_blessing');
+  assert.equal(draw(.949, .99)?.id, 'merchant_festival');
   assert.equal(draw(.95)?.id, 'eclipse');
   assert.equal(draw(.99), undefined);
 
@@ -70,6 +71,32 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
   director.resetRun();
   assert.equal(director.getWorldEvent(), undefined);
   assert.equal(director.getEnemyEliteWeightMult(), 1);
+}
+
+{
+  const festival = WORLD_EVENTS.find(event => event.id === 'merchant_festival')!;
+  const director = new RunDirector();
+  const merchant = EVENT_DEFS.find(event => event.type === 'merchant')!;
+  const shrine = EVENT_DEFS.find(event => event.type === 'shrine')!;
+  assert.equal(new EventDirector().pickEvent(1, () => .6, director), shrine.id);
+  director.setWorldEvent(festival);
+  assert.equal(director.getEventWeightMult(merchant, []), 2.3);
+  assert.equal(director.getEventWeightMult(shrine, []), 1);
+  assert.equal(new EventDirector().pickEvent(1, () => .6, director), merchant.id);
+
+  const eventDirector = new EventDirector();
+  const ctx = {
+    mapNumber: 2,
+    directedWeapon: () => ({ name: 'Arma', genId: 'w', baseId: 'pulse_pistol', color: '#aaa' }),
+    directedEquipment: () => ({ name: 'Equipo', genId: 'eq', color: '#fff' }),
+  };
+  const normal = eventDirector.generateInstance(merchant.id, ctx, () => .5).options!;
+  const discounted = eventDirector.generateInstance(merchant.id, { ...ctx, merchantPriceMult: festival.mods.merchantPrices }, () => .5).options!;
+  assert.deepEqual(normal.map(option => option.costGold), [190, 150, 60]);
+  assert.deepEqual(discounted.map(option => option.costGold), [143, 113, 45]);
+  discounted.forEach(option => assert.ok(option.actions.some(action => action.kind === 'lose_gold' && action.value === option.costGold)));
+  const mystery = eventDirector.generateInstance('mystery_roulette', { ...ctx, merchantPriceMult: .75 }, () => .5);
+  assert.ok(mystery.options?.some(option => option.costGold === 60));
 }
 
 {

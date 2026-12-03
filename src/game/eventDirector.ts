@@ -39,6 +39,7 @@ export const EVENT_DEFS: EventDef[] = [
 
 export interface EventGenCtx {
   mapNumber: number;
+  merchantPriceMult?: number;
   directedWeapon: (tableId: string) => any;
   directedEquipment: (tableId: string) => any;
 }
@@ -95,9 +96,11 @@ export class EventDirector {
   }
 
   pickEvent(map: number, rng: () => number, runDirector?: RunDirector, buildTags: string[] = [], biome?: BiomeDef): string | null {
+    const merchantLimit = runDirector?.getWorldEvent()?.mods.merchantRunLimit;
     const available = EVENT_DEFS.filter(e => {
       if (map < e.minMap || map > e.maxMap) return false;
-      if ((this.runCounts.get(e.id) ?? 0) >= e.maxPerRun) return false;
+      const runLimit = e.type === 'merchant' && merchantLimit !== undefined ? merchantLimit : e.maxPerRun;
+      if ((this.runCounts.get(e.id) ?? 0) >= runLimit) return false;
       if ((this.mapCounts.get(e.id) ?? 0) >= e.maxPerMap) return false;
       if (e.type === this.typeHistory[this.typeHistory.length - 1]) return false; // Prevent consecutive same types
       return true;
@@ -159,8 +162,10 @@ export class EventDirector {
     if (def.type === 'merchant') {
       const w1 = ctx.directedWeapon('reward');
       const w2 = ctx.directedEquipment('reward');
-      const cost1 = 150 + ctx.mapNumber * 20;
-      const cost2 = 120 + ctx.mapNumber * 15;
+      const price = (base: number) => Math.max(1, Math.round(base * (ctx.merchantPriceMult ?? 1)));
+      const cost1 = price(150 + ctx.mapNumber * 20);
+      const cost2 = price(120 + ctx.mapNumber * 15);
+      const healCost = price(60);
       
       return {
         ...def,
@@ -174,8 +179,8 @@ export class EventDirector {
             actions: [{ kind: 'lose_gold', value: cost2 }, { kind: 'drop_equipment', equipGenId: w2.genId, color: w2.color }]
           },
           {
-            label: 'Comprar Curación', description: 'Restaura 50 HP', color: '#39ff88', costGold: 60,
-            actions: [{ kind: 'lose_gold', value: 60 }, { kind: 'heal', value: 50 }]
+            label: 'Comprar Curación', description: 'Restaura 50 HP', color: '#39ff88', costGold: healCost,
+            actions: [{ kind: 'lose_gold', value: healCost }, { kind: 'heal', value: 50 }]
           }
         ]
       };

@@ -2113,6 +2113,7 @@ export class GameEngine {
         evId,
         {
           mapNumber: this.mapNumber,
+          merchantPriceMult: this.runDirector.getWorldEvent()?.mods.merchantPrices,
           directedWeapon: (t) => this.directedWeapon(t),
           directedEquipment: (t) => this.directedEquipment(t),
         },
@@ -2575,9 +2576,12 @@ export class GameEngine {
       if (mods?.roomHeal && this.player.hp > 0) {
         this.player.hp = Math.min(this.player.maxHp, this.player.hp + Math.round(this.player.maxHp * mods.roomHeal));
       }
-      const upgradeChance = mods?.rareChestChance;
-      const chestId = upgradeChance && runRandom.next('worldEvent') < upgradeChance ? 'chest_armory' : 'chest_street';
-      this.spawnChest(chestId, room.bounds.x + room.bounds.w / 2, room.bounds.y + room.bounds.h / 2, room.id);
+      const chestChance = mods?.combatChestChance ?? 1;
+      if (chestChance === 1 || runRandom.next('worldEvent') < chestChance) {
+        const upgradeChance = mods?.rareChestChance;
+        const chestId = upgradeChance && runRandom.next('worldEvent') < upgradeChance ? 'chest_armory' : 'chest_street';
+        this.spawnChest(chestId, room.bounds.x + room.bounds.w / 2, room.bounds.y + room.bounds.h / 2, room.id);
+      }
       if (runRandom.next('loot') < 0.3) {
         const eq = this.directedEquipment('reward');
         this.spawnPickup(room.bounds.x + room.bounds.w / 2 + 30, room.bounds.y + room.bounds.h / 2 - 20, 'item', eq.color, 0, undefined, eq.genId);

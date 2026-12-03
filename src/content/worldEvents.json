@@ -42,5 +42,16 @@
     "tint": "#c29250",
     "tintAlpha": 0.13,
     "mods": { "roomHeal": 0.04, "combatWaveSize": 0.8, "killGold": 0.8 }
+  },
+  {
+    "id": "merchant_festival",
+    "rarity": "common",
+    "name": "Festival del Comerciante",
+    "description": "Kronos aparece más a menudo y cobra un 25 % menos por sus productos. Hay menos cofres al limpiar salas de combate.",
+    "reward": "Descuento en armas, equipamiento y curación de Kronos.",
+    "color": "#f8d08b",
+    "tint": "#a65b3b",
+    "tintAlpha": 0.12,
+    "mods": { "merchantWeight": 2.3, "merchantRunLimit": 8, "merchantPrices": 0.75, "combatChestChance": 0.75 }
   }
 ]

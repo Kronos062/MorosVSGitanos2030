@@ -13,6 +13,10 @@ export interface WorldEventMods {
   roomHeal?: number;
   combatWaveSize?: number;
   killGold?: number;
+  merchantWeight?: number;
+  merchantRunLimit?: number;
+  merchantPrices?: number;
+  combatChestChance?: number;
 }
 
 export interface WorldEventDef {
