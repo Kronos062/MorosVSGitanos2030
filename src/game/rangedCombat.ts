@@ -1,4 +1,4 @@
-import type { RoomBounds, Vec2 } from './types';
+import type { EnemyEntity, RoomBounds, Vec2 } from './types';
 
 export interface RangedAim {
   angle: number;
@@ -13,10 +13,28 @@ export interface PlasmaFanPattern {
   recovery: number;
 }
 
+export interface NeonBeatPattern {
+  rays: number;
+  windup: number;
+  recovery: number;
+}
+
+export function neonBeatAngles(pattern: NeonBeatPattern, offbeat: boolean) {
+  const step = Math.PI * 2 / pattern.rays;
+  const offset = offbeat ? step / 2 : 0;
+  return Array.from({ length: pattern.rays }, (_, index) => offset + index * step);
+}
+
 export function plasmaFanAngles(angle: number, pattern: PlasmaFanPattern) {
   const center = (pattern.pellets - 1) / 2;
   const step = pattern.spread / Math.max(1, pattern.pellets - 1);
   return Array.from({ length: pattern.pellets }, (_, i) => angle + (i - center) * step);
+}
+
+export function bossVolleyAngles(enemy: Pick<EnemyEntity, 'neonBeat' | 'neonOffbeat' | 'plasmaFan'>, angle: number) {
+  if (enemy.neonBeat) return neonBeatAngles(enemy.neonBeat, enemy.neonOffbeat === true);
+  if (enemy.plasmaFan) return plasmaFanAngles(angle, enemy.plasmaFan);
+  return [angle];
 }
 
 export function beginRangedAim(angle: number, attackCooldown: number, aimSeconds = .3): RangedAim {

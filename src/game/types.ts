@@ -1,4 +1,4 @@
-import type { PlasmaFanPattern, RangedAim } from './rangedCombat';
+import type { NeonBeatPattern, PlasmaFanPattern, RangedAim } from './rangedCombat';
 import type { GroundSlam, GroundSlamImpact, GroundSlamPattern } from './groundSlam';
 import type { TentaclePattern, TentacleStrike } from './tentacleStrike';
 
@@ -63,6 +63,8 @@ export interface EnemyEntity {
   aimSeconds?: number;
   rangedAim?: RangedAim;
   plasmaFan?: PlasmaFanPattern;
+  neonBeat?: NeonBeatPattern;
+  neonOffbeat?: boolean;
   tentaclePattern?: TentaclePattern;
   tentacleStrike?: TentacleStrike;
   tentaclesNext?: boolean;

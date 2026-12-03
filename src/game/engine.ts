@@ -3,7 +3,7 @@ import { drawPetSprite } from './sprites/petSprites';
 import { drawEventNpc, EVENT_NPC_DEPARTURE_DURATION, getEventNpc } from './sprites/eventNpcs';
 import { spriteAtlas } from './sprites/spriteAtlas';
 import { drawHostileShot, drawRoomDoors } from './sprites/roomDoors';
-import { drawEnemyAim, drawPlasmaFanAim } from './sprites/enemyAim';
+import { drawEnemyAim, drawSpreadAim } from './sprites/enemyAim';
 import { drawGroundSlamImpact, drawGroundSlamWarning } from './sprites/groundSlam';
 import { drawTentacleStrike } from './sprites/tentacleStrike';
 import { drawColossusRampart, drawColossusCounter } from './sprites/colossusResonance';
@@ -79,7 +79,7 @@ import { codeLabel, DEFAULT_BINDINGS, type PermanentUpgrades } from './persisten
 import { EnemyDirector, type DirectorContext } from './enemyDirector';
 import { EventDirector, EVENT_DEFS } from './eventDirector';
 import { RunDirector, type RunTelemetry } from './runDirector';
-import { advanceRangedAim, beginRangedAim, plasmaFanAngles, rangedStep } from './rangedCombat';
+import { advanceRangedAim, beginRangedAim, bossVolleyAngles, rangedStep } from './rangedCombat';
 import { beginGroundSlam, groundSlamContains, GROUND_SLAM_IMPACT_SECONDS, type GroundSlamPattern } from './groundSlam';
 import { beginTentacleStrike, TENTACLE_LINGER, type TentaclePattern } from './tentacleStrike';
 import { hasCompleteLegacyBuild, trackFiredLegacy } from './achievements';
@@ -2926,6 +2926,8 @@ export class GameEngine {
       if (hpPct <= ph.hpThreshold && (e.currentPhase ?? 0) < i + 1) {
         e.currentPhase = i + 1;
         e.plasmaFan = ph.plasmaFan;
+        e.neonBeat = ph.neonBeat;
+        e.neonOffbeat = false;
         e.rangedAim = undefined;
         e.tentaclePattern = ph.tentacles;
         e.tentacleStrike = undefined;
@@ -3129,20 +3131,21 @@ export class GameEngine {
 
   private chargeEnemyShot(e: EnemyEntity, projectile: NonNullable<EnemyEntity['projectile']>, dt: number, angle: number, distance: number) {
     const aim = e.rangedAim;
-    const fan = e.plasmaFan;
+    const pattern = e.neonBeat ?? e.plasmaFan;
     if (!aim) {
-      e.rangedAim = fan
-        ? { angle, remaining: fan.windup, duration: fan.windup }
+      e.rangedAim = pattern
+        ? { angle, remaining: pattern.windup, duration: pattern.windup }
         : beginRangedAim(angle, e.attackCooldown, e.aimSeconds);
       return;
     }
     if (!advanceRangedAim(aim, dt, angle)) return;
     e.rangedAim = undefined;
     if (e.tentaclePattern) e.tentaclesNext = true;
-    e.attackTimer = fan?.recovery ?? Math.max(.12, e.attackCooldown - aim.duration);
-    const muzzle = fan ? 0 : Math.min(e.size, distance * .45);
-    const angles = fan ? plasmaFanAngles(aim.angle, fan) : [aim.angle];
-    const enemyVolley = fan ? { hitPlayer: false } : undefined;
+    e.attackTimer = pattern?.recovery ?? Math.max(.12, e.attackCooldown - aim.duration);
+    const muzzle = pattern ? 0 : Math.min(e.size, distance * .45);
+    const angles = bossVolleyAngles(e, aim.angle);
+    if (e.neonBeat) e.neonOffbeat = !e.neonOffbeat;
+    const enemyVolley = pattern ? { hitPlayer: false } : undefined;
     for (const heading of angles) {
       const nx = Math.cos(heading);
       const ny = Math.sin(heading);
@@ -3157,13 +3160,14 @@ export class GameEngine {
         size: projectile.size,
         pierce: 0,
         pierced: new Set(),
-        life: fan ? e.attackRange / projectile.speed : 3,
+        life: pattern ? e.attackRange / projectile.speed : 3,
         owner: 'enemy',
         enemyVolley,
       });
     }
-    const flashOffset = fan ? e.size : muzzle;
-    this.muzzleFlash(e.x + Math.cos(aim.angle) * flashOffset, e.y + Math.sin(aim.angle) * flashOffset, aim.angle, projectile.color);
+    const flashOffset = pattern ? e.size : muzzle;
+    const flashAngle = e.neonBeat ? angles[0] : aim.angle;
+    this.muzzleFlash(e.x + Math.cos(flashAngle) * flashOffset, e.y + Math.sin(flashAngle) * flashOffset, flashAngle, projectile.color);
   }
 
   private explodeEnemy(e: EnemyEntity) {
@@ -4404,7 +4408,7 @@ export class GameEngine {
         ctx.shadowBlur = 0;
       }
       if (e.rangedAim && e.projectile) {
-        if (e.plasmaFan) {
+        if (e.plasmaFan || e.neonBeat) {
           const room = this.rooms.find(room => room.id === this.activeCombatRoomId);
           if (room) {
             const { x, y, w, h } = room.bounds;
@@ -4412,7 +4416,7 @@ export class GameEngine {
             ctx.beginPath();
             ctx.rect(x - e.x, y - e.y, w, h);
             ctx.clip();
-            drawPlasmaFanAim(ctx, e.rangedAim, e.size, e.attackRange, e.plasmaFan);
+            drawSpreadAim(ctx, e.rangedAim, e.size, e.attackRange, bossVolleyAngles(e, e.rangedAim.angle), !!e.neonBeat);
             ctx.restore();
           }
         } else {

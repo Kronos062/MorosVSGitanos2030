@@ -25,10 +25,23 @@ import { getLootTable, LootMemory, pickDirectedItem } from '../../src/game/lootD
 import { pickSkillChoices, skillWeight, SKILLS } from '../../src/content/skills';
 import { buyUpgrade, changeWallet, discoverRelic, discoverWeapon, drawPet, drawPets, equipPet, exportSaveToJson, importSaveFromJson, loadSave, recordRunResult, setBinding, switchFaction, writeSave, recordKills } from '../../src/game/persistence';
 import { LEGACY_KINDS, LEGACY_LEVEL_MS, newRunProgress, type RunSnapshot } from '../../src/game/runProgress';
-import { advanceRangedAim, beginRangedAim, isRangedAimLocked, plasmaFanAngles, rangedStep } from '../../src/game/rangedCombat';
+import { advanceRangedAim, beginRangedAim, bossVolleyAngles, isRangedAimLocked, neonBeatAngles, plasmaFanAngles, rangedStep } from '../../src/game/rangedCombat';
 import { SECRET_PET_ART } from '../../src/game/sprites/secretPets';
 import { blackjackPayout, blackjackResult, finishDealer, handScore, roulettePayout, shuffledDeck } from '../../src/game/casino';
 import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, PET_ROLL_PRICE, UPGRADES, upgradeCost } from '../../src/game/lobbyEconomy';
+
+{
+  const phases = getBossPhases('boss_duende_neon');
+  assert.deepEqual(phases.map(phase => phase.neonBeat?.rays), [6, 8, 10, 10, 12]);
+  for (const { neonBeat } of phases) {
+    const pattern = neonBeat!;
+    const straight = neonBeatAngles(pattern, false);
+    const offset = bossVolleyAngles({ neonBeat: pattern, neonOffbeat: true }, .8);
+    assert.equal(straight.length, pattern.rays);
+    assert.equal(offset.length, pattern.rays);
+    assert.ok(offset.every((angle, index) => Math.abs(angle - straight[index] - Math.PI / pattern.rays) < 1e-10));
+  }
+}
 
 {
   const phases = getBossPhases('boss_cyber_kraken');
