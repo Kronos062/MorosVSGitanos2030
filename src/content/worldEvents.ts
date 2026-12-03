@@ -19,6 +19,9 @@ export interface WorldEventMods {
   combatChestChance?: number;
   detectionDelay?: number;
   mysteryWeight?: number;
+  bossFury?: { hpThreshold: number; speed: number; damage: number };
+  bossXp?: number;
+  bossBonusChest?: string;
 }
 
 export interface WorldEventDef {

@@ -65,5 +65,20 @@
     "tintAlpha": 0.08,
     "visionRadius": 220,
     "mods": { "detectionDelay": 0.75, "mysteryWeight": 2.4 }
+  },
+  {
+    "id": "royal_hunt",
+    "rarity": "rare",
+    "name": "Cacería Real",
+    "description": "Al llegar a la mitad de vida, los jefes ganan un 20 % de velocidad y un 25 % de daño. Cada jefe da un 50 % más de experiencia y dos cofres.",
+    "reward": "Un cofre de jefe y otro de armería, más experiencia al derrotar al jefe.",
+    "color": "#ffd687",
+    "tint": "#6a451f",
+    "tintAlpha": 0.13,
+    "mods": {
+      "bossFury": { "hpThreshold": 0.5, "speed": 1.2, "damage": 1.25 },
+      "bossXp": 1.5,
+      "bossBonusChest": "chest_armory"
+    }
   }
 ]
