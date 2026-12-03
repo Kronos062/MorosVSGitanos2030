@@ -31,6 +31,18 @@ export const LOOT_TABLES: LootTableDef[] = [
     allowLegendary: false,
   },
   {
+    id: 'enemy_ancestral_elite',
+    categories: { gold: 48, heal: 8, shield: 6, weapon: 14, equipment: 14, relic: 12, nothing: 4 },
+    qualityBias: { common: 0.55, uncommon: 1.1, rare: 1.5, epic: 0.65, legendary: 0 },
+    allowLegendary: false,
+  },
+  {
+    id: 'enemy_champion', legacyRelicChance: .15,
+    categories: { weapon: 40, equipment: 40, relic: 20 },
+    qualityBias: { common: 0, uncommon: 0, rare: 1.8, epic: 1, legendary: 0.3 },
+    allowLegendary: true,
+  },
+  {
     id: 'enemy_miniboss', legacyRelicChance: .10,
     categories: { gold: 40, heal: 15, shield: 10, weapon: 18, equipment: 15, relic: 8, nothing: 2 },
     qualityBias: { common: 0.6, uncommon: 1, rare: 1.2, epic: 0.8, legendary: 0.15 },
@@ -186,6 +198,7 @@ export function rollDirectedQuality(
   if (total <= 0) return 'common';
   let r = runRandom.next('loot') * total;
   for (const q of pool) {
+    if (q.weight === 0) continue;
     r -= q.weight;
     if (r <= 0) return q.rarity;
   }

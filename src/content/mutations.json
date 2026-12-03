@@ -52,14 +52,15 @@
     "type": "mutations",
     "name": "Campeón",
     "rarity": "legendary",
-    "description": "+150% vida, +60% daño, +20% tamaño. Deja loot legendario.",
+    "description": "+150% vida, +60% daño, +20% tamaño y +15% velocidad. Deja botín raro o superior.",
     "mods": [
       { "stat": "hp", "op": "mul", "value": 2.50 },
       { "stat": "damage", "op": "mul", "value": 1.60 },
       { "stat": "size", "op": "mul", "value": 1.20 },
+      { "stat": "speed", "op": "mul", "value": 1.15 },
       { "stat": "score", "op": "mul", "value": 3.0 },
       { "stat": "xp", "op": "mul", "value": 3.0 },
-      { "stat": "lootTier", "op": "set", "value": "legendary" }
+      { "stat": "lootTier", "op": "set", "value": "rare" }
     ],
     "visual": { "colorTint": "#ffe14a", "sizeScale": 1.2, "aura": true }
   }

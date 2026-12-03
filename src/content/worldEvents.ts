@@ -23,6 +23,8 @@ export interface WorldEventMods {
   bossXp?: number;
   bossBonusChest?: string;
   voidCorruption?: { portalChance: number };
+  championWaveChance?: number;
+  eliteLootTable?: string;
 }
 
 export interface WorldEventDef {

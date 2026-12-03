@@ -1,5 +1,6 @@
 import {
   ENEMIES,
+  isEliteEnemy,
   VOID_ENEMIES,
   type EnemyDef,
 } from '../content/enemies';
@@ -353,6 +354,19 @@ export class EnemyDirector {
     const wave = count < enemies.length
       ? Array.from({ length: count }, (_, index) => enemies[Math.floor((index + .5) * enemies.length / count)])
       : enemies;
+    if (ctx.roomKind === 'combat') {
+      const chance = runDirector?.getWorldEvent()?.mods.championWaveChance ??
+        (map >= 7 ? Math.min(.12, .04 + (map - 7) * .02) : 0);
+      if (chance > 0 && runRandom.next('champion') < chance) {
+        const eligible = wave.filter(enemy => !enemy.tags.includes('boss') && !enemy.tags.includes('miniboss') && enemy.aiProfile !== 'bomber_rush');
+        const elites = eligible.filter(isEliteEnemy);
+        const candidates = elites.length ? elites : eligible;
+        if (candidates.length) {
+          const chosen = candidates[runRandom.int('champion', candidates.length)];
+          wave[wave.indexOf(chosen)] = { ...chosen, champion: true };
+        }
+      }
+    }
     for (const enemy of wave) this.memory.rememberEnemy(enemy.id);
     return wave;
   }

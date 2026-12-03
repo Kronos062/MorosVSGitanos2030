@@ -27,6 +27,12 @@ export interface EnemyDef {
   cost: number;
   /** Director metadata: tactical role for composition templates. */
   role: 'fodder' | 'tank' | 'ranged' | 'assassin' | 'support' | 'burst' | 'boss' | 'miniboss';
+  champion?: boolean;
+}
+
+export function isEliteEnemy(def?: EnemyDef): boolean {
+  return !!def && !def.tags.includes('boss') && !def.tags.includes('miniboss') &&
+    (def.tags.includes('elite') || def.threat >= 3);
 }
 
 export const ENEMIES: EnemyDef[] = [

@@ -91,5 +91,16 @@
     "tint": "#322048",
     "tintAlpha": 0.13,
     "mods": { "voidCorruption": { "portalChance": 0.65 } }
+  },
+  {
+    "id": "ancestral_invasion",
+    "rarity": "rare",
+    "name": "Invasión Ancestral",
+    "description": "Cada oleada de combate tiene un 40 % de probabilidad de traer un Campeón desde el primer mapa. Los élites sueltan mejor botín y los Campeones garantizan una recompensa rara o superior.",
+    "reward": "Más armas, armaduras y reliquias al derrotar a élites y Campeones.",
+    "color": "#e6ce86",
+    "tint": "#5c5833",
+    "tintAlpha": 0.14,
+    "mods": { "championWaveChance": 0.4, "eliteLootTable": "enemy_ancestral_elite" }
   }
 ]
