@@ -44,6 +44,14 @@
 .museum-entry .museum-state { color: #c5b191; }
 .museum-entry .museum-state[data-found="true"] { color: #a7d6ad; }
 .museum-pet-unknown { color: #ff9a37; font-size: 1.5rem; }
+.museum-event-mark {
+  display: block;
+  width: 19px;
+  height: 19px;
+  color: #82674f;
+  background: currentColor;
+  clip-path: polygon(39% 0, 61% 0, 61% 23%, 77% 23%, 77% 39%, 100% 39%, 100% 61%, 77% 61%, 77% 77%, 61% 77%, 61% 100%, 39% 100%, 39% 77%, 23% 77%, 23% 61%, 0 61%, 0 39%, 23% 39%, 23% 23%, 39% 23%);
+}
 
 .museum-boss-mark {
   display: block;

@@ -4,6 +4,7 @@
     "rarity": "common",
     "name": "Luna de Sangre",
     "description": "Enemigos con +30 % de vida y +20 % de daño. Más enemigos de élite y cofres de armería.",
+    "reward": "Más cofres de armería al limpiar salas de combate.",
     "color": "#ffa28a",
     "tint": "#92384a",
     "tintAlpha": 0.16,
@@ -14,6 +15,7 @@
     "rarity": "common",
     "name": "Tormenta Arcana",
     "description": "+50 % de regeneración de energía, +12 % de daño con armas arcanas y mayor peso de las reliquias en el botín.",
+    "reward": "Más oportunidades de conseguir reliquias.",
     "color": "#a8f4ec",
     "tint": "#315d8f",
     "tintAlpha": 0.15,
@@ -24,9 +26,21 @@
     "rarity": "rare",
     "name": "Eclipse",
     "description": "El mundo se oscurece. Los enemigos se mueven un 12 % más rápido y aumenta el peso de las armas legendarias donde pueden aparecer.",
+    "reward": "Más oportunidades de encontrar armas legendarias.",
     "color": "#e1c4ff",
     "tint": "#1b153c",
     "tintAlpha": 0.3,
     "mods": { "enemySpeed": 1.12, "legendaryWeaponWeight": 1.45 }
+  },
+  {
+    "id": "solar_blessing",
+    "rarity": "common",
+    "name": "Bendición Solar",
+    "description": "Recuperas un 4 % de la vida máxima al limpiar salas de combate. Sus oleadas traen menos enemigos y las bajas dan menos monedas.",
+    "reward": "Curación al completar las salas de combate.",
+    "color": "#ffe0a2",
+    "tint": "#c29250",
+    "tintAlpha": 0.13,
+    "mods": { "roomHeal": 0.04, "combatWaveSize": 0.8, "killGold": 0.8 }
   }
 ]

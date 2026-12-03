@@ -1,5 +1,6 @@
 import type { InputAction, KeyBindings } from './types';
 import { CHARACTERS, type Faction } from '../content/characters';
+import { WORLD_EVENTS } from '../content/worldEvents';
 import { getRelic } from '../content/items';
 import { ACHIEVEMENTS, checkAchievements, type AchievementFlags } from './achievements';
 import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_ROLL_PRICE, pickGachaPet, UPGRADES, upgradeCost, type PetDraw, type PetDrawCount, type UpgradeKind } from './lobbyEconomy';
@@ -26,6 +27,7 @@ export interface SaveData {
   armory: Record<string, boolean>;
   bestiary: Record<string, number>;
   relics: Record<string, boolean>;
+  worldEvents: Record<string, WorldEventDiscovery>;
   upgrades: PermanentUpgrades;
   highScores: HighScore[];
   progress: RunProgress;
@@ -47,6 +49,12 @@ export interface SaveData {
   menuMusicId: string;
   /** Volume for sound effects (separate from music volume). */
   sfxVolume: number;
+}
+
+interface WorldEventDiscovery {
+  count: number;
+  firstSeen: string;
+  lastSeen: string;
 }
 
 const KEY = 'mvg2030_save_v1';
@@ -72,6 +80,7 @@ const DEFAULT_SAVE: SaveData = {
   armory: { pulse_pistol: true },
   bestiary: {},
   relics: {},
+  worldEvents: {},
   upgrades: { permHpLevel: 0, permDamageLevel: 0 },
   highScores: [],
   progress: newRunProgress(),
@@ -183,12 +192,22 @@ function normalizeSave(input: unknown): SaveData {
   const parsed: Record<string, unknown> = isObj(input) ? input : {};
   const volume = num(parsed.volume, 0.7, 0, 1);
   const up = isObj(parsed.upgrades) ? parsed.upgrades : {};
+  const discoveries = isObj(parsed.worldEvents) ? parsed.worldEvents : {};
+  const worldEvents = Object.fromEntries(WORLD_EVENTS.flatMap(({ id }) => {
+    const record = discoveries[id];
+    if (!isObj(record) || typeof record.firstSeen !== 'string' || !Number.isFinite(Date.parse(record.firstSeen))) return [];
+    const count = int(record.count, 0, 0, Number.MAX_SAFE_INTEGER);
+    if (!count) return [];
+    const lastSeen = typeof record.lastSeen === 'string' && Number.isFinite(Date.parse(record.lastSeen)) ? record.lastSeen : record.firstSeen;
+    return [[id, { count, firstSeen: record.firstSeen, lastSeen }]];
+  }));
   return {
     faction: parsed.faction === 'bando_moros' || parsed.faction === 'bando_gitanos' ? parsed.faction : null,
     gold: int(parsed.gold, 0, 0, Number.MAX_SAFE_INTEGER),
     armory: { pulse_pistol: true, ...boolRecord(parsed.armory) },
     bestiary: numberRecord(parsed.bestiary),
     relics: Object.fromEntries(Object.entries(boolRecord(parsed.relics)).filter(([id]) => getRelic(id))),
+    worldEvents,
     upgrades: {
       permHpLevel: int(up.permHpLevel, 0, 0, 1000),
       permDamageLevel: int(up.permDamageLevel, 0, 0, 1000),
@@ -259,6 +278,20 @@ export function discoverWeapon(data: SaveData, weaponId: string): SaveData {
 export function discoverRelic(data: SaveData, relicId: string): SaveData {
   if (!getRelic(relicId) || data.relics[relicId]) return data;
   const next = { ...data, relics: { ...data.relics, [relicId]: true } };
+  writeSave(next);
+  return next;
+}
+
+export function recordWorldEvent(data: SaveData, id: string, runDate: string): SaveData {
+  if (!WORLD_EVENTS.some(event => event.id === id) || !Number.isFinite(Date.parse(runDate))) return data;
+  const prior = data.worldEvents[id];
+  if (prior?.lastSeen === runDate) return data;
+  const record = {
+    count: Math.min(Number.MAX_SAFE_INTEGER, (prior?.count ?? 0) + 1),
+    firstSeen: prior?.firstSeen ?? runDate,
+    lastSeen: runDate,
+  };
+  const next = { ...data, worldEvents: { ...data.worldEvents, [id]: record } };
   writeSave(next);
   return next;
 }
@@ -357,6 +390,7 @@ export function switchFaction(data: SaveData, faction: Faction): SaveData {
     armory: { pulse_pistol: true },
     bestiary: {},
     relics: {},
+    worldEvents: {},
     upgrades: { permHpLevel: 0, permDamageLevel: 0 },
     highScores: [],
     progress: newRunProgress(),

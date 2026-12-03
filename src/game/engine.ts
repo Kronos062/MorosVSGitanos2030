@@ -2185,6 +2185,7 @@ export class GameEngine {
     return {
       mapNumber: this.effectiveMapNumber(),
       roomId: this.currentRoomId,
+      roomKind: room?.kind,
       totalRunTime: this.worldTime,
       roomTime,
       playerHpRatio: p.maxHp > 0 ? p.hp / p.maxHp : 1,
@@ -2570,7 +2571,11 @@ export class GameEngine {
     this.roomCombatActive = false;
     audio.play('levelup');
     if (room.kind === 'combat') {
-      const upgradeChance = this.runDirector.getWorldEvent()?.mods.rareChestChance;
+      const mods = this.runDirector.getWorldEvent()?.mods;
+      if (mods?.roomHeal && this.player.hp > 0) {
+        this.player.hp = Math.min(this.player.maxHp, this.player.hp + Math.round(this.player.maxHp * mods.roomHeal));
+      }
+      const upgradeChance = mods?.rareChestChance;
       const chestId = upgradeChance && runRandom.next('worldEvent') < upgradeChance ? 'chest_armory' : 'chest_street';
       this.spawnChest(chestId, room.bounds.x + room.bounds.w / 2, room.bounds.y + room.bounds.h / 2, room.id);
       if (runRandom.next('loot') < 0.3) {
@@ -3473,7 +3478,8 @@ export class GameEngine {
     }
     const gain = Math.floor(e.score * this.comboMultiplier());
     this.score += gain;
-    const goldDrop = Math.max(1, Math.floor((e.score / 8) * this.petGoldMult() * this.player.goldMult * (this.characterId === 'hechicera_lola' && this.ultimateRoom === this.currentRoomId ? 1.25 : 1)));
+    const eventGold = this.runDirector.getWorldEvent()?.mods.killGold ?? 1;
+    const goldDrop = Math.max(1, Math.floor((e.score / 8) * this.petGoldMult() * this.player.goldMult * eventGold * (this.characterId === 'hechicera_lola' && this.ultimateRoom === this.currentRoomId ? 1.25 : 1)));
     this.goldEarned += goldDrop;
     this.goldGross += goldDrop;
     this.grantXp(Math.round(e.xp * this.petXpMult()));

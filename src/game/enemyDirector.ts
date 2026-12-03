@@ -5,7 +5,7 @@ import {
 import type { RunDirector } from './runDirector';
 import type { BiomeDef } from '../content/biomes';
 import { runRandom } from './random';
-import type { PlayerState } from './types';
+import type { PlayerState, RoomKind } from './types';
 
 export interface CompositionTemplate {
   id: string;
@@ -118,6 +118,7 @@ export const COMPOSITIONS: CompositionTemplate[] = [
 export interface DirectorContext {
   mapNumber: number;
   roomId: number;
+  roomKind?: RoomKind;
   totalRunTime: number;
   roomTime: number;
   playerHpRatio: number;
@@ -341,16 +342,18 @@ export class EnemyDirector {
       enemies.push(...picked);
     }
 
-    for (const e of enemies) {
-      this.memory.rememberEnemy(e.id);
-    }
-
     if (enemies.length === 0) {
       const fallback = ENEMIES.filter((e) => e.role === 'fodder')[0] ?? ENEMIES[0];
-      enemies.push(this.scaleEnemy(fallback, map));
+      return [this.scaleEnemy(fallback, map)];
     }
 
-    return enemies;
+    const waveSize = ctx.roomKind === 'combat' ? runDirector?.getWorldEvent()?.mods.combatWaveSize ?? 1 : 1;
+    const count = Math.max(1, Math.round(enemies.length * waveSize));
+    const wave = count < enemies.length
+      ? Array.from({ length: count }, (_, index) => enemies[Math.floor((index + .5) * enemies.length / count)])
+      : enemies;
+    for (const enemy of wave) this.memory.rememberEnemy(enemy.id);
+    return wave;
   }
 
   generateBossAdds(_bossId: string, mapNumber: number, biome?: BiomeDef, runDirector?: RunDirector): EnemyDef[] {

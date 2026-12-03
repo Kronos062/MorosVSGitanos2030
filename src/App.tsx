@@ -31,6 +31,7 @@ import {
   writeSave,
   discoverWeapon,
   discoverRelic,
+  recordWorldEvent,
   recordKills,
   buyUpgrade,
   recordRunResult,
@@ -627,12 +628,14 @@ export default function App() {
       topScore: save.highScores[0]?.score ?? 0,
       achievements: save.progress.achievements,
     };
-    runIdRef.current = new Date().toISOString();
+    const runDate = new Date().toISOString();
+    runIdRef.current = runDate;
     const engine = engineRef.current;
     if (engine) {
       const ownedPets = Object.keys(save.pets).filter(id => save.pets[id]);
       engine.start(selectedChar, save.upgrades, save.bindings, save.equippedPet, seedInput.trim() || undefined, save.activeAscension, save.assistMode, ownedPets);
       const { mapNumber, biomeName, worldEvent } = engine.getStats();
+      if (worldEvent) setSave(prev => recordWorldEvent(prev, worldEvent.id, runDate));
       mapShown.current = mapNumber;
       engine.pause();
       setArrival({ name: biomeName, skills: false, worldEvent });
@@ -1338,7 +1341,7 @@ export default function App() {
 
                   <button type="button" className="menu-btn" style={{ marginBottom: 10, width: '100%' }} onClick={() => {
                     audio.play('button');
-                    const fresh: SaveData = { faction: null, gold: 0, armory: { pulse_pistol: true }, bestiary: {}, relics: {}, upgrades: { permHpLevel: 0, permDamageLevel: 0 }, highScores: [], progress: newRunProgress(), volume: save.volume, sfxVolume: save.sfxVolume, bindings: { ...DEFAULT_BINDINGS }, pets: {}, equippedPet: null, highestAscension: 0, activeAscension: 0, tutorialSeen: false, assistMode: false, menuMusicId: 'menu1' };
+                    const fresh: SaveData = { faction: null, gold: 0, armory: { pulse_pistol: true }, bestiary: {}, relics: {}, worldEvents: {}, upgrades: { permHpLevel: 0, permDamageLevel: 0 }, highScores: [], progress: newRunProgress(), volume: save.volume, sfxVolume: save.sfxVolume, bindings: { ...DEFAULT_BINDINGS }, pets: {}, equippedPet: null, highestAscension: 0, activeAscension: 0, tutorialSeen: false, assistMode: false, menuMusicId: 'menu1' };
                     writeSave(fresh); setSave(fresh); setRebinding(null); setScreen('menu');
                   }}>Borrar progreso</button>
 

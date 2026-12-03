@@ -10,6 +10,9 @@ export interface WorldEventMods {
   arcaneDamage?: number;
   relicWeight?: number;
   legendaryWeaponWeight?: number;
+  roomHeal?: number;
+  combatWaveSize?: number;
+  killGold?: number;
 }
 
 export interface WorldEventDef {
@@ -17,6 +20,7 @@ export interface WorldEventDef {
   rarity: string;
   name: string;
   description: string;
+  reward: string;
   color: string;
   tint: string;
   tintAlpha: number;
@@ -25,10 +29,14 @@ export interface WorldEventDef {
 
 export const WORLD_EVENTS: readonly WorldEventDef[] = data;
 
+export const WORLD_EVENT_GROUPS = [
+  { rarity: 'common', name: 'Común', start: 75, end: 95 },
+  { rarity: 'rare', name: 'Raro', start: 95, end: 99 },
+  { rarity: 'legendary', name: 'Legendario', start: 99, end: 100 },
+].map(group => ({ ...group, entries: WORLD_EVENTS.filter(event => event.rarity === group.rarity) }));
+
 export function pickWorldEvent(random: () => number) {
-  const roll = random();
-  if (roll < .75) return undefined;
-  const rarity = roll < .95 ? 'common' : roll < .99 ? 'rare' : 'legendary';
-  const pool = WORLD_EVENTS.filter(event => event.rarity === rarity);
-  return pool.length ? pool[Math.floor(random() * pool.length)] : undefined;
+  const roll = random() * 100;
+  const pool = WORLD_EVENT_GROUPS.find(group => roll >= group.start && roll < group.end)?.entries;
+  return pool?.length ? pool[Math.floor(random() * pool.length)] : undefined;
 }

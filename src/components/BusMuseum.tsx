@@ -5,6 +5,7 @@ import { getLegacyRelic, ITEMS, LEGACY_RELICS } from '../content/items';
 import { PET_DEFS, PET_RARITY_COLORS, PET_RARITY_NAMES } from '../content/pets';
 import { getWeaponLegacyKind, WEAPON_LEGACIES, type WeaponLegacyKind } from '../content/weaponLegacies';
 import { RARITY_COLORS, WEAPON_BASES } from '../content/weapons';
+import { WORLD_EVENTS, WORLD_EVENT_GROUPS } from '../content/worldEvents';
 import { audio } from '../game/audio';
 import type { SaveData } from '../game/persistence';
 import { LegacyMark } from './DragonLegacy';
@@ -12,7 +13,7 @@ import { PetPortrait } from './PetPortrait';
 import '../styles/museum.css';
 
 const SECTIONS = [
-  ['relics', 'Reliquias'], ['legacies', 'Legados'], ['bosses', 'Jefes'], ['pets', 'Mascotas'],
+  ['relics', 'Reliquias'], ['legacies', 'Legados'], ['bosses', 'Jefes'], ['pets', 'Mascotas'], ['events', 'Eventos'],
 ] as const;
 const RELIC_GROUPS = [
   { name: 'Ancestrales', entries: LEGACY_RELICS },
@@ -22,9 +23,11 @@ const LEGACY_GROUPS = (Object.keys(WEAPON_LEGACIES) as WeaponLegacyKind[]).map(k
   kind, ...WEAPON_LEGACIES[kind], weapons: WEAPON_BASES.filter(weapon => getWeaponLegacyKind(weapon.id) === kind),
 }));
 const objectSprite = (id: string) => `${import.meta.env.BASE_URL}assets/sprites/objects/${id}.png`;
+const eventPercent = new Intl.NumberFormat('es-ES', { style: 'percent', maximumFractionDigits: 2 });
+const eventDate = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium' });
 
 export function BusMuseum({ save, onArmory, onClose }: {
-  save: Pick<SaveData, 'armory' | 'bestiary' | 'relics' | 'pets'>;
+  save: Pick<SaveData, 'armory' | 'bestiary' | 'relics' | 'pets' | 'worldEvents'>;
   onArmory: () => void;
   onClose: () => void;
 }) {
@@ -144,6 +147,33 @@ export function BusMuseum({ save, onArmory, onClose }: {
                   </div>
                 </article>;
               })}
+            </div>
+          </section>
+        )}
+        {section === 'events' && (
+          <section className="museum-group" aria-labelledby="museum-event-title">
+            <h3 id="museum-event-title">Eventos mundiales <span>{WORLD_EVENTS.filter(event => save.worldEvents[event.id]).length}/{WORLD_EVENTS.length}</span></h3>
+            <div className="museum-grid">
+              {WORLD_EVENT_GROUPS.flatMap(group => group.entries.map(event => {
+                const seen = save.worldEvents[event.id];
+                const chance = (group.end - group.start) / 100 / group.entries.length;
+                return <article className="museum-entry" key={event.id}>
+                  <span className="museum-exhibit" aria-hidden="true">
+                    <i className="museum-event-mark" style={{ color: seen ? event.color : undefined }} />
+                  </span>
+                  <div>
+                    <h4 style={{ color: seen ? event.color : undefined }}>{seen ? event.name : 'Evento por descubrir'}</h4>
+                    <small className="museum-state">{group.name} · {eventPercent.format(chance)} al iniciar</small>
+                    {seen && <>
+                      <p>{event.description}</p>
+                      <p>{event.reward}</p>
+                      <small className="museum-state" data-found="true">
+                        {seen.count} {seen.count === 1 ? 'activación' : 'activaciones'} · Primer hallazgo el {eventDate.format(new Date(seen.firstSeen))}
+                      </small>
+                    </>}
+                  </div>
+                </article>;
+              }))}
             </div>
           </section>
         )}

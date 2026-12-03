@@ -27,7 +27,7 @@ import { availableAncestralResonances } from '../../src/content/ancestralResonan
 import { LEGACY_RELICS, getItem, getLegacyRelic } from '../../src/content/items';
 import { getLootTable, LootMemory, pickDirectedItem } from '../../src/game/lootDirector';
 import { pickSkillChoices, skillWeight, SKILLS } from '../../src/content/skills';
-import { buyUpgrade, changeWallet, discoverRelic, discoverWeapon, drawPet, drawPets, equipPet, exportSaveToJson, importSaveFromJson, loadSave, recordRunResult, setBinding, switchFaction, writeSave, recordKills } from '../../src/game/persistence';
+import { buyUpgrade, changeWallet, discoverRelic, discoverWeapon, drawPet, drawPets, equipPet, exportSaveToJson, importSaveFromJson, loadSave, recordRunResult, recordWorldEvent, setBinding, switchFaction, writeSave, recordKills } from '../../src/game/persistence';
 import { LEGACY_KINDS, LEGACY_LEVEL_MS, newRunProgress, type RunSnapshot } from '../../src/game/runProgress';
 import { advanceRangedAim, beginRangedAim, bossVolleyAngles, isRangedAimLocked, neonBeatAngles, plasmaFanAngles, rangedStep } from '../../src/game/rangedCombat';
 import { SECRET_PET_ART } from '../../src/game/sprites/secretPets';
@@ -41,7 +41,8 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
   };
   assert.equal(draw(.749), undefined);
   assert.equal(draw(.75)?.id, 'blood_moon');
-  assert.equal(draw(.949, .75)?.id, 'arcane_storm');
+  assert.equal(draw(.949, .5)?.id, 'arcane_storm');
+  assert.equal(draw(.949, .99)?.id, 'solar_blessing');
   assert.equal(draw(.95)?.id, 'eclipse');
   assert.equal(draw(.99), undefined);
 
@@ -69,6 +70,22 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
   director.resetRun();
   assert.equal(director.getWorldEvent(), undefined);
   assert.equal(director.getEnemyEliteWeightMult(), 1);
+}
+
+{
+  const firstSeen = '2026-12-03T08:30:00.000Z';
+  const lastSeen = '2026-12-04T10:00:00.000Z';
+  const old = importSaveFromJson(JSON.stringify({ gold: 70 }))!;
+  assert.deepEqual(old.worldEvents, {});
+  const first = recordWorldEvent(old, 'solar_blessing', firstSeen);
+  assert.equal(recordWorldEvent(first, 'solar_blessing', firstSeen), first);
+  assert.equal(recordWorldEvent(first, 'nonexistent', lastSeen), first);
+  const second = recordWorldEvent(loadSave(), 'solar_blessing', lastSeen);
+  assert.deepEqual(second.worldEvents.solar_blessing, { count: 2, firstSeen, lastSeen });
+  assert.deepEqual(loadSave().worldEvents, second.worldEvents);
+  assert.deepEqual(importSaveFromJson(exportSaveToJson(second))?.worldEvents, second.worldEvents);
+  assert.deepEqual(switchFaction(second, 'bando_gitanos').worldEvents, {});
+  store.clear();
 }
 
 {
