@@ -53,5 +53,17 @@
     "tint": "#a65b3b",
     "tintAlpha": 0.12,
     "mods": { "merchantWeight": 2.3, "merchantRunLimit": 8, "merchantPrices": 0.75, "combatChestChance": 0.75 }
+  },
+  {
+    "id": "ghost_fog",
+    "rarity": "common",
+    "name": "Niebla Fantasma",
+    "description": "La niebla reduce la visibilidad lejos de tu personaje. Los enemigos tardan más en reaccionar y las salas misteriosas son más frecuentes.",
+    "reward": "Más oportunidades de encontrar salas misteriosas.",
+    "color": "#c7e9e4",
+    "tint": "#233846",
+    "tintAlpha": 0.08,
+    "visionRadius": 220,
+    "mods": { "detectionDelay": 0.75, "mysteryWeight": 2.4 }
   }
 ]

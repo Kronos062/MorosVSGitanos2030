@@ -334,6 +334,7 @@ export class RunDirector {
     }
 
     if (eventDef.type === 'merchant') mult *= this.worldEvent?.mods.merchantWeight ?? 1;
+    if (eventDef.type === 'mystery') mult *= this.worldEvent?.mods.mysteryWeight ?? 1;
     return Math.max(0.1, mult);
   }
 }

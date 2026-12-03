@@ -17,6 +17,8 @@ export interface WorldEventMods {
   merchantRunLimit?: number;
   merchantPrices?: number;
   combatChestChance?: number;
+  detectionDelay?: number;
+  mysteryWeight?: number;
 }
 
 export interface WorldEventDef {
@@ -28,6 +30,7 @@ export interface WorldEventDef {
   color: string;
   tint: string;
   tintAlpha: number;
+  visionRadius?: number;
   mods: WorldEventMods;
 }
 

@@ -63,6 +63,7 @@ export interface EnemyEntity {
   attackRange: number;
   attackCooldown: number;
   attackTimer: number;
+  detectionDelay?: number;
   evadePattern?: EvadePattern;
   evadeCooldown?: number;
   evade?: EnemyEvade;

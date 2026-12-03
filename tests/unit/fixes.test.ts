@@ -42,8 +42,9 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
   assert.equal(draw(.749), undefined);
   assert.equal(draw(.75)?.id, 'blood_moon');
   assert.equal(draw(.949, .3)?.id, 'arcane_storm');
-  assert.equal(draw(.949, .6)?.id, 'solar_blessing');
-  assert.equal(draw(.949, .99)?.id, 'merchant_festival');
+  assert.equal(draw(.949, .5)?.id, 'solar_blessing');
+  assert.equal(draw(.949, .7)?.id, 'merchant_festival');
+  assert.equal(draw(.949, .99)?.id, 'ghost_fog');
   assert.equal(draw(.95)?.id, 'eclipse');
   assert.equal(draw(.99), undefined);
 
@@ -71,6 +72,21 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
   director.resetRun();
   assert.equal(director.getWorldEvent(), undefined);
   assert.equal(director.getEnemyEliteWeightMult(), 1);
+}
+
+{
+  const fog = WORLD_EVENTS.find(event => event.id === 'ghost_fog')!;
+  const director = new RunDirector();
+  const mystery = EVENT_DEFS.find(event => event.type === 'mystery')!;
+  const merchant = EVENT_DEFS.find(event => event.type === 'merchant')!;
+  const countMysteryRolls = () => Array.from({ length: 100 }, (_, i) =>
+    new EventDirector().pickEvent(2, () => (i + 0.5) / 100, director),
+  ).filter(id => id === mystery.id).length;
+  const ordinaryRolls = countMysteryRolls();
+  director.setWorldEvent(fog);
+  assert.equal(director.getEventWeightMult(mystery, []), 2.4);
+  assert.equal(director.getEventWeightMult(merchant, []), 1);
+  assert.ok(countMysteryRolls() > ordinaryRolls);
 }
 
 {
