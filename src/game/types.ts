@@ -354,7 +354,7 @@ export interface GameStats {
   biomeName: string;
   biomeIcon: string;
   biomeColor: string;
-  worldEvent?: Pick<WorldEventDef, 'name' | 'description' | 'color'>;
+  worldEvent?: Pick<WorldEventDef, 'id' | 'name' | 'description' | 'color'>;
   minimap: MinimapData | null;
   build: BuildStats | null;
   eventPrompt?: { name: string; color: string } | null;
