@@ -15,6 +15,7 @@ import type { LootCategory } from './lootDirector';
 import type { EventDef } from './eventDirector';
 import type { CompositionTemplate } from './enemyDirector';
 import type { BiomeDef } from '../content/biomes';
+import type { WorldEventDef } from '../content/worldEvents';
 import { computeAscensionState, ENDLESS_MODIFIERS, type AscensionModifier, type AscensionState } from '../content/ascension';
 
 
@@ -52,6 +53,7 @@ export class RunDirector {
   private bossResonance: string | null = null;
   private ascensionState: AscensionState | null = null;
   private activeEndlessModifierIds: string[] = [];
+  private worldEvent?: WorldEventDef;
 
   resetRun(): void {
     this.mood = 'stable';
@@ -59,6 +61,19 @@ export class RunDirector {
     this.bossResonance = null;
     this.ascensionState = null;
     this.activeEndlessModifierIds = [];
+    this.worldEvent = undefined;
+  }
+
+  setWorldEvent(event: WorldEventDef | undefined) {
+    this.worldEvent = event;
+  }
+
+  getWorldEvent() {
+    return this.worldEvent;
+  }
+
+  getEnemyEliteWeightMult() {
+    return (this.ascensionState?.eliteWeightMult ?? 1) * (this.worldEvent?.mods.eliteWeight ?? 1);
   }
 
   setAscensionLevel(level: number): void {
@@ -176,10 +191,11 @@ export class RunDirector {
       if (category === 'heal') mult *= this.ascensionState.healWeightMult;
       if (category === 'gold') mult *= this.ascensionState.goldWeightMult;
     }
+    if (category === 'relic') mult *= this.worldEvent?.mods.relicWeight ?? 1;
     return mult;
   }
 
-  getLootQualityWeightMult(rarity: Rarity, _sourceTableId: string): number {
+  getLootQualityWeightMult(rarity: Rarity, _sourceTableId: string, weapon = false): number {
     let mult = 1.0;
     if (this.mood === 'thriving') {
       if (rarity === 'rare') mult *= 1.15;
@@ -197,6 +213,7 @@ export class RunDirector {
       const shift = this.ascensionState.lootQualityShift[rarity];
       if (shift) mult *= shift;
     }
+    if (weapon && rarity === 'legendary') mult *= this.worldEvent?.mods.legendaryWeaponWeight ?? 1;
     return mult;
   }
 

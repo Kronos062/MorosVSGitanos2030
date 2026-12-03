@@ -3,6 +3,7 @@ import type { GroundSlam, GroundSlamImpact, GroundSlamPattern } from './groundSl
 import type { TentaclePattern, TentacleStrike } from './tentacleStrike';
 import type { EyeSweep, EyeSweepPattern } from './eyeSweep';
 import type { EnemyEvade, EvadePattern } from './enemyEvade';
+import type { WorldEventDef } from '../content/worldEvents';
 
 export interface Vec2 {
   x: number;
@@ -353,6 +354,7 @@ export interface GameStats {
   biomeName: string;
   biomeIcon: string;
   biomeColor: string;
+  worldEvent?: Pick<WorldEventDef, 'name' | 'description' | 'color'>;
   minimap: MinimapData | null;
   build: BuildStats | null;
   eventPrompt?: { name: string; color: string } | null;

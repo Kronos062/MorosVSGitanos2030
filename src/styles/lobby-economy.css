@@ -107,6 +107,10 @@
   text-transform: uppercase;
   animation: map-arrival 1.7s ease-in forwards;
 }
+.map-arrival[data-world-event='true'] { animation-duration: 3s; }
+.map-arrival-event { margin: 14px auto 0; max-width: 580px; text-transform: none; letter-spacing: 0; }
+.map-arrival-event strong { display: block; font-size: clamp(1.05rem, 3.8vmin, 1.65rem); }
+.map-arrival-event p { margin: 7px 0 0; color: #efdbc5; font-size: clamp(.85rem, 3vmin, 1.15rem); line-height: 1.25; }
 @keyframes map-arrival {
   0%, 54% { opacity: 1; }
   to { opacity: 0; }

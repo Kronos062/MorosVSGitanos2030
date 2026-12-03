@@ -403,7 +403,7 @@ export default function App() {
   const economySave = useRef(save);
   economySave.current = save;
   const mapShown = useRef(0);
-  const [arrival, setArrival] = useState<{ name: string; skills: boolean } | null>(null);
+  const [arrival, setArrival] = useState<{ name: string; skills: boolean; worldEvent?: GameStats['worldEvent'] } | null>(null);
   const [selectedChar, setSelectedChar] = useState('tariq');
   const [stats, setStats] = useState<GameStats>(emptyStats);
   const [skillChoices, setSkillChoices] = useState<SkillChoice[]>([]);
@@ -607,11 +607,13 @@ export default function App() {
 
   useEffect(() => {
     if (!arrival) return;
+    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const duration = arrival.worldEvent ? 3000 : reducedMotion ? 600 : 1700;
     const timeout = window.setTimeout(() => {
       setArrival(null);
       if (arrival.skills) setScreen('levelup');
       else engineRef.current?.resume();
-    }, window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 600 : 1700);
+    }, duration);
     return () => window.clearTimeout(timeout);
   }, [arrival]);
 
@@ -630,10 +632,10 @@ export default function App() {
     if (engine) {
       const ownedPets = Object.keys(save.pets).filter(id => save.pets[id]);
       engine.start(selectedChar, save.upgrades, save.bindings, save.equippedPet, seedInput.trim() || undefined, save.activeAscension, save.assistMode, ownedPets);
-      const { mapNumber, biomeName } = engine.getStats();
+      const { mapNumber, biomeName, worldEvent } = engine.getStats();
       mapShown.current = mapNumber;
       engine.pause();
-      setArrival({ name: biomeName, skills: false });
+      setArrival({ name: biomeName, skills: false, worldEvent });
     }
     setSeedInput('');
     setEndResult(null); setSkillChoices([]); setScreen('playing');
@@ -741,7 +743,17 @@ export default function App() {
   return (
     <div id="game-root">
       <canvas ref={canvasRef} className="game-canvas" />
-      {arrival && <div className="map-arrival" role="status">{arrival.name}</div>}
+      {arrival && <div className="map-arrival" role="status" data-world-event={!!arrival.worldEvent}>
+        <div>
+          <div>{arrival.name}</div>
+          {arrival.worldEvent && (
+            <div className="map-arrival-event">
+              <strong style={{ color: arrival.worldEvent.color }}>{arrival.worldEvent.name}</strong>
+              <p>{arrival.worldEvent.description}</p>
+            </div>
+          )}
+        </div>
+      </div>}
 
       {inGame && (
         <div className="hud">
@@ -753,6 +765,7 @@ export default function App() {
           <div className="hud-top">
             <div className="hud-panel">
               <div className="stat-row"><span className="stat-label">Mundo</span><span className="stat-value" style={{ fontSize: '0.8rem' }}>{stats.biomeIcon} {stats.biomeName}</span></div>
+              {stats.worldEvent && <div className="stat-row"><span className="stat-label">Suceso</span><span className="stat-value" style={{ color: stats.worldEvent.color, fontSize: '.8rem' }}>{stats.worldEvent.name}</span></div>}
               <div className="stat-row"><span className="stat-label">Mapa</span><span className="stat-value score" style={{ fontSize: '0.9rem' }}>{stats.mapNumber}/{stats.totalMaps}{(stats.cycle ?? 1) > 1 ? ` · CICLO ${stats.cycle}` : ''}</span></div>
               <div className="stat-row"><span className="stat-label">Puntos</span><span className="stat-value score">{stats.score.toLocaleString()}</span></div>
               <div className="stat-row"><span className="stat-label">Monedas</span><span className="stat-value" style={{ color: '#ffe14a', fontSize: '0.9rem' }}><CoinMark /> {stats.goldEarned.toLocaleString()}</span></div>
@@ -1395,6 +1408,7 @@ export default function App() {
                     <div className="run-overview">
                       <h3>{stats.biomeName}</h3>
                       <p>Mapa {stats.mapNumber}/{stats.totalMaps} · {stats.currentRoomLabel}</p>
+                      {stats.worldEvent && <p><strong style={{ color: stats.worldEvent.color }}>{stats.worldEvent.name}</strong> · {stats.worldEvent.description}</p>}
                       <dl>
                         <div><dt>Vida</dt><dd>{Math.ceil(stats.hp)}/{stats.maxHp}</dd></div>
                         <div><dt>Energía</dt><dd>{Math.floor(stats.energy ?? 0)}/{stats.maxEnergy ?? 0}</dd></div>

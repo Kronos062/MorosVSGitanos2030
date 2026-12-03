@@ -1,0 +1,32 @@
+[
+  {
+    "id": "blood_moon",
+    "rarity": "common",
+    "name": "Luna de Sangre",
+    "description": "Enemigos con +30 % de vida y +20 % de daño. Más enemigos de élite y cofres de armería.",
+    "color": "#ffa28a",
+    "tint": "#92384a",
+    "tintAlpha": 0.16,
+    "mods": { "enemyHp": 1.3, "enemyDamage": 1.2, "eliteWeight": 1.35, "rareChestChance": 0.24 }
+  },
+  {
+    "id": "arcane_storm",
+    "rarity": "common",
+    "name": "Tormenta Arcana",
+    "description": "+50 % de regeneración de energía, +12 % de daño con armas arcanas y mayor peso de las reliquias en el botín.",
+    "color": "#a8f4ec",
+    "tint": "#315d8f",
+    "tintAlpha": 0.15,
+    "mods": { "energyRegen": 1.5, "arcaneDamage": 1.12, "relicWeight": 1.4 }
+  },
+  {
+    "id": "eclipse",
+    "rarity": "rare",
+    "name": "Eclipse",
+    "description": "El mundo se oscurece. Los enemigos se mueven un 12 % más rápido y aumenta el peso de las armas legendarias donde pueden aparecer.",
+    "color": "#e1c4ff",
+    "tint": "#1b153c",
+    "tintAlpha": 0.3,
+    "mods": { "enemySpeed": 1.12, "legendaryWeaponWeight": 1.45 }
+  }
+]

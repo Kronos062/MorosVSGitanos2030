@@ -405,7 +405,7 @@ export class EnemyDirector {
   private pickEnemyByWeight(pool: EnemyDef[], map: number, biome?: BiomeDef, runDirector?: RunDirector): EnemyDef | null {
     if (pool.length === 0) return null;
 
-    const eliteMult = runDirector?.getAscensionState()?.eliteWeightMult ?? 1;
+    const eliteMult = runDirector?.getEnemyEliteWeightMult() ?? 1;
     const hasElite = eliteMult > 1;
 
     const weighted = pool.map((e) => {
