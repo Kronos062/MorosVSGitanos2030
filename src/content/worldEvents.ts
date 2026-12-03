@@ -22,6 +22,7 @@ export interface WorldEventMods {
   bossFury?: { hpThreshold: number; speed: number; damage: number };
   bossXp?: number;
   bossBonusChest?: string;
+  voidCorruption?: { portalChance: number };
 }
 
 export interface WorldEventDef {

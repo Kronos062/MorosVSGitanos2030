@@ -30,7 +30,7 @@ import {
   getBaseWeapon,
   type GeneratedWeapon,
 } from '../content/weapons';
-import { BOSSES, getEnemy, type EnemyDef } from '../content/enemies';
+import { BOSSES, getEnemy, VOID_ENEMIES, type EnemyDef } from '../content/enemies';
 import { pickSkillChoices, SKILLS, type SkillDef, type SkillContext } from '../content/skills';
 import { getChest, type ChestDef } from '../content/chests';
 import { getPet, petStatBoosts, type PetDef } from '../content/pets';
@@ -44,7 +44,7 @@ import {
   pickDirectedItem,
   type BuildContext,
 } from './lootDirector';
-import { getItem, getLegacyRelic, LEGACY_RELICS } from '../content/items';
+import { getItem, getLegacyRelic, LEGACY_RELICS, VOID_RELIC } from '../content/items';
 import { availableAncestralResonances, type AncestralResonance } from '../content/ancestralResonances';
 import {
   getEquipment,
@@ -94,6 +94,8 @@ import { getBossPhases } from '../content/bosses';
 import { pickWorldEvent } from '../content/worldEvents';
 import { getAscensionLevel } from '../content/ascension';
 import { createRunSeed, runRandom } from './random';
+import { planVoidCorruption } from './voidCorruption';
+import { drawCorruptedRoom, drawVoidCreature, drawVoidPortal } from './sprites/voidCorruption';
 
 const ROOM_W = 900;
 const ROOM_H = 700;
@@ -377,6 +379,7 @@ export class GameEngine {
   private scoreMultBaseline = 0;
   private runSeed = 0;
   private portal: PortalEntity | null = null;
+  private voidGate: { origin: RoomNode; chamber?: RoomNode } | null = null;
   private pendingItemPickup: { pk: PickupEntity } | null = null;
   private pendingPickupChoice = false;
   private equippedPetId: string | null = null;
@@ -669,6 +672,7 @@ export class GameEngine {
     const room = this.rooms.find((r) => r.id === this.currentRoomId);
     const cleared = this.rooms.filter((r) => r.status === 'cleared').length;
     const cp = this.closestPickup;
+    const voidPortal = this.visibleVoidGate();
     const worldPres = this.worldPresentation();
     return {
       hp: this.player.hp,
@@ -703,7 +707,9 @@ export class GameEngine {
       chestPrompt: this.nearestChest && this.closestChestWins
         ? { name: this.nearestChest.name, color: this.nearestChest.color }
         : null,
-      portalPrompt: this.portal?.active && Math.hypot(this.portal.x - this.player.x, this.portal.y - this.player.y) < 60
+      portalPrompt: voidPortal && Math.hypot(voidPortal.x - this.player.x, voidPortal.y - this.player.y) < 60
+        ? { kind: voidPortal.label }
+        : this.portal?.active && Math.hypot(this.portal.x - this.player.x, this.portal.y - this.player.y) < 60
         ? { kind: this.portal.kind === 'descent' ? 'Descender' : 'Portal final' }
         : null,
       eventPrompt: this.nearestEvent?.active
@@ -885,8 +891,10 @@ export class GameEngine {
   }
 
   private buildMinimap(): MinimapData {
+    const chamber = this.voidGate?.chamber;
+    const insideChamber = this.currentRoomId === chamber?.id;
     return {
-      rooms: this.rooms.map((r) => ({
+      rooms: this.rooms.filter(r => insideChamber ? r === chamber : r !== chamber).map((r) => ({
         id: r.id,
         kind: r.kind,
         bounds: r.bounds,
@@ -894,7 +902,7 @@ export class GameEngine {
         discovered: r.discovered,
         label: r.label,
       })),
-      corridors: this.corridors.map((c) => {
+      corridors: (insideChamber ? [] : this.corridors).map((c) => {
         const a = this.rooms.find((r) => r.id === c.from);
         const b = this.rooms.find((r) => r.id === c.to);
         return {
@@ -1438,6 +1446,16 @@ export class GameEngine {
     this.rooms = [];
     this.corridors = [];
     this.buildMapLayout();
+    this.voidGate = null;
+    const corruption = this.runDirector.getWorldEvent()?.mods.voidCorruption;
+    if (corruption) {
+      const { corrupted, origin } = planVoidCorruption(this.rooms, this.cycle, this.mapNumber, TOTAL_MAPS, corruption.portalChance);
+      for (const room of corrupted) {
+        room.voidVariant = 'corrupted';
+        room.label = `Calle corrompida ${room.id}`;
+      }
+      if (origin) this.voidGate = { origin };
+    }
     this.initBiomeParticles();
     const start = this.rooms[0].bounds;
     this.player.x = start.x + start.w * 0.35;
@@ -2157,7 +2175,7 @@ export class GameEngine {
       return;
     }
     this.roomCombatActive = true;
-    this.roomWaveTotal = COMBAT_WAVES;
+    this.roomWaveTotal = room.voidVariant === 'sanctum' ? 1 : COMBAT_WAVES;
     this.roomWave = 0;
     this.wave = room.id;
     this.startNextWave(room);
@@ -2238,14 +2256,19 @@ export class GameEngine {
     this.spawnTimer = 0.15;
   }
 
-  private queueCombatWave(_room: RoomNode, _waveNum: number) {
+  private queueCombatWave(room: RoomNode, _waveNum: number) {
     const ctx = this.buildDirectorContext();
     if (this.currentEvent?.combatRules?.isCursed) {
       ctx.mapNumber = Math.min(TOTAL_MAPS, ctx.mapNumber + 3);
     }
     ctx.roomTime = 0;
     const dt = this.fixedDt;
-    const list = this.enemyDirector.generateWave(ctx, this.player, dt, this.runDirector, this.currentBiome);
+    const list = room.voidVariant === 'sanctum'
+      ? this.enemyDirector.generateVoidWave(ctx.mapNumber, true)
+      : this.enemyDirector.generateWave(ctx, this.player, dt, this.runDirector, this.currentBiome);
+    if (room.voidVariant === 'corrupted') {
+      list.splice(0, 1, ...this.enemyDirector.generateVoidWave(ctx.mapNumber, false));
+    }
     this.enemiesToSpawn = list;
     this.spawnTimer = 0.2;
   }
@@ -2572,7 +2595,9 @@ export class GameEngine {
     room.status = 'cleared';
     this.roomCombatActive = false;
     audio.play('levelup');
-    if (room.kind === 'combat') {
+    if (room.voidVariant === 'sanctum') {
+      this.spawnPickup(this.player.x, this.player.y, 'relic', VOID_RELIC.color, 0, undefined, VOID_RELIC.id);
+    } else if (room.kind === 'combat') {
       const mods = this.runDirector.getWorldEvent()?.mods;
       if (mods?.roomHeal && this.player.hp > 0) {
         this.player.hp = Math.min(this.player.maxHp, this.player.hp + Math.round(this.player.maxHp * mods.roomHeal));
@@ -2623,15 +2648,16 @@ export class GameEngine {
       y = this.player.y < b.y + b.h / 2 ? b.y + b.h - margin : b.y + margin;
     }
 
-    const opponent = this.opposingRoster[this.nextOpponent++ % this.opposingRoster.length];
+    const voidCreature = VOID_ENEMIES.some(enemy => enemy.id === def.id);
+    const opponent = voidCreature ? undefined : this.opposingRoster[this.nextOpponent++ % this.opposingRoster.length];
     const mods = this.runDirector.getWorldEvent()?.mods;
     const hp = mods?.enemyHp ? Math.round(def.hp * mods.enemyHp) : def.hp;
     this.enemies.push({
       id: this.nextId++,
       defId: def.id,
-      characterId: opponent.id,
-      weaponId: getBaseWeapon(opponent.startingWeapon).id,
-      name: opponent.name,
+      characterId: opponent?.id ?? '',
+      weaponId: getBaseWeapon(opponent?.startingWeapon ?? 'pulse_pistol').id,
+      name: opponent?.name ?? def.name,
       x,
       y,
       hp,
@@ -3757,6 +3783,56 @@ export class GameEngine {
     }
   }
 
+  private visibleVoidGate() {
+    const gate = this.voidGate;
+    if (!gate) return null;
+    const returning = this.currentRoomId === gate.chamber?.id;
+    const room = returning ? gate.chamber : gate.origin;
+    if (room?.id !== this.currentRoomId || room.status !== 'cleared') return null;
+    const { x, y, w, h } = room.bounds;
+    return {
+      x: x + w / 2,
+      y: y + h / 2 + 124,
+      label: returning ? 'Volver a la calle' : 'Entrar en la fisura',
+      returning,
+    };
+  }
+
+  private crossVoidGate(returning: boolean) {
+    const gate = this.voidGate;
+    if (!gate) return;
+    if (!gate.chamber) {
+      gate.chamber = {
+        id: Math.max(...this.rooms.map(room => room.id)) + 1,
+        kind: 'combat', label: 'Cámara de la Fisura', status: 'locked', discovered: false,
+        bounds: { x: this.worldW + 1400, y: 120, w: 680, h: 480 },
+        connections: [], voidVariant: 'sanctum',
+      };
+      this.rooms.push(gate.chamber);
+      this.worldW = gate.chamber.bounds.x + gate.chamber.bounds.w + 80;
+    }
+    const destination = returning ? gate.origin : gate.chamber;
+    const { x, y, w, h } = destination.bounds;
+    const p = this.player;
+    p.x = x + w / 2;
+    p.y = y + h / 2 + (returning ? 207 : -90);
+    p.isDashing = false;
+    this.inCorridor = false;
+    this.ultimateRoom = -1;
+    this.projectiles = [];
+    this.currentRoomId = destination.id;
+    this.camera = { x: p.x, y: p.y, shake: 0 };
+    if (this.pet) {
+      this.pet.x = p.x;
+      this.pet.y = p.y;
+      this.pet.trail = [];
+    }
+    this.nearestChest = this.nearestEvent = null;
+    this.closestPickup = this.nearestWeapon = null;
+    this.stackedPickupCount = 0;
+    if (destination.status === 'locked') this.activateRoom(destination);
+  }
+
   private handleInteractables(input: InputState) {
     const p = this.player;
 
@@ -3820,6 +3896,11 @@ export class GameEngine {
     if (!input.interact) return;
 
     // 4) Una única acción por pulsación de [E]
+    const voidGate = this.visibleVoidGate();
+    if (voidGate && Math.hypot(voidGate.x - p.x, voidGate.y - p.y) < 60) {
+      this.crossVoidGate(voidGate.returning);
+      return;
+    }
     if (portalInRange && this.portal?.active) {
       this.advanceToNextMap();
       this.nearestChest = null;
@@ -4495,7 +4576,8 @@ export class GameEngine {
       ctx.scale(actorScale, actorScale);
       const faceX = this.player.x - e.x;
       const faceY = this.player.y - e.y;
-      const enemySprite = spriteAtlas.drawCharacter(ctx, e.characterId, e, 0, 0, {
+      const voidSprite = drawVoidCreature(ctx, e.defId, this.worldTime, e.hitFlash > 0);
+      const enemySprite = !voidSprite && spriteAtlas.drawCharacter(ctx, e.characterId, e, 0, 0, {
         now: this.worldTime,
         faceX,
         faceY,
@@ -4509,7 +4591,7 @@ export class GameEngine {
         aimAngle: e.rangedAim?.angle ?? Math.atan2(faceY, faceX),
       });
       ctx.restore();
-      if (!enemySprite) {
+      if (!enemySprite && !voidSprite) {
         ctx.shadowColor = e.glow;
         ctx.shadowBlur = e.isBoss ? 28 : 14;
         ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : e.color;
@@ -4776,11 +4858,17 @@ export class GameEngine {
       ctx.restore();
     }
 
+    const voidGate = this.visibleVoidGate();
+    if (voidGate) drawVoidPortal(ctx, voidGate.x, voidGate.y, this.worldTime);
+
     ctx.fillStyle = '#ffe14a';
     ctx.font = 'bold 12px monospace';
     ctx.textAlign = 'center';
     const interactHint = this.touchLayout.matches ? '' : `[${codeLabel(this.bindings.interact)}] `;
-    if (this.portal?.active && Math.hypot(this.portal.x - p.x, this.portal.y - p.y) < 60) {
+    if (voidGate && Math.hypot(voidGate.x - p.x, voidGate.y - p.y) < 60) {
+      ctx.fillStyle = '#dfb7ff';
+      ctx.fillText(interactHint + voidGate.label.toUpperCase(), voidGate.x, voidGate.y - 42);
+    } else if (this.portal?.active && Math.hypot(this.portal.x - p.x, this.portal.y - p.y) < 60) {
       const lbl = this.portal.kind === 'final' ? 'PORTAL FINAL' : 'DESCENDER';
       ctx.fillText(interactHint + lbl, this.portal.x, this.portal.y - 42);
     } else if (this.nearestEvent) {
@@ -4899,6 +4987,10 @@ export class GameEngine {
     for (const r of this.rooms) {
       const b = r.bounds;
       const lit = r.discovered || r.status !== 'locked';
+      if (lit && r.voidVariant) {
+        drawCorruptedRoom(ctx, r);
+        continue;
+      }
       if (!spriteAtlas.drawWorldIsland(ctx, worldId, b, r.id)) return false;
       if (lit && r.kind !== 'portal' && r.kind !== 'boss') {
         spriteAtlas.drawWorldProps(ctx, worldId, b, r.id);
@@ -5017,6 +5109,7 @@ export class GameEngine {
         }
       }
 
+      if (lit && room.voidVariant) drawCorruptedRoom(ctx, room);
       if (lit && room.kind !== 'portal') {
         ctx.fillStyle = 'rgba(226,232,240,0.35)';
         ctx.font = 'bold 16px monospace';

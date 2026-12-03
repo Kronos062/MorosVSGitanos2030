@@ -9,6 +9,8 @@ let quotaFull = false;
   removeItem: (k: string) => { store.delete(k); },
 };
 import { runRandom } from '../../src/game/random';
+import { planVoidCorruption } from '../../src/game/voidCorruption';
+import type { RoomNode } from '../../src/game/types';
 import { RunDirector } from '../../src/game/runDirector';
 import { pickWorldEvent, WORLD_EVENTS } from '../../src/content/worldEvents';
 import { EnemyDirector, EncounterMemory } from '../../src/game/enemyDirector';
@@ -46,7 +48,8 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
   assert.equal(draw(.949, .7)?.id, 'merchant_festival');
   assert.equal(draw(.949, .99)?.id, 'ghost_fog');
   assert.equal(draw(.95)?.id, 'eclipse');
-  assert.equal(draw(.989, .99)?.id, 'royal_hunt');
+  assert.equal(draw(.989, .5)?.id, 'royal_hunt');
+  assert.equal(draw(.989, .99)?.id, 'void_corruption');
   assert.equal(draw(.99), undefined);
 
   runRandom.setSeed(247);
@@ -73,6 +76,21 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
   director.resetRun();
   assert.equal(director.getWorldEvent(), undefined);
   assert.equal(director.getEnemyEliteWeightMult(), 1);
+}
+
+{
+  const rooms: RoomNode[] = (['start', 'boss', 'combat', 'combat', 'combat', 'treasure'] as const)
+    .map((kind, id) => ({ id, kind, bounds: { x: 0, y: 0, w: 1, h: 1 }, status: 'locked', discovered: false, connections: [], label: kind }));
+  runRandom.setSeed(472);
+  const expectedLoot = runRandom.next('loot');
+  runRandom.setSeed(472);
+  const plans = rooms.map((_, index) => planVoidCorruption(rooms, 1, index + 1, rooms.length, 1));
+  assert.equal(plans.filter(plan => plan.origin).length, 1);
+  assert.ok(plans.every(plan => plan.corrupted.length === 1 && plan.corrupted[0].kind === 'combat'));
+  const secretMap = plans.findIndex(plan => plan.origin) + 1;
+  assert.deepEqual(planVoidCorruption(rooms, 1, secretMap, rooms.length, 1), plans[secretMap - 1]);
+  assert.ok(plans[secretMap - 1].corrupted.includes(plans[secretMap - 1].origin!));
+  assert.equal(runRandom.next('loot'), expectedLoot);
 }
 
 {

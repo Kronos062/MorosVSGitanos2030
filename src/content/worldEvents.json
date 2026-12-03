@@ -80,5 +80,16 @@
       "bossXp": 1.5,
       "bossBonusChest": "chest_armory"
     }
+  },
+  {
+    "id": "void_corruption",
+    "rarity": "rare",
+    "name": "Corrupción del Vacío",
+    "description": "El Vacío transforma algunas calles. En ellas aparecen criaturas exclusivas de este suceso.",
+    "reward": "Explorar las calles corrompidas puede revelar una recompensa oculta.",
+    "color": "#c594fc",
+    "tint": "#322048",
+    "tintAlpha": 0.13,
+    "mods": { "voidCorruption": { "portalChance": 0.65 } }
   }
 ]

@@ -155,6 +155,7 @@ export interface RoomNode {
   connections: number[];
   label: string;
   eventId?: string;
+  voidVariant?: 'corrupted' | 'sanctum';
 }
 
 export interface CorridorNode {

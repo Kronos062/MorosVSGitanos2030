@@ -57,10 +57,28 @@ export const BOSSES: EnemyDef[] = [
   { id: 'boss_ojo_zoco', name: 'Ojo del Zoco 2030', hp: 3200, speed: 55, damage: 49, size: 42, color: '#ffe14a', glow: '#00f0ff', shape: 'hexagon', score: 700, xp: 450, aiProfile: 'ranged_kiter', attackRange: 450, aimSeconds: 0.37, attackCooldown: 0.9, projectile: { speed: 310, color: '#ffe14a', size: 6 }, tags: ['boss', 'ai'], lore: 'IA de vigilancia que gobernó el zoco durante décadas. Ahora ve enemigos en cada esquina y dispara primero.', threat: 5, cost: 26, role: 'boss' },
 ];
 
+export const VOID_ENEMIES: readonly [EnemyDef, EnemyDef] = [
+  {
+    id: 'void_splitter', name: 'Desgarrador del Vacío', hp: 140, speed: 112, damage: 19, size: 18,
+    color: '#b67dea', glow: '#7650bb', shape: 'diamond', score: 35, xp: 30,
+    aiProfile: 'chaser', attackRange: 24, attackCooldown: 0.58, evadePattern: { distance: 56, cooldown: 4.5 },
+    tags: ['void', 'melee'], lore: 'Sigue las grietas del suelo. Se aparta de los disparos antes de abalanzarse.',
+    threat: 2, cost: 4, role: 'assassin',
+  },
+  {
+    id: 'void_lantern', name: 'Farol del Vacío', hp: 165, speed: 60, damage: 21, size: 18,
+    color: '#be99fb', glow: '#845be5', shape: 'hexagon', score: 42, xp: 34,
+    aiProfile: 'ranged_kiter', attackRange: 410, attackCooldown: 1.65, aimSeconds: 0.52,
+    projectile: { speed: 255, color: '#dfb7ff', size: 6 },
+    tags: ['void', 'ranged'], lore: 'La luz de su núcleo se concentra antes de disparar.',
+    threat: 3, cost: 5, role: 'ranged',
+  },
+];
+
 export function getEnemy(id: string): EnemyDef | undefined {
-  return ENEMIES.find((e) => e.id === id) ?? BOSSES.find((e) => e.id === id);
+  return ENEMIES.find((e) => e.id === id) ?? BOSSES.find((e) => e.id === id) ?? VOID_ENEMIES.find((e) => e.id === id);
 }
 
 export const BESTIARY_LORE: Record<string, { name: string; desc: string }> = Object.fromEntries(
-  [...ENEMIES, ...BOSSES].map((e) => [e.id, { name: e.name, desc: e.lore }]),
+  [...ENEMIES, ...BOSSES, ...VOID_ENEMIES].map((e) => [e.id, { name: e.name, desc: e.lore }]),
 );

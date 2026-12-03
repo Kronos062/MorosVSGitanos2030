@@ -247,7 +247,13 @@ export const LEGACY_RELICS = (Object.keys(LEGACY_RELIC_DEFS) as WeaponLegacyKind
   ...LEGACY_RELIC_DEFS[kind], legacy: kind, color: WEAPON_LEGACIES[kind].color, rarity: 'epic' as const, icon: '',
 }));
 const legacyRelicsById = new Map<string, (typeof LEGACY_RELICS)[number]>(LEGACY_RELICS.map(item => [item.id, item]));
+export const VOID_RELIC: ItemDef = {
+  id: 'relic_void_heart', name: 'Corazón de la Fisura', rarity: 'epic',
+  icon: '', color: '#c594fc', description: '+1 rebote de proyectiles y +0,10 de energía por segundo.',
+  mods: [{ stat: 'bounce', op: 'add', value: 1 }, { stat: 'energyRegen', op: 'add', value: 0.1 }],
+};
 const itemsById = new Map(ITEMS.map(item => [item.id, item]));
+itemsById.set(VOID_RELIC.id, VOID_RELIC);
 
 export function getLegacyRelic(id: string) {
   return legacyRelicsById.get(id);
