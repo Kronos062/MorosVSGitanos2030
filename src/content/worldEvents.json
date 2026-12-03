@@ -102,5 +102,16 @@
     "tint": "#5c5833",
     "tintAlpha": 0.14,
     "mods": { "championWaveChance": 0.4, "eliteLootTable": "enemy_ancestral_elite" }
+  },
+  {
+    "id": "grand_hunt",
+    "rarity": "legendary",
+    "name": "La Gran Cacería",
+    "description": "En cada mapa debes derrotar a dos jefes distintos, uno tras otro. El portal se abre al ganar el segundo combate.",
+    "reward": "Dos cofres de jefe por mapa y un 50 % más de monedas al completar el ciclo.",
+    "color": "#f8bc73",
+    "tint": "#654833",
+    "tintAlpha": 0.2,
+    "mods": { "bossBonusChest": "chest_boss", "grandHunt": { "intermission": 2.5, "victoryGoldBonus": 0.5 } }
   }
 ]

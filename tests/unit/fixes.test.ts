@@ -51,7 +51,8 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
   assert.equal(draw(.989, .35)?.id, 'royal_hunt');
   assert.equal(draw(.989, .6)?.id, 'void_corruption');
   assert.equal(draw(.989, .99)?.id, 'ancestral_invasion');
-  assert.equal(draw(.99), undefined);
+  assert.equal(draw(.99)?.id, 'grand_hunt');
+  assert.equal(draw(.9999)?.id, 'grand_hunt');
 
   runRandom.setSeed(247);
   const ordinaryLoot = runRandom.next('loot');

@@ -348,6 +348,8 @@ export interface GameStats {
   goldEarned: number;
   /** Oro acumulado ganado en la partida; es la base del premio de monedas roguelite. */
   goldGross?: number;
+  victoryGoldBonus?: number;
+  bossSequence?: { current: number; total: number; nextIn?: number };
   currentRoomLabel: string;
   roomsCleared: number;
   roomsTotal: number;

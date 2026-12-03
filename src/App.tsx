@@ -792,6 +792,7 @@ export default function App() {
             <div className="boss-bar">
               <div className="name">
                 {stats.boss.name}
+                {stats.bossSequence && <span> · {stats.bossSequence.current}/{stats.bossSequence.total}</span>}
                 {stats.boss.phase && (
                   <span style={{ marginLeft: 8, fontSize: '0.8em', color: '#ffe14a' }}>
                     — {stats.boss.phase}
@@ -801,6 +802,11 @@ export default function App() {
               <div className="bar">
                 <div className="fill" style={{ width: `${(stats.boss.hp / stats.boss.maxHp) * 100}%` }} />
               </div>
+            </div>
+          )}
+          {!stats.boss && stats.bossSequence?.nextIn !== undefined && (
+            <div className="boss-bar">
+              <div className="name">Segundo jefe en {stats.bossSequence.nextIn} s</div>
             </div>
           )}
           {stats.activeChallenge && (
@@ -1681,6 +1687,9 @@ export default function App() {
                 <div className="stat-row"><span>Salas</span><span className="stat-value">{stats.roomsCleared}/{stats.roomsTotal}</span></div>
                 <div className="stat-row"><span>Bajas</span><span className="stat-value">{stats.kills}</span></div>
                 <div className="stat-row"><span>Monedas ganadas</span><span className="stat-value"><CoinMark /> {stats.goldEarned}</span></div>
+                {!!stats.victoryGoldBonus && (
+                  <div className="stat-row"><span>Incluye el bono de La Gran Cacería</span><span className="stat-value"><CoinMark /> {stats.victoryGoldBonus}</span></div>
+                )}
               </div>
 
               {(() => {
