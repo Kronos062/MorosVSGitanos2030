@@ -1,6 +1,7 @@
 import type { NeonBeatPattern, PlasmaFanPattern, RangedAim } from './rangedCombat';
 import type { GroundSlam, GroundSlamImpact, GroundSlamPattern } from './groundSlam';
 import type { TentaclePattern, TentacleStrike } from './tentacleStrike';
+import type { EyeSweep, EyeSweepPattern } from './eyeSweep';
 
 export interface Vec2 {
   x: number;
@@ -68,6 +69,9 @@ export interface EnemyEntity {
   tentaclePattern?: TentaclePattern;
   tentacleStrike?: TentacleStrike;
   tentaclesNext?: boolean;
+  eyeSweepPattern?: EyeSweepPattern;
+  eyeSweep?: EyeSweep;
+  eyeSweepReverse?: boolean;
   groundSlamPattern?: GroundSlamPattern;
   groundSlam?: GroundSlam;
   groundSlamImpact?: GroundSlamImpact;

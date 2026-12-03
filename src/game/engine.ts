@@ -6,6 +6,7 @@ import { drawHostileShot, drawRoomDoors } from './sprites/roomDoors';
 import { drawEnemyAim, drawSpreadAim } from './sprites/enemyAim';
 import { drawGroundSlamImpact, drawGroundSlamWarning } from './sprites/groundSlam';
 import { drawTentacleStrike } from './sprites/tentacleStrike';
+import { drawEyeSweep } from './sprites/eyeSweep';
 import { drawColossusRampart, drawColossusCounter } from './sprites/colossusResonance';
 import { drawBerserkerFury } from './sprites/berserkerResonance';
 import { drawHunterCrest, drawHunterMark } from './sprites/hunterResonance';
@@ -82,6 +83,7 @@ import { RunDirector, type RunTelemetry } from './runDirector';
 import { advanceRangedAim, beginRangedAim, bossVolleyAngles, rangedStep } from './rangedCombat';
 import { beginGroundSlam, groundSlamContains, GROUND_SLAM_IMPACT_SECONDS, type GroundSlamPattern } from './groundSlam';
 import { beginTentacleStrike, TENTACLE_LINGER, type TentaclePattern } from './tentacleStrike';
+import { beginEyeSweep, eyeSweepHits, type EyeSweepPattern } from './eyeSweep';
 import { hasCompleteLegacyBuild, trackFiredLegacy } from './achievements';
 import { LEGACY_KINDS, type RunSnapshot } from './runProgress';
 import { pickBiomeForMap, type BiomeDef } from '../content/biomes';
@@ -2932,6 +2934,9 @@ export class GameEngine {
         e.tentaclePattern = ph.tentacles;
         e.tentacleStrike = undefined;
         e.tentaclesNext = !!ph.tentacles;
+        e.eyeSweepPattern = ph.eyeSweep;
+        e.eyeSweep = undefined;
+        e.eyeSweepReverse = false;
         e.groundSlamPattern = ph.groundSlam;
         e.groundSlam = undefined;
         if (ph.phaseInvuln) e.phaseInvuln = ph.phaseInvuln;
@@ -3007,6 +3012,7 @@ export class GameEngine {
         e.rangedAim = undefined;
         e.groundSlam = undefined;
         e.tentacleStrike = undefined;
+        e.eyeSweep = undefined;
         continue;
       }
       const dx = p.x - e.x;
@@ -3018,6 +3024,7 @@ export class GameEngine {
 
       const slamPattern = e.groundSlamPattern;
       const tentaclePattern = e.tentaclePattern;
+      const eyePattern = e.eyeSweepPattern;
       const canAim = (slamPattern || e.aiProfile === 'ranged_kiter') &&
         targetInRoom && !!room && rectsOverlapPoint(room.bounds, e.x, e.y) &&
         e.spawnAnim <= 0 && (e.phaseInvuln ?? 0) <= 0;
@@ -3033,12 +3040,19 @@ export class GameEngine {
           continue;
         }
       }
+      if (eyePattern) {
+        if (!canAim) e.eyeSweep = undefined;
+        else if (e.eyeSweep || (e.attackTimer <= 0 && dist <= e.attackRange)) {
+          this.updateEyeSweep(e, eyePattern, dt);
+          continue;
+        }
+      }
 
       if (e.aiProfile === 'chaser') {
         e.x += nx * spd * dt;
         e.y += ny * spd * dt;
       } else if (e.aiProfile === 'ranged_kiter') {
-        if (canAim && e.projectile && (e.rangedAim || (dist <= e.attackRange && e.attackTimer <= 0))) {
+        if (!eyePattern && canAim && e.projectile && (e.rangedAim || (dist <= e.attackRange && e.attackTimer <= 0))) {
           this.chargeEnemyShot(e, e.projectile, dt, Math.atan2(ny, nx), dist);
         } else {
           e.rangedAim = undefined;
@@ -3126,6 +3140,26 @@ export class GameEngine {
       enemy.tentacleStrike = undefined;
       enemy.tentaclesNext = false;
       enemy.attackTimer = strike.pattern.recovery;
+    }
+  }
+
+  private updateEyeSweep(enemy: EnemyEntity, pattern: EyeSweepPattern, dt: number) {
+    const sweep = enemy.eyeSweep;
+    if (!sweep) {
+      enemy.eyeSweep = beginEyeSweep(enemy, this.player, pattern, enemy.size * .72, enemy.attackRange, !!enemy.eyeSweepReverse);
+      return;
+    }
+    const previous = sweep.elapsed;
+    sweep.elapsed += dt;
+    if (previous < pattern.windup && sweep.elapsed >= pattern.windup) audio.play('shoot_heavy');
+    if (!sweep.hitPlayer && !this.player.isDashing && eyeSweepHits(sweep, this.player, previous, sweep.elapsed, 12)) {
+      sweep.hitPlayer = true;
+      this.damagePlayer(enemy.damage);
+    }
+    if (sweep.elapsed >= pattern.windup + pattern.duration) {
+      enemy.eyeSweep = undefined;
+      enemy.eyeSweepReverse = !enemy.eyeSweepReverse;
+      enemy.attackTimer = pattern.recovery;
     }
   }
 
@@ -4698,7 +4732,7 @@ export class GameEngine {
   }
 
   private drawGroundAttacks(ctx: CanvasRenderingContext2D) {
-    if (!this.enemies.some(enemy => !enemy.dead && (enemy.groundSlam || enemy.groundSlamImpact || enemy.tentacleStrike))) return;
+    if (!this.enemies.some(enemy => !enemy.dead && (enemy.groundSlam || enemy.groundSlamImpact || enemy.tentacleStrike || enemy.eyeSweep))) return;
     const room = this.rooms.find(room => room.id === this.activeCombatRoomId);
     if (!room) return;
     const { x, y, w, h } = room.bounds;
@@ -4711,6 +4745,7 @@ export class GameEngine {
       if (enemy.groundSlam) drawGroundSlamWarning(ctx, enemy.groundSlam);
       if (enemy.groundSlamImpact) drawGroundSlamImpact(ctx, enemy.groundSlamImpact, this.worldTime);
       if (enemy.tentacleStrike) drawTentacleStrike(ctx, enemy.tentacleStrike);
+      if (enemy.eyeSweep) drawEyeSweep(ctx, enemy.eyeSweep);
     }
     ctx.restore();
   }

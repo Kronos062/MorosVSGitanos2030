@@ -10,6 +10,7 @@
 import type { GroundSlamPattern } from '../game/groundSlam';
 import type { NeonBeatPattern, PlasmaFanPattern } from '../game/rangedCombat';
 import type { TentaclePattern } from '../game/tentacleStrike';
+import type { EyeSweepPattern } from '../game/eyeSweep';
 
 export interface BossPhase {
   /** Activate when HP% (0..1) drops below this value. */
@@ -28,6 +29,7 @@ export interface BossPhase {
   plasmaFan?: PlasmaFanPattern;
   neonBeat?: NeonBeatPattern;
   tentacles?: TentaclePattern;
+  eyeSweep?: EyeSweepPattern;
   /** Enemies to spawn when entering this phase (by defId). */
   adds?: Array<{ defId: string; count: number }>;
   /** Color/glow override (visual indicator of phase). */
@@ -355,17 +357,15 @@ export const BOSS_DEFS: BossDef[] = [
       {
         hpThreshold: 1.0,
         name: 'Escaneo Constante',
-        description: 'El Ojo recorre el zoco con pulsos láser dorados. Cadencia elevada.',
-        attackCooldownMult: 0.9,
-        extraProjectile: { speed: 1.05, color: '#ffe14a' },
+        description: 'Marca un sector en el suelo y lo recorre con un láser dorado. Alterna el sentido de cada barrido.',
+        eyeSweep: { arc: 1.05, windup: .95, duration: .85, recovery: 1.12, halfWidth: 8 },
       },
       {
         hpThreshold: 0.55,
         name: 'Modo Paranoia',
-        description: 'La IA teme a todo. Disparos más rápidos y certeros, color carmesí.',
+        description: 'El láser recorre un sector más amplio y tarda menos en activarse.',
+        eyeSweep: { arc: 1.25, windup: .87, duration: .83, recovery: 1.03, halfWidth: 9 },
         speedMult: 1.2,
-        attackCooldownMult: 0.75,
-        extraProjectile: { speed: 1.2, size: 1.25, color: '#ff3b5c' },
         colorOverride: '#ff3b5c',
         glowOverride: '#ffe14a',
         phaseInvuln: 0.8,
@@ -373,8 +373,8 @@ export const BOSS_DEFS: BossDef[] = [
       {
         hpThreshold: 0.2,
         name: 'Contramedidas Masivas',
-        description: 'Invoca drones de defensa y cánidos de seguridad. Despliegue total.',
-        attackCooldownMult: 0.7,
+        description: 'El barrido gana anchura mientras aparecen drones y cánidos de seguridad.',
+        eyeSweep: { arc: 1.45, windup: .79, duration: .81, recovery: .94, halfWidth: 10 },
         damageMult: 1.1,
         adds: [
           { defId: 'cyber_hound', count: 3 },
@@ -388,10 +388,10 @@ export const BOSS_DEFS: BossDef[] = [
       {
         hpThreshold: 0.12,
         name: 'Cortafuegos Feroz',
-        description: 'Fase de ascensión: duplica la seguridad. Invoca mercenarios y francotiradores.',
+        description: 'Reduce el tiempo entre barridos e invoca mercenarios y francotiradores.',
+        eyeSweep: { arc: 1.62, windup: .73, duration: .78, recovery: .88, halfWidth: 11 },
         speedMult: 1.35,
         damageMult: 1.2,
-        attackCooldownMult: 0.6,
         adds: [
           { defId: 'assassin', count: 2 },
           { defId: 'sniper', count: 1 },
@@ -404,11 +404,10 @@ export const BOSS_DEFS: BossDef[] = [
       {
         hpThreshold: 0.04,
         name: 'Apagón del Zoco',
-        description: 'Fase suprema: la IA colapsa y arrastra todo consigo. Sin escapatoria.',
+        description: 'El láser alcanza su mayor anchura y cubre el sector más amplio.',
+        eyeSweep: { arc: 1.80, windup: .68, duration: .75, recovery: .82, halfWidth: 12 },
         speedMult: 1.5,
         damageMult: 1.3,
-        attackCooldownMult: 0.5,
-        extraProjectile: { speed: 1.3, size: 1.4, color: '#ff2a4b' },
         adds: [
           { defId: 'dread_mech', count: 1 },
           { defId: 'plasma_sentry', count: 2 },

@@ -17,6 +17,7 @@ import { BOSSES, ENEMIES, getEnemy } from '../../src/content/enemies';
 import { getBossPhases } from '../../src/content/bosses';
 import { beginGroundSlam, groundSlamContains } from '../../src/game/groundSlam';
 import { beginTentacleStrike } from '../../src/game/tentacleStrike';
+import { beginEyeSweep, eyeSweepAngle, eyeSweepHits } from '../../src/game/eyeSweep';
 import { ACHIEVEMENTS, hasCompleteLegacyBuild, trackFiredLegacy } from '../../src/game/achievements';
 import { getPet } from '../../src/content/pets';
 import { availableAncestralResonances } from '../../src/content/ancestralResonances';
@@ -29,6 +30,28 @@ import { advanceRangedAim, beginRangedAim, bossVolleyAngles, isRangedAimLocked, 
 import { SECRET_PET_ART } from '../../src/game/sprites/secretPets';
 import { blackjackPayout, blackjackResult, finishDealer, handScore, roulettePayout, shuffledDeck } from '../../src/game/casino';
 import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, PET_ROLL_PRICE, UPGRADES, upgradeCost } from '../../src/game/lobbyEconomy';
+
+{
+  const phases = getBossPhases('boss_ojo_zoco');
+  const patterns = phases.map(phase => phase.eyeSweep!);
+  assert.deepEqual(phases.slice(3).map(phase => phase.minAscensionLevel), [3, 6]);
+  assert.ok(patterns.every((pattern, i) => i === 0 || (pattern.arc > patterns[i - 1].arc &&
+    pattern.windup < patterns[i - 1].windup && pattern.halfWidth > patterns[i - 1].halfWidth)));
+  const pattern = patterns[0];
+  const forward = beginEyeSweep({ x: 0, y: 0 }, { x: -250, y: 0 }, pattern, 30, 450, false);
+  const reverse = beginEyeSweep({ x: 0, y: 0 }, { x: -250, y: 0 }, pattern, 30, 450, true);
+  const end = pattern.windup + pattern.duration;
+  const middle = pattern.windup + pattern.duration / 2;
+  assert.equal(eyeSweepAngle(reverse, 0), eyeSweepAngle(forward, end));
+  assert.equal(eyeSweepAngle(reverse, end), eyeSweepAngle(forward, 0));
+  assert.equal(eyeSweepHits(forward, { x: -250, y: 0 }, 0, .8, 12), false);
+  assert.equal(eyeSweepHits(forward, { x: -250, y: 0 }, middle - .15, middle + .15, 12), true);
+  assert.equal(eyeSweepHits(forward, { x: -250, y: 150 }, 0, end, 12), true);
+  assert.equal(eyeSweepHits(forward, { x: 0, y: 250 }, 0, end, 12), false);
+  assert.equal(eyeSweepHits(forward, { x: -500, y: 0 }, 0, end, 12), false);
+  assert.equal(eyeSweepHits(forward, { x: 0, y: 0 }, 0, end, 12), false);
+  assert.equal(eyeSweepHits(forward, { x: -250, y: 0 }, end, end + .1, 12), false);
+}
 
 {
   const phases = getBossPhases('boss_duende_neon');
