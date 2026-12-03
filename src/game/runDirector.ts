@@ -333,6 +333,7 @@ export class RunDirector {
       if (shift) mult *= shift;
     }
 
+    if (eventDef.type === 'merchant') mult *= this.worldEvent?.mods.merchantWeight ?? 1;
     return Math.max(0.1, mult);
   }
 }
