@@ -1545,6 +1545,18 @@
       "grip": { "x": 6, "y": 11 },
       "muzzle": 18,
       "pixelScale": 2
+    },
+    "changed_sunspike": {
+      "image": "weapons/changed_sunspike.png",
+      "grip": { "x": 6, "y": 11 },
+      "muzzle": 19,
+      "pixelScale": 2
+    },
+    "changed_driftgun": {
+      "image": "weapons/changed_driftgun.png",
+      "grip": { "x": 6, "y": 11 },
+      "muzzle": 18,
+      "pixelScale": 2
     }
   },
   "projectiles": {

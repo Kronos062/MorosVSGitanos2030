@@ -457,11 +457,11 @@ export default function App() {
   useEffect(() => {
     const runScreens: GameScreen[] = ['playing', 'paused', 'build', 'map', 'levelup', 'itempickup', 'pickupchoice', 'event'];
     if (runScreens.includes(screen)) {
-      music.playContext(stats.boss || ancestralActive ? 'boss' : 'run');
+      music.playContext(stats.worldEvent?.id === 'world_changed' ? 'changed' : stats.boss || ancestralActive ? 'boss' : 'run');
       return;
     }
     music.playContext('menu');
-  }, [screen, stats.boss, ancestralActive]);
+  }, [screen, stats.boss, stats.worldEvent?.id, ancestralActive]);
 
   useEffect(() => {
     const unlockMusic = () => {

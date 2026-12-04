@@ -2,7 +2,7 @@ import { LEGACY_RELICS } from '../content/items';
 import { getWeaponLegacyKind, WEAPON_LEGACIES, type WeaponLegacyKind } from '../content/weaponLegacies';
 
 export type AchievementId =
-  | 'first_victory' | 'endless_cycle' | 'single_legacy' | 'complete_build' | 'all_legacies'
+  | 'first_victory' | 'endless_cycle' | 'single_legacy' | 'complete_build' | 'all_legacies' | 'quiet_sun'
   | `legacy_${WeaponLegacyKind}`;
 
 export type AchievementFlags = Partial<Record<AchievementId, true>>;
@@ -11,6 +11,7 @@ export interface RunAchievementMilestones {
   completedLegacies: WeaponLegacyKind[];
   monoLegacyVictory: boolean;
   finalBossWithCompleteBuild: boolean;
+  secretSunDefeated?: boolean;
 }
 
 interface AchievementDef {
@@ -18,6 +19,7 @@ interface AchievementDef {
   name: string;
   description: string;
   legacy?: WeaponLegacyKind;
+  hidden?: boolean;
 }
 
 const LEGACY_ACHIEVEMENTS = (Object.keys(WEAPON_LEGACIES) as WeaponLegacyKind[]).map((legacy) => ({
@@ -34,6 +36,7 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'all_legacies', name: 'Maestría de los seis', description: 'Completa los seis legados a lo largo de tus partidas.' },
   { id: 'single_legacy', name: 'Fiel a un legado', description: 'Gana una partida atacando únicamente con armas de un mismo legado.' },
   { id: 'complete_build', name: 'Build completa', description: 'Derrota al jefe del último mapa con un arma de un legado en mano, cinco armas distintas de ese legado registradas y su reliquia activa.' },
+  { id: 'quiet_sun', name: 'El sol también se apaga', description: 'Derrota al Sol Hueco tras la última puerta del Faro.', hidden: true },
 ];
 
 /** Records the legacy of the weapons actually fired. False means this run used mixed or unaligned weapons. */
@@ -57,6 +60,7 @@ export function checkAchievements(
   if (bestCycle >= 2) next.endless_cycle = true;
   if (milestones?.monoLegacyVictory) next.single_legacy = true;
   if (milestones?.finalBossWithCompleteBuild) next.complete_build = true;
+  if (milestones?.secretSunDefeated) next.quiet_sun = true;
   for (const kind of milestones?.completedLegacies ?? []) next[`legacy_${kind}`] = true;
   if (LEGACY_ACHIEVEMENTS.every(({ id }) => next[id])) next.all_legacies = true;
   return next;

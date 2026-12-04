@@ -1,5 +1,7 @@
 import data from './worldEvents.json';
 
+export type AlternateWorld = 'lost_dimension' | 'world_changed';
+
 export interface WorldEventMods {
   enemyHp?: number;
   enemyDamage?: number;
@@ -26,7 +28,7 @@ export interface WorldEventMods {
   championWaveChance?: number;
   eliteLootTable?: string;
   grandHunt?: { intermission: number; victoryGoldBonus: number };
-  lostDimension?: boolean;
+  alternateWorld?: string;
 }
 
 export interface WorldEventDef {
@@ -43,6 +45,11 @@ export interface WorldEventDef {
 }
 
 export const WORLD_EVENTS: readonly WorldEventDef[] = data;
+
+export function getAlternateWorld(event?: WorldEventDef): AlternateWorld | undefined {
+  const world = event?.mods.alternateWorld;
+  return world === 'lost_dimension' || world === 'world_changed' ? world : undefined;
+}
 
 export const WORLD_EVENT_GROUPS = [
   { rarity: 'common', name: 'Común', start: 75, end: 95 },

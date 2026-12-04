@@ -47,6 +47,14 @@ export const CHESTS: ChestDef[] = [
     id: 'chest_dimension_boss', name: 'Relicario del Guardián',
     color: '#f0b879', glow: '#bc91d9', weaponChance: 1, basicLoot: ['shield', 'score'], highTier: true,
   },
+  {
+    id: 'chest_changed', name: 'Arca de la Deriva',
+    color: '#f6c486', glow: '#be796a', weaponChance: .82, basicLoot: ['score'], highTier: false,
+  },
+  {
+    id: 'chest_changed_boss', name: 'Arca del Faro',
+    color: '#ffe1a3', glow: '#ed976e', weaponChance: 1, basicLoot: ['shield', 'score'], highTier: true,
+  },
 ];
 
 /** Nombres alternativos (los del manifiesto de sprites) → cofre real del juego. */

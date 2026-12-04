@@ -104,15 +104,15 @@ export function BusRecords({ save, onClose }: { save: Pick<SaveData, 'highScores
           <section aria-labelledby="achievement-title">
             <h3 className="records-subtitle" id="achievement-title">Logros · {unlocked}/{ACHIEVEMENTS.length}</h3>
             <ul className="records-achievements">
-              {ACHIEVEMENTS.map(({ id, name, description, legacy }) => {
+              {ACHIEVEMENTS.map(({ id, name, description, legacy, hidden }) => {
                 const earned = !!progress.achievements[id];
                 return <li key={id} data-earned={earned}>
                   <span className="records-achievement-icon" aria-hidden="true">
                     {legacy ? <LegacyMark kind={legacy} /> : <i />}
                   </span>
                   <div>
-                    <h4>{name}</h4>
-                    <p>{description}</p>
+                    <h4>{hidden && !earned ? 'Logro secreto' : name}</h4>
+                    {(!hidden || earned) && <p>{description}</p>}
                     <small>{earned ? 'Conseguido' : 'Pendiente'}</small>
                   </div>
                 </li>;

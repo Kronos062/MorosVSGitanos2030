@@ -26,8 +26,9 @@ import { advanceEnemyEvade, EVADE_MOVE, EVADE_TELL, planEnemyEvade } from '../..
 import { ACHIEVEMENTS, hasCompleteLegacyBuild, trackFiredLegacy } from '../../src/game/achievements';
 import { getPet } from '../../src/content/pets';
 import { availableAncestralResonances } from '../../src/content/ancestralResonances';
-import { DIMENSION_RELICS, LEGACY_RELICS, getItem, getLegacyRelic } from '../../src/content/items';
+import { CHANGED_RELICS, DIMENSION_RELICS, HOLLOW_SUN_RELIC, LEGACY_RELICS, getItem, getLegacyRelic } from '../../src/content/items';
 import { dimensionBiome, DIMENSION_ENEMIES, DIMENSION_WARDEN } from '../../src/content/lostDimension';
+import { changedWorldBiome, HOLLOW_SUN } from '../../src/content/changedWorld';
 import { getLootTable, LootMemory, pickDirectedEquipment, pickDirectedItem, pickDirectedWeapon, rollDirectedQuality, rollLootCategory } from '../../src/game/lootDirector';
 import { pickSkillChoices, skillWeight, SKILLS } from '../../src/content/skills';
 import { buyUpgrade, changeWallet, discoverRelic, discoverWeapon, drawPet, drawPets, equipPet, exportSaveToJson, importSaveFromJson, loadSave, recordRunResult, recordWorldEvent, setBinding, switchFaction, writeSave, recordKills } from '../../src/game/persistence';
@@ -53,7 +54,8 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
   assert.equal(draw(.989, .6)?.id, 'void_corruption');
   assert.equal(draw(.989, .99)?.id, 'ancestral_invasion');
   assert.equal(draw(.99)?.id, 'grand_hunt');
-  assert.equal(draw(.9999, .99)?.id, 'lost_dimension');
+  assert.equal(draw(.9999, .5)?.id, 'lost_dimension');
+  assert.equal(draw(.9999, .99)?.id, 'world_changed');
 
   runRandom.setSeed(247);
   const ordinaryLoot = runRandom.next('loot');
@@ -79,6 +81,24 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
   director.resetRun();
   assert.equal(director.getWorldEvent(), undefined);
   assert.equal(director.getEnemyEliteWeightMult(), 1);
+}
+
+{
+  const changed = WORLD_EVENTS.find(event => event.id === 'world_changed')!;
+  const director = new RunDirector();
+  director.setWorldEvent(changed);
+  const memory = new LootMemory();
+  const table = getLootTable('chest_legendary');
+  const context = { mapNumber: 10, totalMaps: 10, setCounts: {}, weaponTags: [] };
+  const possibleRelics = new Set(CHANGED_RELICS.map(relic => relic.id));
+  assert.equal(new Set(Array.from({ length: 10 }, (_, index) => changedWorldBiome(index + 1).name)).size, 10);
+  assert.equal(getEnemy(HOLLOW_SUN.id), HOLLOW_SUN);
+  assert.equal(getBossPhases(HOLLOW_SUN.id).length, 3);
+  assert.equal(getItem(HOLLOW_SUN_RELIC.id), HOLLOW_SUN_RELIC);
+  for (let i = 0; i < 40; i++) {
+    assert.match(pickDirectedWeapon(table, context, memory, director).baseId, /^changed_/);
+    assert.ok(possibleRelics.has(pickDirectedItem(table, context, memory, director).itemId));
+  }
 }
 
 {
@@ -441,9 +461,14 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
     milestones: { completedLegacies: ['dragon'], monoLegacyVictory: true, finalBossWithCompleteBuild: true },
   };
   const all = recordRunResult(save, finalEntry, won);
-  assert.equal(Object.keys(all.progress.achievements).length, ACHIEVEMENTS.length);
+  assert.equal(all.progress.achievements.quiet_sun, undefined);
+  assert.equal(Object.keys(all.progress.achievements).length, ACHIEVEMENTS.length - 1);
   assert.deepEqual(recordRunResult(loadSave(), finalEntry, won), all);
   assert.deepEqual(importSaveFromJson(exportSaveToJson(all))?.progress.achievements, all.progress.achievements);
+  const secret = recordRunResult(all, finalEntry, {
+    ...won, milestones: { ...won.milestones!, secretSunDefeated: true },
+  });
+  assert.equal(importSaveFromJson(exportSaveToJson(secret))?.progress.achievements.quiet_sun, true);
   store.clear();
 }
 

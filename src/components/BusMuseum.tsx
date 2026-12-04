@@ -1,8 +1,7 @@
 import { useState } from 'react';
 import { getBossPhases } from '../content/bosses';
-import { BOSSES } from '../content/enemies';
-import { DIMENSION_RELICS, getLegacyRelic, ITEMS, LEGACY_RELICS, VOID_RELIC } from '../content/items';
-import { DIMENSION_WARDEN } from '../content/lostDimension';
+import { ALTERNATE_BOSSES, BOSSES } from '../content/enemies';
+import { CHANGED_RELICS, DIMENSION_RELICS, getLegacyRelic, HOLLOW_SUN_RELIC, ITEMS, LEGACY_RELICS, VOID_RELIC } from '../content/items';
 import { PET_DEFS, PET_RARITY_COLORS, PET_RARITY_NAMES } from '../content/pets';
 import { getWeaponLegacyKind, WEAPON_LEGACIES, type WeaponLegacyKind } from '../content/weaponLegacies';
 import { RARITY_COLORS, WEAPON_BASES } from '../content/weapons';
@@ -34,8 +33,8 @@ export function BusMuseum({ save, onArmory, onClose }: {
 }) {
   const [section, setSection] = useState<(typeof SECTIONS)[number][0]>('relics');
   const weaponsFound = WEAPON_BASES.filter(weapon => save.armory[weapon.id]).length;
-  const secretRelics = [VOID_RELIC, ...DIMENSION_RELICS].filter(relic => save.relics[relic.id]);
-  const bosses = save.bestiary[DIMENSION_WARDEN.id] ? [...BOSSES, DIMENSION_WARDEN] : BOSSES;
+  const secretRelics = [VOID_RELIC, ...DIMENSION_RELICS, ...CHANGED_RELICS, HOLLOW_SUN_RELIC].filter(relic => save.relics[relic.id]);
+  const bosses = [...BOSSES, ...ALTERNATE_BOSSES.filter(boss => save.bestiary[boss.id])];
 
   return (
     <div className="screen">

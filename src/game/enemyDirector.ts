@@ -8,6 +8,7 @@ import type { RunDirector } from './runDirector';
 import type { BiomeDef } from '../content/biomes';
 import { runRandom } from './random';
 import { DIMENSION_ENEMIES } from '../content/lostDimension';
+import { CHANGED_ENEMIES } from '../content/changedWorld';
 import type { PlayerState, RoomKind } from './types';
 
 export interface CompositionTemplate {
@@ -397,6 +398,14 @@ export class EnemyDirector {
       ? [shard, map < 4 ? echo : husk]
       : [shard, shard, echo, wave === 1 ? shard : echo, map < 3 ? echo : husk];
     if (!escort && map >= 7) enemies.push(wave === 3 ? husk : shard);
+    return enemies.map(enemy => this.scaleEnemy(enemy, map));
+  }
+
+  generateChangedWave(map: number, wave: number, escort = false): EnemyDef[] {
+    const [crawler, beacon, carrier] = CHANGED_ENEMIES;
+    const enemies = escort ? [crawler, beacon] : [crawler, beacon, crawler, wave === 1 ? crawler : carrier];
+    if (!escort && map >= 4) enemies.push(wave === 2 ? carrier : beacon);
+    if (!escort && map >= 8) enemies.push(carrier);
     return enemies.map(enemy => this.scaleEnemy(enemy, map));
   }
 
