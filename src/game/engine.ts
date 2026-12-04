@@ -30,7 +30,7 @@ import {
   getBaseWeapon,
   type GeneratedWeapon,
 } from '../content/weapons';
-import { BOSSES, getEnemy, isEliteEnemy, VOID_ENEMIES, type EnemyDef } from '../content/enemies';
+import { BOSSES, getEnemy, isEliteEnemy, MINUTE_WARDEN, VOID_ENEMIES, type EnemyDef } from '../content/enemies';
 import { CHAMPION_MUTATION } from '../content/mutations';
 import { dimensionBiome, DIMENSION_WARDEN } from '../content/lostDimension';
 import { changedWorldBiome, HOLLOW_SUN, LIGHTKEEPER } from '../content/changedWorld';
@@ -47,7 +47,7 @@ import {
   pickDirectedItem,
   type BuildContext,
 } from './lootDirector';
-import { ARCHIVE_RELIC, getItem, getLegacyRelic, HOLLOW_SUN_RELIC, LEGACY_RELICS, VOID_RELIC } from '../content/items';
+import { ARCHIVE_RELIC, getItem, getLegacyRelic, HOLLOW_SUN_RELIC, LEGACY_RELICS, MINUTE_RELIC, VOID_RELIC } from '../content/items';
 import { availableAncestralResonances, type AncestralResonance } from '../content/ancestralResonances';
 import {
   getEquipment,
@@ -102,6 +102,7 @@ import { drawCorruptedRoom, drawVoidCreature, drawVoidPortal } from './sprites/v
 import { drawDimensionActor, drawDimensionCache, drawDimensionTerrain } from './sprites/lostDimension';
 import { drawChangedActor, drawChangedTerrain, drawLighthouseDoor } from './sprites/changedWorld';
 import { drawArchiveRoom, drawArchiveSeam } from './sprites/hiddenArchive';
+import { drawMinutePortal, drawMinuteRoom, drawMinuteWarden } from './sprites/minuteTrial';
 
 const ROOM_W = 900;
 const ROOM_H = 700;
@@ -118,6 +119,9 @@ const MAP_ROOMS_MAX = 13;
 const MIN_COMBAT_ROOMS = 5;
 const ARCHIVE_CHEST_THRESHOLD = 8;
 const ARCHIVE_GOLD = 45;
+const MINUTE_TRIAL_SECONDS = 30;
+const MINUTE_TRIAL_MIN_MAP = 4;
+type SecretGate = { kind: 'void' | 'lighthouse' | 'archive' | 'minute'; origin: RoomNode; chamber?: RoomNode };
 const ALTERNATE_LAYOUTS = {
   lost_dimension: { w: 780, h: 620, entrance: 'Anclaje', hall: 'Galería del Umbral', stash: 'Depósito sellado',
     arena: 'Puesto del Guardián', chest: 'chest_dimension', bossChest: 'chest_dimension_boss' },
@@ -396,7 +400,9 @@ export class GameEngine {
   private scoreMultBaseline = 0;
   private runSeed = 0;
   private portal: PortalEntity | null = null;
-  private secretGate: { kind: 'void' | 'lighthouse' | 'archive'; origin: RoomNode; chamber?: RoomNode } | null = null;
+  private secretGate: SecretGate | null = null;
+  private minuteGate: SecretGate | null = null;
+  private minuteVisited = false;
   private archiveVisited = false;
   private chestsOpenedThisRun = 0;
   private secretSunDefeated = false;
@@ -921,10 +927,10 @@ export class GameEngine {
   }
 
   private buildMinimap(): MinimapData {
-    const chamber = this.secretGate?.chamber;
-    const insideChamber = this.currentRoomId === chamber?.id;
+    const chambers = [this.secretGate?.chamber, this.minuteGate?.chamber].filter(room => room !== undefined);
+    const currentChamber = chambers.find(room => room.id === this.currentRoomId);
     return {
-      rooms: this.rooms.filter(r => insideChamber ? r === chamber : r !== chamber).map((r) => ({
+      rooms: this.rooms.filter(r => currentChamber ? r === currentChamber : !chambers.includes(r)).map((r) => ({
         id: r.id,
         kind: r.kind,
         bounds: r.bounds,
@@ -932,7 +938,7 @@ export class GameEngine {
         discovered: r.discovered,
         label: r.label,
       })),
-      corridors: (insideChamber ? [] : this.corridors).map((c) => {
+      corridors: (currentChamber ? [] : this.corridors).map((c) => {
         const a = this.rooms.find((r) => r.id === c.from);
         const b = this.rooms.find((r) => r.id === c.to);
         return {
@@ -1490,6 +1496,7 @@ export class GameEngine {
     this.corridors = [];
     this.buildMapLayout();
     this.secretGate = null;
+    this.minuteGate = null;
     if (world === 'world_changed' && this.mapNumber === TOTAL_MAPS) {
       const origin = this.rooms.find(room => room.kind === 'boss');
       if (origin) this.secretGate = { kind: 'lighthouse', origin };
@@ -1710,6 +1717,7 @@ export class GameEngine {
     this.finalBossWithCompleteBuild = false;
     this.secretSunDefeated = false;
     this.archiveVisited = false;
+    this.minuteVisited = false;
     this.chestsOpenedThisRun = 0;
     this.mapNumber = 1;
     this.cycle = 1;
@@ -2145,7 +2153,7 @@ export class GameEngine {
     this.currentEvent = null;
     this.challengeFailed = false;
     this.challengeTimer = 0;
-    (room as any)._activatedAt = this.worldTime;
+    room.activatedAt = this.worldTime;
     this.enemies = [];
     this.enemiesToSpawn = [];
     this.projectiles = this.projectiles.filter((pr) => pr.owner === 'player');
@@ -2228,7 +2236,7 @@ export class GameEngine {
       return;
     }
     this.roomCombatActive = true;
-    this.roomWaveTotal = room.archive || room.voidVariant === 'sanctum' ? 1 : COMBAT_WAVES;
+    this.roomWaveTotal = room.archive || room.minuteTrial || room.voidVariant === 'sanctum' ? 1 : COMBAT_WAVES;
     this.roomWave = 0;
     this.wave = room.id;
     this.startNextWave(room);
@@ -2260,9 +2268,7 @@ export class GameEngine {
       const eq = getEquipment(id);
       if (eq.setId) setCounts[eq.setId] = (setCounts[eq.setId] ?? 0) + 1;
     }
-    const roomTime = room && (room as any)._activatedAt != null
-      ? this.worldTime - (room as any)._activatedAt
-      : 0;
+    const roomTime = this.worldTime - (room?.activatedAt ?? this.worldTime);
     return {
       mapNumber: this.effectiveMapNumber(),
       roomId: this.currentRoomId,
@@ -2332,6 +2338,11 @@ export class GameEngine {
     ctx.roomTime = 0;
     const dt = this.fixedDt;
     const world = this.alternateWorld();
+    if (room.minuteTrial) {
+      this.enemiesToSpawn = this.enemyDirector.generateMinuteWave(ctx.mapNumber);
+      this.spawnTimer = .2;
+      return;
+    }
     const list = room.archive ? this.enemyDirector.generateArchiveWave(ctx.mapNumber)
       : world === 'lost_dimension' ? this.enemyDirector.generateDimensionWave(ctx.mapNumber, waveNum)
         : world === 'world_changed' ? this.enemyDirector.generateChangedWave(ctx.mapNumber, waveNum)
@@ -2668,7 +2679,9 @@ export class GameEngine {
     room.status = 'cleared';
     this.roomCombatActive = false;
     audio.play('levelup');
-    if (room.archive) {
+    if (room.minuteTrial) {
+      this.spawnPickup(this.player.x, this.player.y, 'relic', MINUTE_RELIC.color, 0, undefined, MINUTE_RELIC.id);
+    } else if (room.archive) {
       this.goldEarned += ARCHIVE_GOLD;
       this.goldGross += ARCHIVE_GOLD;
       this.spawnPickup(this.player.x, this.player.y, 'relic', ARCHIVE_RELIC.color, 0, undefined, ARCHIVE_RELIC.id);
@@ -2735,7 +2748,7 @@ export class GameEngine {
     }
 
     const voidCreature = VOID_ENEMIES.some(enemy => enemy.id === def.id);
-    const creature = voidCreature || def.tags.includes('dimension') || def.tags.includes('changed');
+    const creature = def.id === MINUTE_WARDEN.id || voidCreature || def.tags.includes('dimension') || def.tags.includes('changed');
     const opponent = creature ? undefined : this.opposingRoster[this.nextOpponent++ % this.opposingRoster.length];
     const mods = this.runDirector.getWorldEvent()?.mods;
     const champion = def.champion ? CHAMPION_MUTATION : undefined;
@@ -3606,6 +3619,7 @@ export class GameEngine {
     }
     if (e.isBoss) {
       if (e.defId === HOLLOW_SUN.id) this.secretSunDefeated = true;
+      if (def?.role === 'boss') this.checkMinuteTrial();
       this.bossesDefeated += 1;
       this.enemyDirector.onBossDefeated();
       this.runDirector.onBossDefeated(e.defId);
@@ -3884,7 +3898,9 @@ export class GameEngine {
   }
 
   private visibleSecretGate() {
-    const gate = this.secretGate;
+    const gate = [this.secretGate, this.minuteGate].find(candidate =>
+      candidate && (candidate.origin.id === this.currentRoomId || candidate.chamber?.id === this.currentRoomId),
+    );
     if (!gate) return null;
     const returning = this.currentRoomId === gate.chamber?.id;
     const room = returning ? gate.chamber : gate.origin;
@@ -3895,29 +3911,42 @@ export class GameEngine {
     return {
       x: archive && !returning ? x + w - 42 : x + w / 2,
       y: archive && !returning ? y + Math.floor(h * .29) : y + h / 2 + 124,
-      label: archive ? (returning ? 'Volver a la calle' : 'Examinar la pared')
+      label: gate.kind === 'minute' ? (returning ? 'Volver a la sala del jefe' : 'Cruzar el reloj detenido')
+        : archive ? (returning ? 'Volver a la calle' : 'Examinar la pared')
         : lighthouse ? (returning ? 'Volver al faro' : 'Abrir la puerta del faro')
         : (returning ? 'Volver a la calle' : 'Entrar en la fisura'),
       returning,
       kind: gate.kind,
+      gate,
     };
   }
 
-  private crossSecretGate(returning: boolean) {
-    const gate = this.secretGate;
-    if (!gate) return;
+  private checkMinuteTrial() {
+    if (this.minuteGate || this.minuteVisited || this.alternateWorld() ||
+        this.mapNumber < MINUTE_TRIAL_MIN_MAP || this.roomWave < this.roomWaveTotal) return;
+    const room = this.rooms.find(candidate => candidate.id === this.activeCombatRoomId);
+    if (room?.kind === 'boss' && room.status === 'active' && room.activatedAt !== undefined &&
+        this.worldTime - room.activatedAt <= MINUTE_TRIAL_SECONDS) {
+      this.minuteGate = { kind: 'minute', origin: room };
+    }
+  }
+
+  private crossSecretGate(gate: SecretGate, returning: boolean) {
     if (!gate.chamber) {
       const lighthouse = gate.kind === 'lighthouse';
       const archive = gate.kind === 'archive';
+      const minuteTrial = gate.kind === 'minute';
       if (archive) this.archiveVisited = true;
+      if (minuteTrial) this.minuteVisited = true;
       gate.chamber = {
         id: Math.max(...this.rooms.map(room => room.id)) + 1,
         kind: lighthouse ? 'boss' : 'combat',
-        label: archive ? 'Archivo del Último Inventario' : lighthouse ? 'Cámara del Meridiano' : 'Cámara de la Fisura',
+        label: minuteTrial ? 'Andén del Minuto Perdido'
+          : archive ? 'Archivo del Último Inventario' : lighthouse ? 'Cámara del Meridiano' : 'Cámara de la Fisura',
         status: 'locked', discovered: false,
         bounds: { x: this.worldW + 1400, y: 120, w: 680, h: 480 },
         connections: [], voidVariant: gate.kind === 'void' ? 'sanctum' : undefined,
-        secretBoss: lighthouse, archive,
+        secretBoss: lighthouse, archive, minuteTrial,
       };
       this.rooms.push(gate.chamber);
       this.worldW = gate.chamber.bounds.x + gate.chamber.bounds.w + 80;
@@ -4010,7 +4039,7 @@ export class GameEngine {
     // 4) Una única acción por pulsación de [E]
     const secretGate = this.visibleSecretGate();
     if (secretGate && Math.hypot(secretGate.x - p.x, secretGate.y - p.y) < 60) {
-      this.crossSecretGate(secretGate.returning);
+      this.crossSecretGate(secretGate.gate, secretGate.returning);
       return;
     }
     if (portalInRange && this.portal?.active) {
@@ -4696,7 +4725,8 @@ export class GameEngine {
       const faceY = this.player.y - e.y;
       const creatureSprite = drawVoidCreature(ctx, e.defId, this.worldTime, e.hitFlash > 0) ||
         drawDimensionActor(ctx, e.defId, this.worldTime, e.hitFlash > 0) ||
-        drawChangedActor(ctx, e.defId, this.worldTime, e.hitFlash > 0);
+        drawChangedActor(ctx, e.defId, this.worldTime, e.hitFlash > 0) ||
+        (e.defId === MINUTE_WARDEN.id && drawMinuteWarden(ctx, this.worldTime));
       const enemySprite = !creatureSprite && spriteAtlas.drawCharacter(ctx, e.characterId, e, 0, 0, {
         now: this.worldTime,
         faceX,
@@ -4989,6 +5019,7 @@ export class GameEngine {
 
     const secretGate = this.visibleSecretGate();
     if (secretGate?.kind === 'lighthouse') drawLighthouseDoor(ctx, secretGate.x, secretGate.y, this.worldTime);
+    else if (secretGate?.kind === 'minute') drawMinutePortal(ctx, secretGate.x, secretGate.y, this.worldTime);
     else if (secretGate?.kind === 'archive') drawArchiveSeam(ctx, secretGate.x, secretGate.y, secretGate.returning);
     else if (secretGate) drawVoidPortal(ctx, secretGate.x, secretGate.y, this.worldTime);
 
@@ -5131,8 +5162,9 @@ export class GameEngine {
     for (const r of this.rooms) {
       const b = r.bounds;
       const lit = r.discovered || r.status !== 'locked';
-      if (lit && r.archive) {
-        drawArchiveRoom(ctx, b);
+      if (lit && (r.archive || r.minuteTrial)) {
+        if (r.minuteTrial) drawMinuteRoom(ctx, b);
+        else drawArchiveRoom(ctx, b);
         continue;
       }
       if (lit && r.voidVariant) {
@@ -5267,7 +5299,8 @@ export class GameEngine {
         }
       }
 
-      if (lit && room.archive) drawArchiveRoom(ctx, b);
+      if (lit && room.minuteTrial) drawMinuteRoom(ctx, b);
+      else if (lit && room.archive) drawArchiveRoom(ctx, b);
       else if (lit && room.voidVariant) drawCorruptedRoom(ctx, room);
       if (lit && room.kind !== 'portal') {
         ctx.fillStyle = 'rgba(226,232,240,0.35)';

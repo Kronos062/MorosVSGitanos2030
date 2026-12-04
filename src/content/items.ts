@@ -292,6 +292,12 @@ export const ARCHIVE_RELIC: ItemDef = {
   mods: [{ stat: 'pierce', op: 'add', value: 1 }, { stat: 'fireRateMult', op: 'mult', value: .10 }],
 };
 itemsById.set(ARCHIVE_RELIC.id, ARCHIVE_RELIC);
+export const MINUTE_RELIC: ItemDef = {
+  id: 'relic_minute_needle', name: 'Aguja del Minuto Perdido', rarity: 'epic', icon: '', color: '#b5e0d1',
+  description: 'Reduce 0,15 s la recarga del dash y otorga +8 % de velocidad.',
+  mods: [{ stat: 'dashCooldown', op: 'add', value: -.15 }, { stat: 'speed', op: 'mult', value: .08 }],
+};
+itemsById.set(MINUTE_RELIC.id, MINUTE_RELIC);
 
 export function getLegacyRelic(id: string) {
   return legacyRelicsById.get(id);

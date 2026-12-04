@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { getBossPhases } from '../content/bosses';
 import { ALTERNATE_BOSSES, BOSSES } from '../content/enemies';
-import { ARCHIVE_RELIC, CHANGED_RELICS, DIMENSION_RELICS, getLegacyRelic, HOLLOW_SUN_RELIC, ITEMS, LEGACY_RELICS, VOID_RELIC } from '../content/items';
+import { ARCHIVE_RELIC, CHANGED_RELICS, DIMENSION_RELICS, getLegacyRelic, HOLLOW_SUN_RELIC, ITEMS, LEGACY_RELICS, MINUTE_RELIC, VOID_RELIC } from '../content/items';
 import { PET_DEFS, PET_RARITY_COLORS, PET_RARITY_NAMES } from '../content/pets';
 import { getWeaponLegacyKind, WEAPON_LEGACIES, type WeaponLegacyKind } from '../content/weaponLegacies';
 import { RARITY_COLORS, WEAPON_BASES } from '../content/weapons';
@@ -25,6 +25,14 @@ const LEGACY_GROUPS = (Object.keys(WEAPON_LEGACIES) as WeaponLegacyKind[]).map(k
 const objectSprite = (id: string) => `${import.meta.env.BASE_URL}assets/sprites/objects/${id}.png`;
 const eventPercent = new Intl.NumberFormat('es-ES', { style: 'percent', maximumFractionDigits: 2 });
 const eventDate = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium' });
+const DISCOVERIES = [
+  { relic: ARCHIVE_RELIC, name: 'Archivo del Último Inventario',
+    detail: 'Al abrir ocho cofres durante una partida, una pared falsa puede ceder en una sala despejada.',
+    reward: 'Llave del Archivo y 45 monedas.' },
+  { relic: MINUTE_RELIC, name: 'Andén del Minuto Perdido',
+    detail: 'A partir del mapa 4, derrota al jefe en un máximo de 30 segundos y despeja su sala.',
+    reward: 'Aguja del Minuto Perdido.' },
+];
 
 export function BusMuseum({ save, onArmory, onClose }: {
   save: Pick<SaveData, 'armory' | 'bestiary' | 'relics' | 'pets' | 'worldEvents'>;
@@ -33,7 +41,9 @@ export function BusMuseum({ save, onArmory, onClose }: {
 }) {
   const [section, setSection] = useState<(typeof SECTIONS)[number][0]>('relics');
   const weaponsFound = WEAPON_BASES.filter(weapon => save.armory[weapon.id]).length;
-  const secretRelics = [VOID_RELIC, ...DIMENSION_RELICS, ...CHANGED_RELICS, HOLLOW_SUN_RELIC, ARCHIVE_RELIC].filter(relic => save.relics[relic.id]);
+  const secretRelics = [VOID_RELIC, ...DIMENSION_RELICS, ...CHANGED_RELICS, HOLLOW_SUN_RELIC, ...DISCOVERIES.map(entry => entry.relic)]
+    .filter(relic => save.relics[relic.id]);
+  const discoveries = DISCOVERIES.filter(entry => save.relics[entry.relic.id]);
   const bosses = [...BOSSES, ...ALTERNATE_BOSSES.filter(boss => save.bestiary[boss.id])];
 
   return (
@@ -177,19 +187,19 @@ export function BusMuseum({ save, onArmory, onClose }: {
                 </article>;
               }))}
             </div>
-            {save.relics[ARCHIVE_RELIC.id] && (
+            {discoveries.length > 0 && (
               <>
                 <h3>Secretos descubiertos</h3>
                 <div className="museum-grid">
-                  <article className="museum-entry">
+                  {discoveries.map(({ relic, name, detail, reward }) => <article className="museum-entry" key={relic.id}>
                     <span className="museum-exhibit" aria-hidden="true">
-                      <i className="museum-event-mark" style={{ color: ARCHIVE_RELIC.color }} />
+                      <i className="museum-event-mark" style={{ color: relic.color }} />
                     </span>
-                    <div><h4>Archivo del Último Inventario</h4>
-                      <p>Al abrir ocho cofres durante una partida, una pared falsa puede ceder en una sala despejada.</p>
-                      <p>Recompensa: {ARCHIVE_RELIC.name} y 45 monedas.</p>
+                    <div><h4>{name}</h4>
+                      <p>{detail}</p>
+                      <p>Recompensa · {reward}</p>
                     </div>
-                  </article>
+                  </article>)}
                 </div>
               </>
             )}

@@ -1,6 +1,7 @@
 import {
   ENEMIES,
   isEliteEnemy,
+  MINUTE_WARDEN,
   VOID_ENEMIES,
   type EnemyDef,
 } from '../content/enemies';
@@ -398,6 +399,10 @@ export class EnemyDirector {
       ...this.pickEnemiesForRole('assassin', 1, map),
       ...this.pickEnemiesForRole('tank', 1, map),
     ];
+  }
+
+  generateMinuteWave(map: number): EnemyDef[] {
+    return [this.scaleEnemy(MINUTE_WARDEN, map), ...this.pickEnemiesForRole('ranged', 1, map)];
   }
 
   generateDimensionWave(map: number, wave: number, escort = false): EnemyDef[] {
