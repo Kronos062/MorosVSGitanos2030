@@ -4,6 +4,7 @@ import type { TentaclePattern, TentacleStrike } from './tentacleStrike';
 import type { EyeSweep, EyeSweepPattern } from './eyeSweep';
 import type { EnemyEvade, EvadePattern } from './enemyEvade';
 import type { WorldEventDef } from '../content/worldEvents';
+import type { MythicPower } from '../content/mythicWeapons';
 
 export interface Vec2 {
   x: number;
@@ -37,6 +38,7 @@ export interface Projectile {
   _chainChance?: number;
   /** Set when this projectile is a critical hit — used by the bleed skill. */
   _isCrit?: boolean;
+  mythicPower?: MythicPower;
   hunterFollowUp?: boolean;
   arcaneEcho?: 'normal' | 'ancestral';
 }
@@ -64,6 +66,7 @@ export interface EnemyEntity {
   attackCooldown: number;
   attackTimer: number;
   detectionDelay?: number;
+  mythicParalysisUntil?: number;
   evadePattern?: EvadePattern;
   evadeCooldown?: number;
   evade?: EnemyEvade;
