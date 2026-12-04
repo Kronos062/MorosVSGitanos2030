@@ -392,6 +392,14 @@ export class EnemyDirector {
     return wave.map(enemy => this.scaleEnemy(enemy, map));
   }
 
+  generateArchiveWave(map: number): EnemyDef[] {
+    return [
+      ...this.pickEnemiesForRole('ranged', 1, map),
+      ...this.pickEnemiesForRole('assassin', 1, map),
+      ...this.pickEnemiesForRole('tank', 1, map),
+    ];
+  }
+
   generateDimensionWave(map: number, wave: number, escort = false): EnemyDef[] {
     const [shard, echo, husk] = DIMENSION_ENEMIES;
     const enemies = escort
