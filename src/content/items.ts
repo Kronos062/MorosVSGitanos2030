@@ -298,6 +298,12 @@ export const MINUTE_RELIC: ItemDef = {
   mods: [{ stat: 'dashCooldown', op: 'add', value: -.15 }, { stat: 'speed', op: 'mult', value: .08 }],
 };
 itemsById.set(MINUTE_RELIC.id, MINUTE_RELIC);
+export const GARDEN_RELIC: ItemDef = {
+  id: 'relic_quiet_garden_seed', name: 'Semilla de Vidrio', rarity: 'epic', icon: '', color: '#b7dec1',
+  description: '+1 al escudo máximo y +0,08 de energía por segundo.',
+  mods: [{ stat: 'shield', op: 'add', value: 1 }, { stat: 'energyRegen', op: 'add', value: .08 }],
+};
+itemsById.set(GARDEN_RELIC.id, GARDEN_RELIC);
 
 export function getLegacyRelic(id: string) {
   return legacyRelicsById.get(id);

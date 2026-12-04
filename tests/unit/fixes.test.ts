@@ -9,6 +9,7 @@ let quotaFull = false;
   removeItem: (k: string) => { store.delete(k); },
 };
 import { runRandom } from '../../src/game/random';
+import { advanceGardenSeal, GARDEN_ORDER, updateCleanMapStreak } from '../../src/game/quietGarden';
 import { planVoidCorruption } from '../../src/game/voidCorruption';
 import type { PlayerState, RoomNode } from '../../src/game/types';
 import { RunDirector } from '../../src/game/runDirector';
@@ -37,6 +38,14 @@ import { advanceRangedAim, beginRangedAim, bossVolleyAngles, isRangedAimLocked, 
 import { SECRET_PET_ART } from '../../src/game/sprites/secretPets';
 import { blackjackPayout, blackjackResult, finishDealer, handScore, roulettePayout, shuffledDeck } from '../../src/game/casino';
 import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, PET_ROLL_PRICE, UPGRADES, upgradeCost } from '../../src/game/lobbyEconomy';
+
+{
+  assert.equal(updateCleanMapStreak(1, 5, 6), 0);
+  assert.equal(updateCleanMapStreak(1, 5, 5), 2);
+  assert.equal(advanceGardenSeal(1, 'cuadrado'), 0);
+  assert.equal(GARDEN_ORDER.reduce(advanceGardenSeal, 0), 3);
+  assert.equal(advanceGardenSeal(3, 'rombo'), 3);
+}
 
 {
   const draw = (rarity: number, entry = 0) => {
