@@ -123,6 +123,17 @@
     "color": "#a7e6da",
     "tint": "#25333b",
     "tintAlpha": 0.06,
-    "mods": { "lostDimension": true }
+    "mods": { "alternateWorld": "lost_dimension" }
+  },
+  {
+    "id": "world_changed",
+    "rarity": "legendary",
+    "name": "El Mundo ha Cambiado",
+    "description": "Un sol inmóvil ilumina los restos de la ruta. Cruza las terrazas del Mar de Ceniza y descubre qué hay detrás de su última puerta.",
+    "reward": "Armas y reliquias exclusivas de la ruta, con un secreto al final.",
+    "color": "#ffc887",
+    "tint": "#773b3e",
+    "tintAlpha": 0.045,
+    "mods": { "alternateWorld": "world_changed" }
   }
 ]

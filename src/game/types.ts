@@ -157,6 +157,7 @@ export interface RoomNode {
   label: string;
   eventId?: string;
   voidVariant?: 'corrupted' | 'sanctum';
+  secretBoss?: boolean;
 }
 
 export interface CorridorNode {

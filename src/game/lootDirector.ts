@@ -8,7 +8,8 @@ import {
   type AffixDef,
 } from '../content/weapons';
 import { SET_DEFS, type EquipSlot } from '../content/equipment';
-import { DIMENSION_RELICS, ITEMS, type ItemDef } from '../content/items';
+import { CHANGED_RELICS, DIMENSION_RELICS, ITEMS, type ItemDef } from '../content/items';
+import { getAlternateWorld } from '../content/worldEvents';
 import type { RunDirector } from './runDirector';
 import type { BiomeDef } from '../content/biomes';
 import { runRandom } from './random';
@@ -223,8 +224,8 @@ export function pickDirectedWeapon(
   const pref = computePreference(ctx);
   const buildTags = Array.from(pref.tags);
 
-  const inDimension = !!runDirector?.getWorldEvent()?.mods.lostDimension;
-  const pool = WEAPON_BASES.filter(base => !!base.dimensionOnly === inDimension).map((b) => {
+  const world = getAlternateWorld(runDirector?.getWorldEvent());
+  const pool = WEAPON_BASES.filter(base => base.lootWorld === world).map((b) => {
     let w = 1;
     if (weaponMatchesBuild(b, pref)) w *= BUILD_MATCH_BONUS;
     else w *= USELESS_PENALTY;
@@ -295,7 +296,7 @@ export function pickDirectedEquipment(
   const buildTags = Array.from(pref.tags);
   const slots: EquipSlot[] = ['helm', 'chest', 'pants', 'boots'];
 
-  const inDimension = !!runDirector?.getWorldEvent()?.mods.lostDimension;
+  const inDimension = getAlternateWorld(runDirector?.getWorldEvent()) === 'lost_dimension';
   const pool = SET_DEFS.filter(set => !!set.dimensionOnly === inDimension).map((s) => {
     let w = 1;
     const syn = s.synergy;
@@ -337,15 +338,15 @@ export function pickDirectedItem(
   runDirector?: RunDirector,
   eligibleLegacyRelics: readonly ItemDef[] = [],
 ): { itemId: string; rarity: Rarity } {
-  const inDimension = !!runDirector?.getWorldEvent()?.mods.lostDimension;
-  if (!inDimension && table.legacyRelicChance && eligibleLegacyRelics.length > 0 && runRandom.next('loot') < table.legacyRelicChance) {
+  const world = getAlternateWorld(runDirector?.getWorldEvent());
+  if (!world && table.legacyRelicChance && eligibleLegacyRelics.length > 0 && runRandom.next('loot') < table.legacyRelicChance) {
     const relic = eligibleLegacyRelics[runRandom.int('loot', eligibleLegacyRelics.length)];
     mem.rememberItem(relic.id);
     return { itemId: relic.id, rarity: relic.rarity };
   }
   const rarity = rollDirectedQuality(table, ctx, runDirector);
 
-  const catalog = inDimension ? DIMENSION_RELICS : ITEMS;
+  const catalog = world === 'lost_dimension' ? DIMENSION_RELICS : world === 'world_changed' ? CHANGED_RELICS : ITEMS;
   const matching = catalog.filter(it => it.rarity === rarity);
   const pool = matching.length > 0 ? matching : catalog;
 

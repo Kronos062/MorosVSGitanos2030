@@ -434,6 +434,30 @@ export const BOSS_DEFS: BossDef[] = [
         adds: [{ defId: 'dimension_husk', count: 1 }], phaseInvuln: .45, damageMult: 1.15 },
     ],
   },
+  {
+    bossId: 'boss_changed_lightkeeper', name: 'Custodio del Faro', lore: 'Defiende la luz sobre el Mar de Ceniza.',
+    phases: [
+      { hpThreshold: 1, name: 'Señal de costa', description: 'Barre la terraza con el foco del faro.',
+        eyeSweep: { arc: 1.1, windup: 1.13, duration: .85, recovery: 1.28, halfWidth: 9 } },
+      { hpThreshold: .45, name: 'Luz de alarma', description: 'Acelera sus barridos y llama a dos Rastreros.',
+        eyeSweep: { arc: 1.35, windup: .87, duration: .85, recovery: 1, halfWidth: 10 },
+        adds: [{ defId: 'changed_crawler', count: 2 }], phaseInvuln: .5, speedMult: 1.14 },
+    ],
+  },
+  {
+    bossId: 'boss_changed_hollow_sun', name: 'El Sol Hueco', lore: 'Hace girar sus lentes alrededor de un núcleo vacío.',
+    phases: [
+      { hpThreshold: 1, name: 'Primera órbita', description: 'Cruza la cámara con un haz de luz.',
+        eyeSweep: { arc: 1.35, windup: 1.08, duration: .92, recovery: 1.08, halfWidth: 11 } },
+      { hpThreshold: .62, name: 'Lentes quebradas', description: 'Alterna barridos con impactos que se marcan en el suelo.',
+        eyeSweep: { arc: 1.38, windup: .93, duration: .86, recovery: .92, halfWidth: 11 },
+        tentacles: { count: 4, radius: 32, windup: .65, interval: .25, recovery: 1.15 },
+        adds: [{ defId: 'changed_beacon', count: 2 }], phaseInvuln: .55 },
+      { hpThreshold: .25, name: 'Último eclipse', description: 'Amplía el barrido y llama a un Peregrino.',
+        eyeSweep: { arc: 1.65, windup: .85, duration: .94, recovery: .95, halfWidth: 12 },
+        adds: [{ defId: 'changed_carrier', count: 1 }], phaseInvuln: .55, damageMult: 1.18 },
+    ],
+  },
 ];
 
 /** Lookup boss phases by bossId. Returns empty array for unknown bosses. */

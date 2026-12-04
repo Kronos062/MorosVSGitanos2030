@@ -268,6 +268,24 @@ export const DIMENSION_RELICS: readonly ItemDef[] = [
 const itemsById = new Map(ITEMS.map(item => [item.id, item]));
 itemsById.set(VOID_RELIC.id, VOID_RELIC);
 for (const relic of DIMENSION_RELICS) itemsById.set(relic.id, relic);
+export const CHANGED_RELICS: readonly ItemDef[] = [
+  { id: 'relic_changed_slag', name: 'Vidrio de Escoria', rarity: 'common', icon: '', color: '#f5bc8a',
+    description: '+5 de vida máxima.', mods: [{ stat: 'maxHp', op: 'add', value: 5 }] },
+  { id: 'relic_changed_plate', name: 'Placa del Acueducto', rarity: 'uncommon', icon: '', color: '#92b8ce',
+    description: '+1 de armadura y +4 de vida.', mods: [{ stat: 'armor', op: 'add', value: 1 }, { stat: 'maxHp', op: 'add', value: 4 }] },
+  { id: 'relic_changed_compass', name: 'Brújula de la Deriva', rarity: 'rare', icon: '', color: '#e69590',
+    description: '+1 rebote y +8 % de tamaño de proyectil.', mods: [{ stat: 'bounce', op: 'add', value: 1 }, { stat: 'projectileSize', op: 'mult', value: .08 }] },
+  { id: 'relic_changed_shutter', name: 'Obturador del Faro', rarity: 'epic', icon: '', color: '#f5a782',
+    description: '+10 % de cadencia y +1 de perforación.', mods: [{ stat: 'fireRateMult', op: 'mult', value: .10 }, { stat: 'pierce', op: 'add', value: 1 }] },
+  { id: 'relic_changed_halo', name: 'Halo de Cobre', rarity: 'legendary', icon: '', color: '#ffda91',
+    description: '+12 % de daño y +1 carga de escudo.', mods: [{ stat: 'damageMult', op: 'mult', value: .12 }, { stat: 'shield', op: 'add', value: 1 }] },
+];
+export const HOLLOW_SUN_RELIC: ItemDef = {
+  id: 'relic_changed_hollow_sun', name: 'Núcleo del Sol Hueco', rarity: 'legendary', icon: '', color: '#fff1aa',
+  description: '+20 % de daño y +0,12 de energía por segundo.',
+  mods: [{ stat: 'damageMult', op: 'mult', value: .20 }, { stat: 'energyRegen', op: 'add', value: .12 }],
+};
+for (const relic of [...CHANGED_RELICS, HOLLOW_SUN_RELIC]) itemsById.set(relic.id, relic);
 
 export function getLegacyRelic(id: string) {
   return legacyRelicsById.get(id);

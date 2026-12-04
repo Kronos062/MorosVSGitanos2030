@@ -8,6 +8,7 @@
    ====================================================================== */
 
 import { runRandom } from '../game/random';
+import type { AlternateWorld } from './worldEvents';
 
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
 
@@ -35,7 +36,7 @@ export interface WeaponBase {
   explosionRadius?: number;
   lifetime?: number;
   sizeMult?: number;
-  dimensionOnly?: boolean;
+  lootWorld?: AlternateWorld;
 }
 
 export const WEAPON_BASES: WeaponBase[] = [
@@ -123,9 +124,11 @@ export const WEAPON_BASES: WeaponBase[] = [
   /* ─────────────────── SOPORTE / ÚTILES ─────────────────── */
   { id: 'heal_beacon', name: 'Baliza Curativa', baseRarity: 'rare', damage: 3, fireRate: 6.0, projectileSpeed: 200, projectileSize: 14, color: '#39ff88', spread: 0, count: 3, pierce: 0, sound: 'shoot', tags: ['support', 'heal'], lifetime: 0.35, sizeMult: 3 },
   { id: 'defibrillator', name: 'Desfibrilador Táctico', baseRarity: 'legendary', damage: 3, fireRate: 6.0, projectileSpeed: 200, projectileSize: 14, color: '#00f0ff', spread: 0, count: 3, pierce: 0, sound: 'shoot', tags: ['support', 'heal', 'legendary'], lifetime: 0.35, sizeMult: 3 },
-  { id: 'dimension_spindle', name: 'Huso de Cristal', baseRarity: 'rare', damage: 18, fireRate: 4.1, projectileSpeed: 690, projectileSize: 5, color: '#95dbbe', spread: 0.04, count: 1, pierce: 2, bounceCount: 1, sound: 'shoot', tags: ['dimension', 'energy', 'precision'], dimensionOnly: true },
-  { id: 'dimension_prism', name: 'Prisma de Cobre', baseRarity: 'rare', damage: 11, fireRate: 2.25, projectileSpeed: 520, projectileSize: 6, color: '#f0b879', spread: 0.3, count: 5, pierce: 1, sound: 'shoot_heavy', tags: ['dimension', 'energy', 'spread'], dimensionOnly: true },
-  { id: 'dimension_pendulum', name: 'Péndulo Hueco', baseRarity: 'epic', damage: 40, fireRate: 1.45, projectileSpeed: 560, projectileSize: 9, color: '#d4a9fb', spread: 0.02, count: 1, pierce: 2, explosionRadius: 62, sound: 'shoot_heavy', tags: ['dimension', 'experimental', 'explosive'], dimensionOnly: true },
+  { id: 'dimension_spindle', name: 'Huso de Cristal', baseRarity: 'rare', damage: 18, fireRate: 4.1, projectileSpeed: 690, projectileSize: 5, color: '#95dbbe', spread: 0.04, count: 1, pierce: 2, bounceCount: 1, sound: 'shoot', tags: ['dimension', 'energy', 'precision'], lootWorld: 'lost_dimension' },
+  { id: 'dimension_prism', name: 'Prisma de Cobre', baseRarity: 'rare', damage: 11, fireRate: 2.25, projectileSpeed: 520, projectileSize: 6, color: '#f0b879', spread: 0.3, count: 5, pierce: 1, sound: 'shoot_heavy', tags: ['dimension', 'energy', 'spread'], lootWorld: 'lost_dimension' },
+  { id: 'dimension_pendulum', name: 'Péndulo Hueco', baseRarity: 'epic', damage: 40, fireRate: 1.45, projectileSpeed: 560, projectileSize: 9, color: '#d4a9fb', spread: 0.02, count: 1, pierce: 2, explosionRadius: 62, sound: 'shoot_heavy', tags: ['dimension', 'experimental', 'explosive'], lootWorld: 'lost_dimension' },
+  { id: 'changed_sunspike', name: 'Pica del Sol Quieto', baseRarity: 'rare', damage: 23, fireRate: 3.6, projectileSpeed: 730, projectileSize: 5, color: '#f4c38b', spread: 0.04, count: 1, pierce: 2, sound: 'shoot', tags: ['changed', 'energy', 'precision'], lootWorld: 'world_changed' },
+  { id: 'changed_driftgun', name: 'Órgano de la Deriva', baseRarity: 'epic', damage: 14, fireRate: 2.2, projectileSpeed: 540, projectileSize: 6, color: '#9ac9da', spread: 0.23, count: 5, pierce: 1, bounceCount: 1, sound: 'shoot_heavy', tags: ['changed', 'spread', 'energy'], lootWorld: 'world_changed' },
 ];
 
 /* ------------------------------------------------------------------ */
@@ -459,7 +462,7 @@ export function pickRandomWeaponId(
   mapNumber = 1,
   totalMaps = 10,
 ): { baseId: string; quality: Rarity; affixId: string | null } {
-  const pool = WEAPON_BASES.filter(base => !base.dimensionOnly && (!highTier || ['rare', 'epic', 'legendary'].includes(base.baseRarity)));
+  const pool = WEAPON_BASES.filter(base => !base.lootWorld && (!highTier || ['rare', 'epic', 'legendary'].includes(base.baseRarity)));
   const base = pool[runRandom.int('loot', pool.length)] ?? WEAPON_BASES[0];
   const quality = rollQuality(highTier, mapNumber, totalMaps);
 

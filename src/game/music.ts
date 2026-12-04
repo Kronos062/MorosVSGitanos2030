@@ -1,4 +1,4 @@
-export type MusicContext = 'menu' | 'run' | 'boss';
+export type MusicContext = 'menu' | 'run' | 'boss' | 'changed';
 
 export const MENU_TRACKS: { id: string; label: string; file: string }[] = [
   { id: 'menu1', label: 'Pista 1', file: 'MvG2023_Menu1.mp3' },
@@ -34,7 +34,8 @@ class MusicManager {
   }
 
   playContext(context: MusicContext) {
-    const file = context === 'boss' ? BOSS_TRACK
+    const file = context === 'changed' ? 'Mar_de_Ceniza.wav'
+      : context === 'boss' ? BOSS_TRACK
       : context === 'run' ? RUN_TRACK
       : MENU_TRACKS.find(t => t.id === this.selectedMenuTrackId)?.file ?? MENU_TRACKS[0].file;
 
