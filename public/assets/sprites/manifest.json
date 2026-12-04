@@ -1527,6 +1527,24 @@
       },
       "muzzle": 11,
       "pixelScale": 2
+    },
+    "dimension_spindle": {
+      "image": "weapons/dimension_spindle.png",
+      "grip": { "x": 6, "y": 11 },
+      "muzzle": 19,
+      "pixelScale": 2
+    },
+    "dimension_prism": {
+      "image": "weapons/dimension_prism.png",
+      "grip": { "x": 6, "y": 11 },
+      "muzzle": 17,
+      "pixelScale": 2
+    },
+    "dimension_pendulum": {
+      "image": "weapons/dimension_pendulum.png",
+      "grip": { "x": 6, "y": 11 },
+      "muzzle": 18,
+      "pixelScale": 2
     }
   },
   "projectiles": {

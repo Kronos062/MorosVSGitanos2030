@@ -113,5 +113,16 @@
     "tint": "#654833",
     "tintAlpha": 0.2,
     "mods": { "bossBonusChest": "chest_boss", "grandHunt": { "intermission": 2.5, "victoryGoldBonus": 0.5 } }
+  },
+  {
+    "id": "lost_dimension",
+    "rarity": "legendary",
+    "name": "Dimensión Perdida",
+    "description": "El autobús desemboca en un mundo alternativo. Recorre sus diez mapas, enfréntate a sus criaturas y descubre el equipo que quedó atrapado allí.",
+    "reward": "Armas, armadura y reliquias exclusivas de la dimensión.",
+    "color": "#a7e6da",
+    "tint": "#25333b",
+    "tintAlpha": 0.06,
+    "mods": { "lostDimension": true }
   }
 ]

@@ -8,7 +8,7 @@ import {
   type AffixDef,
 } from '../content/weapons';
 import { SET_DEFS, type EquipSlot } from '../content/equipment';
-import { ITEMS, type ItemDef } from '../content/items';
+import { DIMENSION_RELICS, ITEMS, type ItemDef } from '../content/items';
 import type { RunDirector } from './runDirector';
 import type { BiomeDef } from '../content/biomes';
 import { runRandom } from './random';
@@ -223,7 +223,8 @@ export function pickDirectedWeapon(
   const pref = computePreference(ctx);
   const buildTags = Array.from(pref.tags);
 
-  const pool = WEAPON_BASES.map((b) => {
+  const inDimension = !!runDirector?.getWorldEvent()?.mods.lostDimension;
+  const pool = WEAPON_BASES.filter(base => !!base.dimensionOnly === inDimension).map((b) => {
     let w = 1;
     if (weaponMatchesBuild(b, pref)) w *= BUILD_MATCH_BONUS;
     else w *= USELESS_PENALTY;
@@ -294,7 +295,8 @@ export function pickDirectedEquipment(
   const buildTags = Array.from(pref.tags);
   const slots: EquipSlot[] = ['helm', 'chest', 'pants', 'boots'];
 
-  const pool = SET_DEFS.map((s) => {
+  const inDimension = !!runDirector?.getWorldEvent()?.mods.lostDimension;
+  const pool = SET_DEFS.filter(set => !!set.dimensionOnly === inDimension).map((s) => {
     let w = 1;
     const syn = s.synergy;
     if (syn) {
@@ -335,15 +337,17 @@ export function pickDirectedItem(
   runDirector?: RunDirector,
   eligibleLegacyRelics: readonly ItemDef[] = [],
 ): { itemId: string; rarity: Rarity } {
-  if (table.legacyRelicChance && eligibleLegacyRelics.length > 0 && runRandom.next('loot') < table.legacyRelicChance) {
+  const inDimension = !!runDirector?.getWorldEvent()?.mods.lostDimension;
+  if (!inDimension && table.legacyRelicChance && eligibleLegacyRelics.length > 0 && runRandom.next('loot') < table.legacyRelicChance) {
     const relic = eligibleLegacyRelics[runRandom.int('loot', eligibleLegacyRelics.length)];
     mem.rememberItem(relic.id);
     return { itemId: relic.id, rarity: relic.rarity };
   }
   const rarity = rollDirectedQuality(table, ctx, runDirector);
 
-  let pool = ITEMS.filter((it) => it.rarity === rarity);
-  if (pool.length === 0) pool = ITEMS;
+  const catalog = inDimension ? DIMENSION_RELICS : ITEMS;
+  const matching = catalog.filter(it => it.rarity === rarity);
+  const pool = matching.length > 0 ? matching : catalog;
 
   const weighted = pool.map((it) => ({ item: it, weight: Math.max(0.05, mem.itemWeight(it.id)) }));
   const total = weighted.reduce((s, p) => s + p.weight, 0);

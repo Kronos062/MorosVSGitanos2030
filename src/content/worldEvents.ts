@@ -26,6 +26,7 @@ export interface WorldEventMods {
   championWaveChance?: number;
   eliteLootTable?: string;
   grandHunt?: { intermission: number; victoryGoldBonus: number };
+  lostDimension?: boolean;
 }
 
 export interface WorldEventDef {

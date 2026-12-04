@@ -95,6 +95,7 @@ export interface SetBonusTier {
 
 export interface SetDef {
   setId: string;
+  dimensionOnly?: boolean;
   name: string;
   color: string;
   identity: string;
@@ -560,6 +561,21 @@ export const SET_DEFS: SetDef[] = [
     ],
     synergy: { affixIds: ['quantum'], weaponTags: ['experimental', 'void'], damageMult: 0.30, description: 'Potencia armas experimentales y del vacío (+30%).' },
   },
+  {
+    setId: 'set_dimension', name: 'Vidrio Umbral', color: '#95dbbe', identity: 'Protección de cristal resonante.',
+    dimensionOnly: true, playstyle: 'Aguanta impactos y usa armas recuperadas del Umbral.',
+    strengths: ['Vida', 'Escudo'], weaknesses: ['Sin mejora de cadencia'],
+    pieces: makePieces('de Vidrio Umbral',
+      { helm: [{ stat: 'shield', op: 'add', value: 1 }], chest: [{ stat: 'maxHp', op: 'add', value: 20 }],
+        pants: [{ stat: 'armor', op: 'add', value: 2 }], boots: [{ stat: 'speed', op: 'mult', value: .08 }] },
+      { helm: '+1 carga de escudo.', chest: '+20 de vida.', pants: '+2 de armadura.', boots: '+8 % de velocidad.' },
+      { helm: '', chest: '', pants: '', boots: '' }),
+    bonuses: [
+      { pieces: 2, description: '+10 de vida', mods: [{ stat: 'maxHp', op: 'add', value: 10 }] },
+      { pieces: 4, description: '+15 % de daño', mods: [{ stat: 'damageMult', op: 'mult', value: .15 }] },
+    ],
+    synergy: { weaponTags: ['dimension'], damageMult: .12, description: '+12 % de daño con armas de la dimensión.' },
+  },
 ];
 
 /* ================================================================== */
@@ -720,7 +736,8 @@ let equipGenCounter = 1;
  * Returns a fully generated & registered equipment piece.
  */
 export function pickRandomEquipment(highTier: boolean): GeneratedEquipment {
-  const set = SET_DEFS[runRandom.int('loot', SET_DEFS.length)];
+  const available = SET_DEFS.filter(set => !set.dimensionOnly);
+  const set = available[runRandom.int('loot', available.length)];
   const slots: EquipSlot[] = ['helm', 'chest', 'pants', 'boots'];
   const slot = slots[runRandom.int('loot', slots.length)];
   const quality = rollArmorQuality(highTier);

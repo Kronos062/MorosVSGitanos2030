@@ -252,8 +252,22 @@ export const VOID_RELIC: ItemDef = {
   icon: '', color: '#c594fc', description: '+1 rebote de proyectiles y +0,10 de energía por segundo.',
   mods: [{ stat: 'bounce', op: 'add', value: 1 }, { stat: 'energyRegen', op: 'add', value: 0.1 }],
 };
+export const DIMENSION_RELICS: readonly ItemDef[] = [
+  { id: 'relic_dimension_salt', name: 'Sal del Eco', rarity: 'common', icon: '', color: '#9ae1c9',
+    description: '+8 de vida máxima.', mods: [{ stat: 'maxHp', op: 'add', value: 8 }] },
+  { id: 'relic_dimension_glass', name: 'Sello de Vidrio', rarity: 'uncommon', icon: '', color: '#a3ded4',
+    description: '+1 de armadura.', mods: [{ stat: 'armor', op: 'add', value: 1 }] },
+  { id: 'relic_dimension_meridian', name: 'Meridiano de Cobre', rarity: 'rare', icon: '', color: '#f4ab79',
+    description: '+8 % de daño y +1 de perforación.', mods: [{ stat: 'damageMult', op: 'mult', value: .08 }, { stat: 'pierce', op: 'add', value: 1 }] },
+  { id: 'relic_dimension_clock', name: 'Aguja del Reloj Hundido', rarity: 'epic', icon: '', color: '#d4a9fb',
+    description: '+10 % de cadencia y +0,08 de energía por segundo.',
+    mods: [{ stat: 'fireRateMult', op: 'mult', value: .10 }, { stat: 'energyRegen', op: 'add', value: .08 }] },
+  { id: 'relic_dimension_crown', name: 'Corona del Umbral', rarity: 'legendary', icon: '', color: '#f7be7e',
+    description: '+12 % de daño y +1 carga de escudo.', mods: [{ stat: 'damageMult', op: 'mult', value: .12 }, { stat: 'shield', op: 'add', value: 1 }] },
+];
 const itemsById = new Map(ITEMS.map(item => [item.id, item]));
 itemsById.set(VOID_RELIC.id, VOID_RELIC);
+for (const relic of DIMENSION_RELICS) itemsById.set(relic.id, relic);
 
 export function getLegacyRelic(id: string) {
   return legacyRelicsById.get(id);

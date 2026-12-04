@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { getBossPhases } from '../content/bosses';
 import { BOSSES } from '../content/enemies';
-import { getLegacyRelic, ITEMS, LEGACY_RELICS, VOID_RELIC } from '../content/items';
+import { DIMENSION_RELICS, getLegacyRelic, ITEMS, LEGACY_RELICS, VOID_RELIC } from '../content/items';
+import { DIMENSION_WARDEN } from '../content/lostDimension';
 import { PET_DEFS, PET_RARITY_COLORS, PET_RARITY_NAMES } from '../content/pets';
 import { getWeaponLegacyKind, WEAPON_LEGACIES, type WeaponLegacyKind } from '../content/weaponLegacies';
 import { RARITY_COLORS, WEAPON_BASES } from '../content/weapons';
@@ -33,6 +34,8 @@ export function BusMuseum({ save, onArmory, onClose }: {
 }) {
   const [section, setSection] = useState<(typeof SECTIONS)[number][0]>('relics');
   const weaponsFound = WEAPON_BASES.filter(weapon => save.armory[weapon.id]).length;
+  const secretRelics = [VOID_RELIC, ...DIMENSION_RELICS].filter(relic => save.relics[relic.id]);
+  const bosses = save.bestiary[DIMENSION_WARDEN.id] ? [...BOSSES, DIMENSION_WARDEN] : BOSSES;
 
   return (
     <div className="screen">
@@ -52,7 +55,7 @@ export function BusMuseum({ save, onArmory, onClose }: {
 
         {section === 'relics' && (
           <section aria-label="Reliquias">
-            {(save.relics[VOID_RELIC.id] ? [...RELIC_GROUPS, { name: 'Secretas', entries: [VOID_RELIC] }] : RELIC_GROUPS).map(({ name, entries }) => {
+            {(secretRelics.length ? [...RELIC_GROUPS, { name: 'Secretas', entries: secretRelics }] : RELIC_GROUPS).map(({ name, entries }) => {
               const found = entries.filter(relic => save.relics[relic.id]).length;
               return <div key={name} className="museum-group">
                 <h3>{name} <span>{found}/{entries.length}</span></h3>
@@ -102,9 +105,9 @@ export function BusMuseum({ save, onArmory, onClose }: {
 
         {section === 'bosses' && (
           <section className="museum-group" aria-labelledby="museum-boss-title">
-            <h3 id="museum-boss-title">Jefes derrotados <span>{BOSSES.filter(boss => save.bestiary[boss.id] > 0).length}/{BOSSES.length}</span></h3>
+            <h3 id="museum-boss-title">Jefes derrotados <span>{bosses.filter(boss => save.bestiary[boss.id] > 0).length}/{bosses.length}</span></h3>
             <div className="museum-grid">
-              {BOSSES.map(boss => {
+              {bosses.map(boss => {
                 const kills = save.bestiary[boss.id] ?? 0;
                 return <article className="museum-entry" key={boss.id}>
                   <span className="museum-exhibit"><i className="museum-boss-mark" aria-hidden="true" style={{ color: kills ? boss.color : undefined }} /></span>

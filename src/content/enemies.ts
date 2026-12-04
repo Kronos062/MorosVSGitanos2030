@@ -1,4 +1,5 @@
 import type { EvadePattern } from '../game/enemyEvade';
+import { DIMENSION_ENEMIES, DIMENSION_WARDEN } from './lostDimension';
 
 export interface EnemyDef {
   id: string;
@@ -82,9 +83,10 @@ export const VOID_ENEMIES: readonly [EnemyDef, EnemyDef] = [
 ];
 
 export function getEnemy(id: string): EnemyDef | undefined {
-  return ENEMIES.find((e) => e.id === id) ?? BOSSES.find((e) => e.id === id) ?? VOID_ENEMIES.find((e) => e.id === id);
+  return REGISTERED_ENEMIES.find(e => e.id === id);
 }
 
+const REGISTERED_ENEMIES = [...ENEMIES, ...BOSSES, ...VOID_ENEMIES, ...DIMENSION_ENEMIES, DIMENSION_WARDEN];
 export const BESTIARY_LORE: Record<string, { name: string; desc: string }> = Object.fromEntries(
-  [...ENEMIES, ...BOSSES, ...VOID_ENEMIES].map((e) => [e.id, { name: e.name, desc: e.lore }]),
+  REGISTERED_ENEMIES.map(e => [e.id, { name: e.name, desc: e.lore }]),
 );

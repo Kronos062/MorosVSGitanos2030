@@ -26,8 +26,9 @@ import { advanceEnemyEvade, EVADE_MOVE, EVADE_TELL, planEnemyEvade } from '../..
 import { ACHIEVEMENTS, hasCompleteLegacyBuild, trackFiredLegacy } from '../../src/game/achievements';
 import { getPet } from '../../src/content/pets';
 import { availableAncestralResonances } from '../../src/content/ancestralResonances';
-import { LEGACY_RELICS, getItem, getLegacyRelic } from '../../src/content/items';
-import { getLootTable, LootMemory, pickDirectedItem, rollDirectedQuality, rollLootCategory } from '../../src/game/lootDirector';
+import { DIMENSION_RELICS, LEGACY_RELICS, getItem, getLegacyRelic } from '../../src/content/items';
+import { dimensionBiome, DIMENSION_ENEMIES, DIMENSION_WARDEN } from '../../src/content/lostDimension';
+import { getLootTable, LootMemory, pickDirectedEquipment, pickDirectedItem, pickDirectedWeapon, rollDirectedQuality, rollLootCategory } from '../../src/game/lootDirector';
 import { pickSkillChoices, skillWeight, SKILLS } from '../../src/content/skills';
 import { buyUpgrade, changeWallet, discoverRelic, discoverWeapon, drawPet, drawPets, equipPet, exportSaveToJson, importSaveFromJson, loadSave, recordRunResult, recordWorldEvent, setBinding, switchFaction, writeSave, recordKills } from '../../src/game/persistence';
 import { LEGACY_KINDS, LEGACY_LEVEL_MS, newRunProgress, type RunSnapshot } from '../../src/game/runProgress';
@@ -52,7 +53,7 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
   assert.equal(draw(.989, .6)?.id, 'void_corruption');
   assert.equal(draw(.989, .99)?.id, 'ancestral_invasion');
   assert.equal(draw(.99)?.id, 'grand_hunt');
-  assert.equal(draw(.9999)?.id, 'grand_hunt');
+  assert.equal(draw(.9999, .99)?.id, 'lost_dimension');
 
   runRandom.setSeed(247);
   const ordinaryLoot = runRandom.next('loot');
@@ -78,6 +79,29 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
   director.resetRun();
   assert.equal(director.getWorldEvent(), undefined);
   assert.equal(director.getEnemyEliteWeightMult(), 1);
+}
+
+{
+  const dimension = WORLD_EVENTS.find(event => event.id === 'lost_dimension')!;
+  const director = new RunDirector();
+  const memory = new LootMemory();
+  const table = getLootTable('chest_legendary');
+  const context = { mapNumber: 8, totalMaps: 10, setCounts: {}, weaponTags: [] };
+  const relicIds = new Set(DIMENSION_RELICS.map(relic => relic.id));
+  const maps = Array.from({ length: 10 }, (_, index) => dimensionBiome(index + 1));
+  assert.equal(new Set(maps.map(map => map.name)).size, 10);
+  assert.ok(getBossPhases(DIMENSION_WARDEN.id).length > 1);
+  assert.equal(getEnemy(DIMENSION_WARDEN.id), DIMENSION_WARDEN);
+  const enemies = new EnemyDirector().generateDimensionWave(10, 3);
+  assert.ok(enemies.every(enemy => DIMENSION_ENEMIES.some(def => def.id === enemy.id)));
+  for (const inDimension of [false, true]) {
+    director.setWorldEvent(inDimension ? dimension : undefined);
+    for (let i = 0; i < 30; i++) {
+      assert.equal(pickDirectedWeapon(table, context, memory, director).baseId.startsWith('dimension_'), inDimension);
+      assert.equal(pickDirectedEquipment(table, context, memory, director).baseId.startsWith('set_dimension_'), inDimension);
+      assert.equal(relicIds.has(pickDirectedItem(table, context, memory, director).itemId), inDimension);
+    }
+  }
 }
 
 {
