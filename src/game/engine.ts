@@ -47,7 +47,7 @@ import {
   pickDirectedItem,
   type BuildContext,
 } from './lootDirector';
-import { ARCHIVE_RELIC, getItem, getLegacyRelic, HOLLOW_SUN_RELIC, LEGACY_RELICS, MINUTE_RELIC, VOID_RELIC } from '../content/items';
+import { ARCHIVE_RELIC, GARDEN_RELIC, getItem, getLegacyRelic, HOLLOW_SUN_RELIC, LEGACY_RELICS, MINUTE_RELIC, VOID_RELIC } from '../content/items';
 import { availableAncestralResonances, type AncestralResonance } from '../content/ancestralResonances';
 import {
   getEquipment,
@@ -103,6 +103,8 @@ import { drawDimensionActor, drawDimensionCache, drawDimensionTerrain } from './
 import { drawChangedActor, drawChangedTerrain, drawLighthouseDoor } from './sprites/changedWorld';
 import { drawArchiveRoom, drawArchiveSeam } from './sprites/hiddenArchive';
 import { drawMinutePortal, drawMinuteRoom, drawMinuteWarden } from './sprites/minuteTrial';
+import { advanceGardenSeal, gardenPedestals, GARDEN_MIN_CLEAN_MAPS, GARDEN_ORDER, updateCleanMapStreak } from './quietGarden';
+import { drawGardenDoor, drawQuietGarden } from './sprites/quietGarden';
 
 const ROOM_W = 900;
 const ROOM_H = 700;
@@ -121,7 +123,7 @@ const ARCHIVE_CHEST_THRESHOLD = 8;
 const ARCHIVE_GOLD = 45;
 const MINUTE_TRIAL_SECONDS = 30;
 const MINUTE_TRIAL_MIN_MAP = 4;
-type SecretGate = { kind: 'void' | 'lighthouse' | 'archive' | 'minute'; origin: RoomNode; chamber?: RoomNode };
+type SecretGate = { kind: 'void' | 'lighthouse' | 'archive' | 'minute' | 'garden'; origin: RoomNode; chamber?: RoomNode };
 const ALTERNATE_LAYOUTS = {
   lost_dimension: { w: 780, h: 620, entrance: 'Anclaje', hall: 'Galería del Umbral', stash: 'Depósito sellado',
     arena: 'Puesto del Guardián', chest: 'chest_dimension', bossChest: 'chest_dimension_boss' },
@@ -402,6 +404,11 @@ export class GameEngine {
   private portal: PortalEntity | null = null;
   private secretGate: SecretGate | null = null;
   private minuteGate: SecretGate | null = null;
+  private gardenGate: SecretGate | null = null;
+  private cleanMapStreak = 0;
+  private damageAtMapStart = 0;
+  private gardenProgress = 0;
+  private gardenCompleted = false;
   private minuteVisited = false;
   private archiveVisited = false;
   private chestsOpenedThisRun = 0;
@@ -700,6 +707,7 @@ export class GameEngine {
     const cleared = this.rooms.filter((r) => r.status === 'cleared').length;
     const cp = this.closestPickup;
     const secretPortal = this.visibleSecretGate();
+    const gardenSeal = this.nearbyGardenSeal();
     const worldPres = this.worldPresentation();
     return {
       hp: this.player.hp,
@@ -742,8 +750,8 @@ export class GameEngine {
       chestPrompt: this.nearestChest && this.closestChestWins
         ? { name: this.nearestChest.name, color: this.nearestChest.color }
         : null,
-      portalPrompt: secretPortal && Math.hypot(secretPortal.x - this.player.x, secretPortal.y - this.player.y) < 60
-        ? { kind: secretPortal.label }
+      portalPrompt: gardenSeal ? { kind: `Activar ${gardenSeal.seal}` }
+        : secretPortal && Math.hypot(secretPortal.x - this.player.x, secretPortal.y - this.player.y) < 60 ? { kind: secretPortal.label }
         : this.portal?.active && Math.hypot(this.portal.x - this.player.x, this.portal.y - this.player.y) < 60
         ? { kind: this.portal.kind === 'descent' ? 'Descender' : 'Portal final' }
         : null,
@@ -927,7 +935,7 @@ export class GameEngine {
   }
 
   private buildMinimap(): MinimapData {
-    const chambers = [this.secretGate?.chamber, this.minuteGate?.chamber].filter(room => room !== undefined);
+    const chambers = [this.secretGate?.chamber, this.minuteGate?.chamber, this.gardenGate?.chamber].filter(room => room !== undefined);
     const currentChamber = chambers.find(room => room.id === this.currentRoomId);
     return {
       rooms: this.rooms.filter(r => currentChamber ? r === currentChamber : !chambers.includes(r)).map((r) => ({
@@ -1497,6 +1505,10 @@ export class GameEngine {
     this.buildMapLayout();
     this.secretGate = null;
     this.minuteGate = null;
+    this.gardenGate = !world && !this.gardenCompleted && this.cleanMapStreak >= GARDEN_MIN_CLEAN_MAPS
+      ? { kind: 'garden', origin: this.rooms[0] } : null;
+    this.gardenProgress = 0;
+    this.damageAtMapStart = this.damageTakenTotal;
     if (world === 'world_changed' && this.mapNumber === TOTAL_MAPS) {
       const origin = this.rooms.find(room => room.kind === 'boss');
       if (origin) this.secretGate = { kind: 'lighthouse', origin };
@@ -1718,6 +1730,8 @@ export class GameEngine {
     this.secretSunDefeated = false;
     this.archiveVisited = false;
     this.minuteVisited = false;
+    this.cleanMapStreak = 0;
+    this.gardenCompleted = false;
     this.chestsOpenedThisRun = 0;
     this.mapNumber = 1;
     this.cycle = 1;
@@ -1773,6 +1787,7 @@ export class GameEngine {
     if (this.ended !== 'victory') return;
     this.cycle += 1;
     this.mapNumber = 1;
+    this.cleanMapStreak = 0;
     this.victoryGoldBonus = 0;
     this.ended = null;
     this.pendingItemPickup = null;
@@ -1802,6 +1817,7 @@ export class GameEngine {
       this.endRun('victory');
       return;
     }
+    this.cleanMapStreak = updateCleanMapStreak(this.cleanMapStreak, this.damageAtMapStart, this.damageTakenTotal);
     this.mapNumber += 1;
     this.score += 200 * this.effectiveMapNumber();
     this.pendingItemPickup = null;
@@ -3898,7 +3914,7 @@ export class GameEngine {
   }
 
   private visibleSecretGate() {
-    const gate = [this.secretGate, this.minuteGate].find(candidate =>
+    const gate = [this.secretGate, this.minuteGate, this.gardenGate].find(candidate =>
       candidate && (candidate.origin.id === this.currentRoomId || candidate.chamber?.id === this.currentRoomId),
     );
     if (!gate) return null;
@@ -3911,7 +3927,8 @@ export class GameEngine {
     return {
       x: archive && !returning ? x + w - 42 : x + w / 2,
       y: archive && !returning ? y + Math.floor(h * .29) : y + h / 2 + 124,
-      label: gate.kind === 'minute' ? (returning ? 'Volver a la sala del jefe' : 'Cruzar el reloj detenido')
+      label: gate.kind === 'garden' ? (returning ? 'Volver a la entrada' : 'Abrir la celosía')
+        : gate.kind === 'minute' ? (returning ? 'Volver a la sala del jefe' : 'Cruzar el reloj detenido')
         : archive ? (returning ? 'Volver a la calle' : 'Examinar la pared')
         : lighthouse ? (returning ? 'Volver al faro' : 'Abrir la puerta del faro')
         : (returning ? 'Volver a la calle' : 'Entrar en la fisura'),
@@ -3936,17 +3953,18 @@ export class GameEngine {
       const lighthouse = gate.kind === 'lighthouse';
       const archive = gate.kind === 'archive';
       const minuteTrial = gate.kind === 'minute';
+      const quietGarden = gate.kind === 'garden';
       if (archive) this.archiveVisited = true;
       if (minuteTrial) this.minuteVisited = true;
       gate.chamber = {
         id: Math.max(...this.rooms.map(room => room.id)) + 1,
-        kind: lighthouse ? 'boss' : 'combat',
-        label: minuteTrial ? 'Andén del Minuto Perdido'
+        kind: quietGarden ? 'portal' : lighthouse ? 'boss' : 'combat',
+        label: quietGarden ? 'Invernadero Sellado' : minuteTrial ? 'Andén del Minuto Perdido'
           : archive ? 'Archivo del Último Inventario' : lighthouse ? 'Cámara del Meridiano' : 'Cámara de la Fisura',
         status: 'locked', discovered: false,
         bounds: { x: this.worldW + 1400, y: 120, w: 680, h: 480 },
         connections: [], voidVariant: gate.kind === 'void' ? 'sanctum' : undefined,
-        secretBoss: lighthouse, archive, minuteTrial,
+        secretBoss: lighthouse, archive, minuteTrial, quietGarden,
       };
       this.rooms.push(gate.chamber);
       this.worldW = gate.chamber.bounds.x + gate.chamber.bounds.w + 80;
@@ -3972,6 +3990,14 @@ export class GameEngine {
     this.closestPickup = this.nearestWeapon = null;
     this.stackedPickupCount = 0;
     if (destination.status === 'locked') this.activateRoom(destination);
+  }
+
+  private nearbyGardenSeal() {
+    const chamber = this.gardenGate?.chamber;
+    if (!chamber || chamber.id !== this.currentRoomId || this.gardenCompleted) return undefined;
+    return gardenPedestals(chamber.bounds).find(seal =>
+      Math.hypot(this.player.x - seal.x, this.player.y - seal.y) < 44,
+    );
   }
 
   private handleInteractables(input: InputState) {
@@ -4037,6 +4063,17 @@ export class GameEngine {
     if (!input.interact) return;
 
     // 4) Una única acción por pulsación de [E]
+    const seal = this.nearbyGardenSeal();
+    if (seal) {
+      this.gardenProgress = advanceGardenSeal(this.gardenProgress, seal.seal);
+      this.burst(seal.x, seal.y, this.gardenProgress ? GARDEN_RELIC.color : '#d49bad', 9);
+      audio.play(this.gardenProgress ? 'pickup' : 'hit');
+      if (this.gardenProgress === GARDEN_ORDER.length) {
+        this.gardenCompleted = true;
+        this.spawnPickup(p.x, p.y, 'relic', GARDEN_RELIC.color, 0, undefined, GARDEN_RELIC.id);
+      }
+      return;
+    }
     const secretGate = this.visibleSecretGate();
     if (secretGate && Math.hypot(secretGate.x - p.x, secretGate.y - p.y) < 60) {
       this.crossSecretGate(secretGate.gate, secretGate.returning);
@@ -5020,6 +5057,7 @@ export class GameEngine {
     const secretGate = this.visibleSecretGate();
     if (secretGate?.kind === 'lighthouse') drawLighthouseDoor(ctx, secretGate.x, secretGate.y, this.worldTime);
     else if (secretGate?.kind === 'minute') drawMinutePortal(ctx, secretGate.x, secretGate.y, this.worldTime);
+    else if (secretGate?.kind === 'garden') drawGardenDoor(ctx, secretGate.x, secretGate.y);
     else if (secretGate?.kind === 'archive') drawArchiveSeam(ctx, secretGate.x, secretGate.y, secretGate.returning);
     else if (secretGate) drawVoidPortal(ctx, secretGate.x, secretGate.y, this.worldTime);
 
@@ -5027,7 +5065,11 @@ export class GameEngine {
     ctx.font = 'bold 12px monospace';
     ctx.textAlign = 'center';
     const interactHint = this.touchLayout.matches ? '' : `[${codeLabel(this.bindings.interact)}] `;
-    if (secretGate && Math.hypot(secretGate.x - p.x, secretGate.y - p.y) < 60) {
+    const seal = this.nearbyGardenSeal();
+    if (seal) {
+      ctx.fillStyle = GARDEN_RELIC.color;
+      ctx.fillText(`${interactHint}ACTIVAR ${seal.seal.toUpperCase()}`, seal.x, seal.y - 27);
+    } else if (secretGate && Math.hypot(secretGate.x - p.x, secretGate.y - p.y) < 60) {
       ctx.fillStyle = '#dfb7ff';
       ctx.fillText(interactHint + secretGate.label.toUpperCase(), secretGate.x, secretGate.y - 48);
     } else if (this.portal?.active && Math.hypot(this.portal.x - p.x, this.portal.y - p.y) < 60) {
@@ -5162,8 +5204,9 @@ export class GameEngine {
     for (const r of this.rooms) {
       const b = r.bounds;
       const lit = r.discovered || r.status !== 'locked';
-      if (lit && (r.archive || r.minuteTrial)) {
-        if (r.minuteTrial) drawMinuteRoom(ctx, b);
+      if (lit && (r.archive || r.minuteTrial || r.quietGarden)) {
+        if (r.quietGarden) drawQuietGarden(ctx, b, this.gardenProgress);
+        else if (r.minuteTrial) drawMinuteRoom(ctx, b);
         else drawArchiveRoom(ctx, b);
         continue;
       }
@@ -5299,7 +5342,8 @@ export class GameEngine {
         }
       }
 
-      if (lit && room.minuteTrial) drawMinuteRoom(ctx, b);
+      if (lit && room.quietGarden) drawQuietGarden(ctx, b, this.gardenProgress);
+      else if (lit && room.minuteTrial) drawMinuteRoom(ctx, b);
       else if (lit && room.archive) drawArchiveRoom(ctx, b);
       else if (lit && room.voidVariant) drawCorruptedRoom(ctx, room);
       if (lit && room.kind !== 'portal') {

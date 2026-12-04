@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { getBossPhases } from '../content/bosses';
 import { ALTERNATE_BOSSES, BOSSES } from '../content/enemies';
-import { ARCHIVE_RELIC, CHANGED_RELICS, DIMENSION_RELICS, getLegacyRelic, HOLLOW_SUN_RELIC, ITEMS, LEGACY_RELICS, MINUTE_RELIC, VOID_RELIC } from '../content/items';
+import { ARCHIVE_RELIC, CHANGED_RELICS, DIMENSION_RELICS, GARDEN_RELIC, getLegacyRelic, HOLLOW_SUN_RELIC, ITEMS, LEGACY_RELICS, MINUTE_RELIC, VOID_RELIC } from '../content/items';
 import { PET_DEFS, PET_RARITY_COLORS, PET_RARITY_NAMES } from '../content/pets';
 import { getWeaponLegacyKind, WEAPON_LEGACIES, type WeaponLegacyKind } from '../content/weaponLegacies';
 import { RARITY_COLORS, WEAPON_BASES } from '../content/weapons';
@@ -32,6 +32,9 @@ const DISCOVERIES = [
   { relic: MINUTE_RELIC, name: 'Andén del Minuto Perdido',
     detail: 'A partir del mapa 4, derrota al jefe en un máximo de 30 segundos y despeja su sala.',
     reward: 'Aguja del Minuto Perdido.' },
+  { relic: GARDEN_RELIC, name: 'Invernadero Sellado',
+    detail: 'Cruza dos mapas consecutivos sin perder vida por daño. Busca una celosía en la entrada del mapa siguiente.',
+    reward: 'Semilla de Vidrio.' },
 ];
 
 export function BusMuseum({ save, onArmory, onClose }: {

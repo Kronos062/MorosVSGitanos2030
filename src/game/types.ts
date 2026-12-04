@@ -160,6 +160,7 @@ export interface RoomNode {
   secretBoss?: boolean;
   archive?: boolean;
   minuteTrial?: boolean;
+  quietGarden?: boolean;
   activatedAt?: number;
 }
 
