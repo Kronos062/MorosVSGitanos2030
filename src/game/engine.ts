@@ -32,6 +32,7 @@ import {
 } from '../content/weapons';
 import { BOSSES, getEnemy, isEliteEnemy, VOID_ENEMIES, type EnemyDef } from '../content/enemies';
 import { CHAMPION_MUTATION } from '../content/mutations';
+import { dimensionBiome, DIMENSION_WARDEN } from '../content/lostDimension';
 import { pickSkillChoices, SKILLS, type SkillDef, type SkillContext } from '../content/skills';
 import { getChest, type ChestDef } from '../content/chests';
 import { getPet, petStatBoosts, type PetDef } from '../content/pets';
@@ -97,6 +98,7 @@ import { getAscensionLevel } from '../content/ascension';
 import { createRunSeed, runRandom } from './random';
 import { planVoidCorruption } from './voidCorruption';
 import { drawCorruptedRoom, drawVoidCreature, drawVoidPortal } from './sprites/voidCorruption';
+import { drawDimensionActor, drawDimensionCache, drawDimensionTerrain } from './sprites/lostDimension';
 
 const ROOM_W = 900;
 const ROOM_H = 700;
@@ -935,10 +937,13 @@ export class GameEngine {
 
   private buildMapLayout() {
     const rng = this.seededRandom();
+    const dimension = this.inLostDimension();
+    const roomWidth = dimension ? 780 : ROOM_W;
+    const roomHeight = dimension ? 620 : ROOM_H;
     const total = MAP_ROOMS_MIN + Math.floor(rng() * (MAP_ROOMS_MAX - MAP_ROOMS_MIN + 1));
 
     const nodes: Array<{ id: number; kind: RoomKind; label: string }> = [];
-    nodes.push({ id: 0, kind: 'start', label: 'Entrada' });
+    nodes.push({ id: 0, kind: 'start', label: dimension ? 'Anclaje' : 'Entrada' });
     for (let i = 1; i < total; i++) {
       nodes.push({ id: i, kind: 'combat', label: `Calle ${i}` });
     }
@@ -1002,10 +1007,15 @@ export class GameEngine {
       if (node.id === 0) continue;
       if (node.id === bossId) {
         node.kind = 'boss';
-        node.label = 'Jefe';
+        node.label = dimension ? 'Puesto del Guardián' : 'Jefe';
         continue;
       }
       const roll = rng();
+      if (dimension) {
+        node.kind = roll < .18 ? 'treasure' : 'combat';
+        node.label = node.kind === 'treasure' ? 'Depósito sellado' : `Galería del Umbral ${node.id}`;
+        continue;
+      }
       if (roll < 0.15) {
         node.kind = 'treasure';
         node.label = `Botín ${String.fromCharCode(65 + node.id - 1)}`;
@@ -1057,8 +1067,8 @@ export class GameEngine {
 
     this.rooms = [];
     this.corridors = [];
-    const cellW = ROOM_W + CORRIDOR_LEN;
-    const cellH = ROOM_H + CORRIDOR_LEN;
+    const cellW = roomWidth + CORRIDOR_LEN;
+    const cellH = roomHeight + CORRIDOR_LEN;
     const originX = 80;
     const originY = 80;
 
@@ -1177,7 +1187,7 @@ export class GameEngine {
       const bounds: RoomBounds = {
         x: originX + (pos.gx - minGx) * cellW,
         y: originY + (pos.gy - minGy) * cellH,
-        w: ROOM_W, h: ROOM_H,
+        w: roomWidth, h: roomHeight,
       };
       this.rooms.push({
         id: node.id,
@@ -1213,18 +1223,18 @@ export class GameEngine {
         const top = pa.gy < pb.gy ? a : b;
         const bottom = pa.gy < pb.gy ? b : a;
         bounds = {
-          x: top.bounds.x + (ROOM_W - thick) / 2,
-          y: top.bounds.y + ROOM_H,
+          x: top.bounds.x + (roomWidth - thick) / 2,
+          y: top.bounds.y + roomHeight,
           w: thick,
-          h: bottom.bounds.y - (top.bounds.y + ROOM_H),
+          h: bottom.bounds.y - (top.bounds.y + roomHeight),
         };
       } else if (pa.gy === pb.gy && pa.gx !== pb.gx) {
         const left = pa.gx < pb.gx ? a : b;
         const right = pa.gx < pb.gx ? b : a;
         bounds = {
-          x: left.bounds.x + ROOM_W,
-          y: left.bounds.y + (ROOM_H - thick) / 2,
-          w: right.bounds.x - (left.bounds.x + ROOM_W),
+          x: left.bounds.x + roomWidth,
+          y: left.bounds.y + (roomHeight - thick) / 2,
+          w: right.bounds.x - (left.bounds.x + roomWidth),
           h: thick,
         };
       } else {
@@ -1236,18 +1246,18 @@ export class GameEngine {
         const buildElbow = (corner: { gx: number; gy: number }, wThick: number, respectOverlap: boolean): [RoomBounds, RoomBounds] | null => {
           const ex = originX + (corner.gx - minGx) * cellW;
           const ey = originY + (corner.gy - minGy) * cellH;
-          const vx = ex + (ROOM_W - wThick) / 2;
-          const hy = ey + (ROOM_H - wThick) / 2;
+          const vx = ex + (roomWidth - wThick) / 2;
+          const hy = ey + (roomHeight - wThick) / 2;
 
           const vRoom = corner.gx === pa.gx ? a : b;
           const hRoom = corner.gy === pa.gy ? a : b;
 
           const vTopEdge = Math.min(vRoom.bounds.y, hy);
-          const vBottomEdge = Math.max(vRoom.bounds.y + ROOM_H, hy + wThick);
+          const vBottomEdge = Math.max(vRoom.bounds.y + roomHeight, hy + wThick);
           const v_bounds: RoomBounds = { x: vx, y: vTopEdge, w: wThick, h: vBottomEdge - vTopEdge };
 
           const hLeftEdge = Math.min(vx, hRoom.bounds.x);
-          const hRightEdge = Math.max(vx + wThick, hRoom.bounds.x + ROOM_W);
+          const hRightEdge = Math.max(vx + wThick, hRoom.bounds.x + roomWidth);
           const h_bounds: RoomBounds = { x: hLeftEdge, y: hy, w: hRightEdge - hLeftEdge, h: wThick };
 
           if (v_bounds.w <= 0 || v_bounds.h <= 0 || h_bounds.w <= 0 || h_bounds.h <= 0) return null;
@@ -1308,18 +1318,18 @@ export class GameEngine {
           const top = pa.gy < pb.gy ? a : b;
           const bottom = pa.gy < pb.gy ? b : a;
           bounds = {
-            x: top.bounds.x + (ROOM_W - halfThick) / 2,
-            y: top.bounds.y + ROOM_H,
+            x: top.bounds.x + (roomWidth - halfThick) / 2,
+            y: top.bounds.y + roomHeight,
             w: halfThick,
-            h: bottom.bounds.y - (top.bounds.y + ROOM_H),
+            h: bottom.bounds.y - (top.bounds.y + roomHeight),
           };
         } else if (pa.gy === pb.gy && pa.gx !== pb.gx) {
           const left = pa.gx < pb.gx ? a : b;
           const right = pa.gx < pb.gx ? b : a;
           bounds = {
-            x: left.bounds.x + ROOM_W,
-            y: left.bounds.y + (ROOM_H - halfThick) / 2,
-            w: right.bounds.x - (left.bounds.x + ROOM_W),
+            x: left.bounds.x + roomWidth,
+            y: left.bounds.y + (roomHeight - halfThick) / 2,
+            w: right.bounds.x - (left.bounds.x + roomWidth),
             h: halfThick,
           };
         }
@@ -1455,8 +1465,9 @@ export class GameEngine {
     this.voidRift = this.voidDashRift = this.voidWave = null;
     this.stunUntil.clear();
     // El mapa depende solo de (semilla, ciclo, nº de mapa): no de los eventos visitados antes.
-    runRandom.reseed('map', `layout:${this.cycle}:${this.mapNumber}`);
-    this.currentBiome = pickBiomeForMap(this.mapNumber, TOTAL_MAPS, this.seededRandom());
+    const dimension = this.inLostDimension();
+    runRandom.reseed('map', `${dimension ? 'dimension' : 'layout'}:${this.cycle}:${this.mapNumber}`);
+    this.currentBiome = dimension ? dimensionBiome(this.mapNumber) : pickBiomeForMap(this.mapNumber, TOTAL_MAPS, this.seededRandom());
     this.rooms = [];
     this.corridors = [];
     this.buildMapLayout();
@@ -1509,7 +1520,7 @@ export class GameEngine {
     this.inCorridor = false;
 
     this.initPet();
-    this.spawnChest('chest_street', start.x + start.w * 0.65, start.y + start.h / 2, 0);
+    this.spawnChest(dimension ? 'chest_dimension' : 'chest_street', start.x + start.w * 0.65, start.y + start.h / 2, 0);
   }
 
   private getEquippedPetDef(): PetDef | undefined {
@@ -1611,7 +1622,7 @@ export class GameEngine {
   private directedItem(tableId: string) {
     const table = getLootTable(tableId);
     const ctx = this.buildLootContext();
-    const pending = table.legacyRelicChance ? LEGACY_RELICS.filter(item =>
+    const pending = !this.inLostDimension() && table.legacyRelicChance ? LEGACY_RELICS.filter(item =>
       this.getLegacyWeapons(item.legacy).size > 0 &&
       !this.collectedLegacyRelics.has(item.id) &&
       !this.pickups.some(pk => pk.kind === 'relic' && pk.itemId === item.id && pk.life > 0)
@@ -2119,7 +2130,7 @@ export class GameEngine {
     }
     if (room.kind === 'treasure') {
       room.status = 'cleared';
-      this.spawnChest('chest_armory', room.bounds.x + room.bounds.w / 2, room.bounds.y + room.bounds.h / 2, room.id);
+      this.spawnChest(this.inLostDimension() ? 'chest_dimension' : 'chest_armory', room.bounds.x + room.bounds.w / 2, room.bounds.y + room.bounds.h / 2, room.id);
       audio.play('wave_start');
       return;
     }
@@ -2252,7 +2263,9 @@ export class GameEngine {
   }
 
   private queueBossEnemies(room: RoomNode) {
-    const bossPool = BOSSES.filter(boss => boss.id !== this.previousRoomBossId).map((b) => ({
+    const dimension = this.inLostDimension();
+    const available = dimension ? [DIMENSION_WARDEN] : BOSSES;
+    const bossPool = available.filter(boss => boss.id !== this.previousRoomBossId).map((b) => ({
       boss: b,
       weight: this.currentBiome?.bossWeights?.[b.id] ?? 1,
     }));
@@ -2266,7 +2279,8 @@ export class GameEngine {
     this.previousRoomBossId = chosenBoss.id;
 
     const ctx = this.buildDirectorContext();
-    const adds = this.enemyDirector.generateBossAdds(chosenBoss.id, ctx.mapNumber, this.currentBiome, this.runDirector);
+    const adds = dimension ? this.enemyDirector.generateDimensionWave(ctx.mapNumber, 1, true)
+      : this.enemyDirector.generateBossAdds(chosenBoss.id, ctx.mapNumber, this.currentBiome, this.runDirector);
     const intMult = this.runDirector.getAscensionState()?.enemyIntensityMult ?? 1;
     const list: EnemyDef[] = [
       {
@@ -2282,16 +2296,16 @@ export class GameEngine {
     this.spawnTimer = this.roomWave > 1 ? intermission ?? 0.15 : 0.15;
   }
 
-  private queueCombatWave(room: RoomNode, _waveNum: number) {
+  private queueCombatWave(room: RoomNode, waveNum: number) {
     const ctx = this.buildDirectorContext();
     if (this.currentEvent?.combatRules?.isCursed) {
       ctx.mapNumber = Math.min(TOTAL_MAPS, ctx.mapNumber + 3);
     }
     ctx.roomTime = 0;
     const dt = this.fixedDt;
-    const list = room.voidVariant === 'sanctum'
-      ? this.enemyDirector.generateVoidWave(ctx.mapNumber, true)
-      : this.enemyDirector.generateWave(ctx, this.player, dt, this.runDirector, this.currentBiome);
+    const list = this.inLostDimension() ? this.enemyDirector.generateDimensionWave(ctx.mapNumber, waveNum)
+      : room.voidVariant === 'sanctum' ? this.enemyDirector.generateVoidWave(ctx.mapNumber, true)
+        : this.enemyDirector.generateWave(ctx, this.player, dt, this.runDirector, this.currentBiome);
     if (room.voidVariant === 'corrupted') {
       const index = list.findIndex(enemy => !enemy.champion);
       list.splice(index < 0 ? list.length : index, index < 0 ? 0 : 1, ...this.enemyDirector.generateVoidWave(ctx.mapNumber, false));
@@ -2629,10 +2643,12 @@ export class GameEngine {
       if (mods?.roomHeal && this.player.hp > 0) {
         this.player.hp = Math.min(this.player.maxHp, this.player.hp + Math.round(this.player.maxHp * mods.roomHeal));
       }
-      const chestChance = mods?.combatChestChance ?? 1;
+      const dimension = this.inLostDimension();
+      const chestChance = dimension ? .55 : mods?.combatChestChance ?? 1;
       if (chestChance === 1 || runRandom.next('worldEvent') < chestChance) {
         const upgradeChance = mods?.rareChestChance;
-        const chestId = upgradeChance && runRandom.next('worldEvent') < upgradeChance ? 'chest_armory' : 'chest_street';
+        const chestId = dimension ? 'chest_dimension'
+          : upgradeChance && runRandom.next('worldEvent') < upgradeChance ? 'chest_armory' : 'chest_street';
         this.spawnChest(chestId, room.bounds.x + room.bounds.w / 2, room.bounds.y + room.bounds.h / 2, room.id);
       }
       if (runRandom.next('loot') < 0.3) {
@@ -2649,8 +2665,9 @@ export class GameEngine {
       const mods = this.runDirector.getWorldEvent()?.mods;
       const bonusChest = mods?.bossBonusChest;
       const chestX = room.bounds.x + room.bounds.w / 2;
-      const chestY = room.bounds.y + room.bounds.h / 2 - (mods?.grandHunt ? 104 : 40);
-      this.spawnChest('chest_boss', chestX - (bonusChest ? 48 : 0), chestY, room.id);
+      const dimension = this.inLostDimension();
+      const chestY = room.bounds.y + room.bounds.h / 2 - (dimension ? 120 : mods?.grandHunt ? 104 : 40);
+      this.spawnChest(dimension ? 'chest_dimension_boss' : 'chest_boss', chestX - (bonusChest ? 48 : 0), chestY, room.id);
       if (bonusChest) this.spawnChest(bonusChest, chestX + 48, chestY, room.id);
       const eq = this.directedEquipment('reward');
       this.spawnPickup(room.bounds.x + room.bounds.w / 2 - 30, room.bounds.y + room.bounds.h / 2 - 60, 'item', eq.color, 0, undefined, eq.genId);
@@ -2677,7 +2694,7 @@ export class GameEngine {
     }
 
     const voidCreature = VOID_ENEMIES.some(enemy => enemy.id === def.id);
-    const opponent = voidCreature ? undefined : this.opposingRoster[this.nextOpponent++ % this.opposingRoster.length];
+    const opponent = voidCreature || def.tags.includes('dimension') ? undefined : this.opposingRoster[this.nextOpponent++ % this.opposingRoster.length];
     const mods = this.runDirector.getWorldEvent()?.mods;
     const champion = def.champion ? CHAMPION_MUTATION : undefined;
     const hp = champion || mods?.enemyHp ? Math.round(def.hp * (mods?.enemyHp ?? 1) * (champion?.hp ?? 1)) : def.hp;
@@ -3550,7 +3567,7 @@ export class GameEngine {
       this.enemyDirector.onBossDefeated();
       this.runDirector.onBossDefeated(e.defId);
       this.defeatedResonanceBosses.add(e.defId);
-      if (this.mapNumber === TOTAL_MAPS && this.roomWave >= this.roomWaveTotal && BOSSES.some(boss => boss.id === e.defId) &&
+      if (this.mapNumber === TOTAL_MAPS && this.roomWave >= this.roomWaveTotal && def?.role === 'boss' &&
           this.rooms.some(room => room.id === this.activeCombatRoomId && room.kind === 'boss') &&
           hasCompleteLegacyBuild(getWeapon(this.player.weaponId).baseId, kind => this.getLegacyWeapons(kind).size, this.collectedLegacyRelics)) {
         this.finalBossWithCompleteBuild = true;
@@ -3727,7 +3744,7 @@ export class GameEngine {
     });
 
     const chestTable =
-      chest.defId === 'chest_boss' ? 'chest_legendary'
+      chest.defId === 'chest_boss' || chest.defId === 'chest_dimension_boss' ? 'chest_legendary'
         : chest.defId === 'chest_armory' ? 'chest_rare'
           : 'chest_common';
 
@@ -4612,8 +4629,9 @@ export class GameEngine {
       ctx.scale(actorScale, actorScale);
       const faceX = this.player.x - e.x;
       const faceY = this.player.y - e.y;
-      const voidSprite = drawVoidCreature(ctx, e.defId, this.worldTime, e.hitFlash > 0);
-      const enemySprite = !voidSprite && spriteAtlas.drawCharacter(ctx, e.characterId, e, 0, 0, {
+      const creatureSprite = drawVoidCreature(ctx, e.defId, this.worldTime, e.hitFlash > 0) ||
+        drawDimensionActor(ctx, e.defId, this.worldTime, e.hitFlash > 0);
+      const enemySprite = !creatureSprite && spriteAtlas.drawCharacter(ctx, e.characterId, e, 0, 0, {
         now: this.worldTime,
         faceX,
         faceY,
@@ -4627,7 +4645,7 @@ export class GameEngine {
         aimAngle: e.rangedAim?.angle ?? Math.atan2(faceY, faceX),
       });
       ctx.restore();
-      if (!enemySprite && !voidSprite) {
+      if (!enemySprite && !creatureSprite) {
         ctx.shadowColor = e.glow;
         ctx.shadowBlur = e.isBoss ? 28 : 14;
         ctx.fillStyle = e.hitFlash > 0 ? '#ffffff' : e.color;
@@ -4974,6 +4992,10 @@ export class GameEngine {
   }
 
   private drawChest(ctx: CanvasRenderingContext2D, c: ChestEntity) {
+    if (c.defId === 'chest_dimension' || c.defId === 'chest_dimension_boss') {
+      drawDimensionCache(ctx, c);
+      return;
+    }
     const spriteIds: Record<string, string> = {
       chest_street: 'chest_common',
       chest_armory: 'chest_rare',
@@ -5019,7 +5041,11 @@ export class GameEngine {
   }
 
   private worldPresentation() {
-    return getWorldPresentation(this.mapNumber);
+    return this.inLostDimension() ? this.currentBiome : getWorldPresentation(this.mapNumber);
+  }
+
+  private inLostDimension() {
+    return !!this.runDirector.getWorldEvent()?.mods.lostDimension;
   }
 
   private worldArtId(): string | null {
@@ -5078,6 +5104,14 @@ export class GameEngine {
   }
 
   private drawWorld(ctx: CanvasRenderingContext2D) {
+    if (this.inLostDimension()) {
+      drawDimensionTerrain(ctx, this.currentBiome.theme, this.rooms, this.corridors, {
+        x: this.camera.x - window.innerWidth / 2 - 24, y: this.camera.y - window.innerHeight / 2 - 24,
+        w: window.innerWidth + 48, h: window.innerHeight + 48,
+      });
+      this.drawDoors(ctx);
+      return;
+    }
     const artId = this.worldArtId();
     if (artId && this.drawWorldArt(ctx, artId)) {
       this.drawDoors(ctx);

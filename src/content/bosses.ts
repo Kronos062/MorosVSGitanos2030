@@ -420,6 +420,20 @@ export const BOSS_DEFS: BossDef[] = [
       },
     ],
   },
+  {
+    bossId: 'boss_dimension_warden', name: 'Guardián del Umbral',
+    lore: 'Custodia las salidas de la Dimensión Perdida.',
+    phases: [
+      { hpThreshold: 1, name: 'Meridiano', description: 'Barre un sector con un haz de luz.',
+        eyeSweep: { arc: 0.95, windup: 1.08, duration: .8, recovery: 1.3, halfWidth: 9 } },
+      { hpThreshold: .58, name: 'Resonancia', description: 'El barrido abarca un arco mayor y llama a dos Astillas.',
+        eyeSweep: { arc: 1.25, windup: .92, duration: .86, recovery: 1.12, halfWidth: 10 },
+        adds: [{ defId: 'dimension_shard', count: 2 }], phaseInvuln: .45, speedMult: 1.12 },
+      { hpThreshold: .24, name: 'Umbral roto', description: 'Encadena barridos y llama a un Custodio.',
+        eyeSweep: { arc: 1.4, windup: .82, duration: .84, recovery: .92, halfWidth: 10 },
+        adds: [{ defId: 'dimension_husk', count: 1 }], phaseInvuln: .45, damageMult: 1.15 },
+    ],
+  },
 ];
 
 /** Lookup boss phases by bossId. Returns empty array for unknown bosses. */

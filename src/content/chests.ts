@@ -39,6 +39,14 @@ export const CHESTS: ChestDef[] = [
     basicLoot: ['heal', 'score', 'shield'],
     highTier: true,
   },
+  {
+    id: 'chest_dimension', name: 'Relicario del Umbral',
+    color: '#a7e6da', glow: '#6ac6aa', weaponChance: 0.85, basicLoot: ['score'], highTier: false,
+  },
+  {
+    id: 'chest_dimension_boss', name: 'Relicario del Guardián',
+    color: '#f0b879', glow: '#bc91d9', weaponChance: 1, basicLoot: ['shield', 'score'], highTier: true,
+  },
 ];
 
 /** Nombres alternativos (los del manifiesto de sprites) → cofre real del juego. */

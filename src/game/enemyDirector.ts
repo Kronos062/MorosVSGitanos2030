@@ -7,6 +7,7 @@ import {
 import type { RunDirector } from './runDirector';
 import type { BiomeDef } from '../content/biomes';
 import { runRandom } from './random';
+import { DIMENSION_ENEMIES } from '../content/lostDimension';
 import type { PlayerState, RoomKind } from './types';
 
 export interface CompositionTemplate {
@@ -388,6 +389,15 @@ export class EnemyDirector {
     const [splitter, lantern] = VOID_ENEMIES;
     const wave = sanctum ? [splitter, lantern, splitter] : [VOID_ENEMIES[runRandom.int('encounter', VOID_ENEMIES.length)]];
     return wave.map(enemy => this.scaleEnemy(enemy, map));
+  }
+
+  generateDimensionWave(map: number, wave: number, escort = false): EnemyDef[] {
+    const [shard, echo, husk] = DIMENSION_ENEMIES;
+    const enemies = escort
+      ? [shard, map < 4 ? echo : husk]
+      : [shard, shard, echo, wave === 1 ? shard : echo, map < 3 ? echo : husk];
+    if (!escort && map >= 7) enemies.push(wave === 3 ? husk : shard);
+    return enemies.map(enemy => this.scaleEnemy(enemy, map));
   }
 
   getIntensity(): number {
