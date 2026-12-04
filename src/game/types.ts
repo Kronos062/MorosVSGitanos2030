@@ -159,6 +159,8 @@ export interface RoomNode {
   voidVariant?: 'corrupted' | 'sanctum';
   secretBoss?: boolean;
   archive?: boolean;
+  minuteTrial?: boolean;
+  activatedAt?: number;
 }
 
 export interface CorridorNode {

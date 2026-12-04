@@ -458,6 +458,15 @@ export const BOSS_DEFS: BossDef[] = [
         adds: [{ defId: 'changed_carrier', count: 1 }], phaseInvuln: .55, damageMult: 1.18 },
     ],
   },
+  {
+    bossId: 'secret_minute_warden', name: 'Centinela del Minuto', lore: 'Custodia el último minuto del reloj.',
+    phases: [
+      { hpThreshold: 1, name: 'Primera vuelta', description: 'Marca un sector y lo barre como una aguja.',
+        eyeSweep: { arc: 1.12, windup: 1.05, duration: .84, recovery: 1.25, halfWidth: 8 } },
+      { hpThreshold: .45, name: 'A contrarreloj', description: 'Acelera el giro y ensancha el barrido.',
+        eyeSweep: { arc: 1.48, windup: .78, duration: .76, recovery: .94, halfWidth: 10 }, speedMult: 1.15 },
+    ],
+  },
 ];
 
 /** Lookup boss phases by bossId. Returns empty array for unknown bosses. */

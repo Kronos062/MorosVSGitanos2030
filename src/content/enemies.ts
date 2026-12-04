@@ -88,7 +88,15 @@ export function getEnemy(id: string): EnemyDef | undefined {
 }
 
 export const ALTERNATE_BOSSES = [DIMENSION_WARDEN, LIGHTKEEPER, HOLLOW_SUN];
-const REGISTERED_ENEMIES = [...ENEMIES, ...BOSSES, ...VOID_ENEMIES, ...DIMENSION_ENEMIES, ...CHANGED_ENEMIES, ...ALTERNATE_BOSSES];
+export const MINUTE_WARDEN: EnemyDef = {
+  id: 'secret_minute_warden', name: 'Centinela del Minuto', hp: 780, speed: 59, damage: 30, size: 31,
+  color: '#b5e0d1', glow: '#e5c887', shape: 'hexagon', score: 190, xp: 130, aiProfile: 'ranged_kiter',
+  attackRange: 410, attackCooldown: 1.35, aimSeconds: .58,
+  projectile: { speed: 260, color: '#b5e0d1', size: 7 }, tags: ['miniboss', 'secret'],
+  lore: 'El reloj del andén repite el último minuto mientras su guardián sigue en pie.',
+  threat: 4, cost: 12, role: 'miniboss',
+};
+const REGISTERED_ENEMIES = [...ENEMIES, ...BOSSES, ...VOID_ENEMIES, ...DIMENSION_ENEMIES, ...CHANGED_ENEMIES, ...ALTERNATE_BOSSES, MINUTE_WARDEN];
 export const BESTIARY_LORE: Record<string, { name: string; desc: string }> = Object.fromEntries(
   REGISTERED_ENEMIES.map(e => [e.id, { name: e.name, desc: e.lore }]),
 );
