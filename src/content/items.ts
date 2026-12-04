@@ -286,6 +286,12 @@ export const HOLLOW_SUN_RELIC: ItemDef = {
   mods: [{ stat: 'damageMult', op: 'mult', value: .20 }, { stat: 'energyRegen', op: 'add', value: .12 }],
 };
 for (const relic of [...CHANGED_RELICS, HOLLOW_SUN_RELIC]) itemsById.set(relic.id, relic);
+export const ARCHIVE_RELIC: ItemDef = {
+  id: 'relic_archive_key', name: 'Llave del Archivo', rarity: 'rare', icon: '', color: '#f5cb91',
+  description: '+1 de perforación y +10 % de cadencia.',
+  mods: [{ stat: 'pierce', op: 'add', value: 1 }, { stat: 'fireRateMult', op: 'mult', value: .10 }],
+};
+itemsById.set(ARCHIVE_RELIC.id, ARCHIVE_RELIC);
 
 export function getLegacyRelic(id: string) {
   return legacyRelicsById.get(id);

@@ -26,7 +26,7 @@ import { advanceEnemyEvade, EVADE_MOVE, EVADE_TELL, planEnemyEvade } from '../..
 import { ACHIEVEMENTS, hasCompleteLegacyBuild, trackFiredLegacy } from '../../src/game/achievements';
 import { getPet } from '../../src/content/pets';
 import { availableAncestralResonances } from '../../src/content/ancestralResonances';
-import { CHANGED_RELICS, DIMENSION_RELICS, HOLLOW_SUN_RELIC, LEGACY_RELICS, getItem, getLegacyRelic } from '../../src/content/items';
+import { ARCHIVE_RELIC, CHANGED_RELICS, DIMENSION_RELICS, HOLLOW_SUN_RELIC, LEGACY_RELICS, getItem, getLegacyRelic } from '../../src/content/items';
 import { dimensionBiome, DIMENSION_ENEMIES, DIMENSION_WARDEN } from '../../src/content/lostDimension';
 import { changedWorldBiome, HOLLOW_SUN } from '../../src/content/changedWorld';
 import { getLootTable, LootMemory, pickDirectedEquipment, pickDirectedItem, pickDirectedWeapon, rollDirectedQuality, rollLootCategory } from '../../src/game/lootDirector';
@@ -81,6 +81,15 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
   director.resetRun();
   assert.equal(director.getWorldEvent(), undefined);
   assert.equal(director.getEnemyEliteWeightMult(), 1);
+}
+
+{
+  const wave = new EnemyDirector().generateArchiveWave(3);
+  assert.deepEqual(wave.map(enemy => enemy.role), ['ranged', 'assassin', 'tank']);
+  const discovered = discoverRelic(loadSave(), ARCHIVE_RELIC.id);
+  assert.equal(importSaveFromJson(exportSaveToJson(discovered))?.relics[ARCHIVE_RELIC.id], true);
+  assert.equal(getItem(ARCHIVE_RELIC.id), ARCHIVE_RELIC);
+  store.clear();
 }
 
 {

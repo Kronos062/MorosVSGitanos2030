@@ -47,7 +47,7 @@ import {
   pickDirectedItem,
   type BuildContext,
 } from './lootDirector';
-import { getItem, getLegacyRelic, HOLLOW_SUN_RELIC, LEGACY_RELICS, VOID_RELIC } from '../content/items';
+import { ARCHIVE_RELIC, getItem, getLegacyRelic, HOLLOW_SUN_RELIC, LEGACY_RELICS, VOID_RELIC } from '../content/items';
 import { availableAncestralResonances, type AncestralResonance } from '../content/ancestralResonances';
 import {
   getEquipment,
@@ -101,6 +101,7 @@ import { planVoidCorruption } from './voidCorruption';
 import { drawCorruptedRoom, drawVoidCreature, drawVoidPortal } from './sprites/voidCorruption';
 import { drawDimensionActor, drawDimensionCache, drawDimensionTerrain } from './sprites/lostDimension';
 import { drawChangedActor, drawChangedTerrain, drawLighthouseDoor } from './sprites/changedWorld';
+import { drawArchiveRoom, drawArchiveSeam } from './sprites/hiddenArchive';
 
 const ROOM_W = 900;
 const ROOM_H = 700;
@@ -115,6 +116,8 @@ const BURST_INTERVAL = 0.07;
 const MAP_ROOMS_MIN = 7;
 const MAP_ROOMS_MAX = 13;
 const MIN_COMBAT_ROOMS = 5;
+const ARCHIVE_CHEST_THRESHOLD = 8;
+const ARCHIVE_GOLD = 45;
 const ALTERNATE_LAYOUTS = {
   lost_dimension: { w: 780, h: 620, entrance: 'Anclaje', hall: 'Galería del Umbral', stash: 'Depósito sellado',
     arena: 'Puesto del Guardián', chest: 'chest_dimension', bossChest: 'chest_dimension_boss' },
@@ -393,7 +396,9 @@ export class GameEngine {
   private scoreMultBaseline = 0;
   private runSeed = 0;
   private portal: PortalEntity | null = null;
-  private secretGate: { kind: 'void' | 'lighthouse'; origin: RoomNode; chamber?: RoomNode } | null = null;
+  private secretGate: { kind: 'void' | 'lighthouse' | 'archive'; origin: RoomNode; chamber?: RoomNode } | null = null;
+  private archiveVisited = false;
+  private chestsOpenedThisRun = 0;
   private secretSunDefeated = false;
   private pendingItemPickup: { pk: PickupEntity } | null = null;
   private pendingPickupChoice = false;
@@ -1704,6 +1709,8 @@ export class GameEngine {
     this.firedLegacy = null;
     this.finalBossWithCompleteBuild = false;
     this.secretSunDefeated = false;
+    this.archiveVisited = false;
+    this.chestsOpenedThisRun = 0;
     this.mapNumber = 1;
     this.cycle = 1;
     this.scoreMultBaseline = 0;
@@ -2122,6 +2129,7 @@ export class GameEngine {
           if (r.status === 'locked') {
             this.activateRoom(r);
           }
+          this.placeArchiveGate(r);
         }
         return;
       }
@@ -2220,7 +2228,7 @@ export class GameEngine {
       return;
     }
     this.roomCombatActive = true;
-    this.roomWaveTotal = room.voidVariant === 'sanctum' ? 1 : COMBAT_WAVES;
+    this.roomWaveTotal = room.archive || room.voidVariant === 'sanctum' ? 1 : COMBAT_WAVES;
     this.roomWave = 0;
     this.wave = room.id;
     this.startNextWave(room);
@@ -2324,10 +2332,11 @@ export class GameEngine {
     ctx.roomTime = 0;
     const dt = this.fixedDt;
     const world = this.alternateWorld();
-    const list = world === 'lost_dimension' ? this.enemyDirector.generateDimensionWave(ctx.mapNumber, waveNum)
-      : world === 'world_changed' ? this.enemyDirector.generateChangedWave(ctx.mapNumber, waveNum)
-        : room.voidVariant === 'sanctum' ? this.enemyDirector.generateVoidWave(ctx.mapNumber, true)
-          : this.enemyDirector.generateWave(ctx, this.player, dt, this.runDirector, this.currentBiome);
+    const list = room.archive ? this.enemyDirector.generateArchiveWave(ctx.mapNumber)
+      : world === 'lost_dimension' ? this.enemyDirector.generateDimensionWave(ctx.mapNumber, waveNum)
+        : world === 'world_changed' ? this.enemyDirector.generateChangedWave(ctx.mapNumber, waveNum)
+          : room.voidVariant === 'sanctum' ? this.enemyDirector.generateVoidWave(ctx.mapNumber, true)
+            : this.enemyDirector.generateWave(ctx, this.player, dt, this.runDirector, this.currentBiome);
     if (room.voidVariant === 'corrupted') {
       const index = list.findIndex(enemy => !enemy.champion);
       list.splice(index < 0 ? list.length : index, index < 0 ? 0 : 1, ...this.enemyDirector.generateVoidWave(ctx.mapNumber, false));
@@ -2653,12 +2662,17 @@ export class GameEngine {
   }
 
   private clearRoom(room: RoomNode) {
+    if (room.status === 'cleared') return;
     if (this.activeCombatRoomId === room.id) this.activeCombatRoomId = null;
     this.enemyDirector.onRoomCleared();
     room.status = 'cleared';
     this.roomCombatActive = false;
     audio.play('levelup');
-    if (room.voidVariant === 'sanctum') {
+    if (room.archive) {
+      this.goldEarned += ARCHIVE_GOLD;
+      this.goldGross += ARCHIVE_GOLD;
+      this.spawnPickup(this.player.x, this.player.y, 'relic', ARCHIVE_RELIC.color, 0, undefined, ARCHIVE_RELIC.id);
+    } else if (room.voidVariant === 'sanctum') {
       this.spawnPickup(this.player.x, this.player.y, 'relic', VOID_RELIC.color, 0, undefined, VOID_RELIC.id);
     } else if (room.kind === 'combat') {
       const mods = this.runDirector.getWorldEvent()?.mods;
@@ -2706,6 +2720,7 @@ export class GameEngine {
       };
     }
     this.lootVacuum = true;
+    this.placeArchiveGate(room);
   }
 
   private spawnEnemyInRoom(def: EnemyDef, isBoss = false) {
@@ -3758,6 +3773,7 @@ export class GameEngine {
   private openChest(chest: ChestEntity) {
     if (chest.opened) return;
     chest.opened = true;
+    this.chestsOpenedThisRun++;
     const def = getChest(chest.defId);
     audio.play('pickup');
     this.burst(chest.x, chest.y, chest.color, 16);
@@ -3789,6 +3805,7 @@ export class GameEngine {
       const relic = this.directedItem(chestTable);
       this.spawnPickup(chest.x - 18, chest.y - 6, 'relic', relic.color, 0, undefined, relic.id);
     }
+    this.placeArchiveGate(this.rooms.find(room => room.id === chest.roomId));
   }
 
   private collectConsumable(pk: PickupEntity) {
@@ -3859,6 +3876,13 @@ export class GameEngine {
     }
   }
 
+  private placeArchiveGate(room?: RoomNode) {
+    if (this.secretGate || this.archiveVisited || this.alternateWorld() ||
+        this.chestsOpenedThisRun < ARCHIVE_CHEST_THRESHOLD || room?.status !== 'cleared' ||
+        (room.kind !== 'treasure' && room.kind !== 'combat')) return;
+    this.secretGate = { kind: 'archive', origin: room };
+  }
+
   private visibleSecretGate() {
     const gate = this.secretGate;
     if (!gate) return null;
@@ -3867,13 +3891,15 @@ export class GameEngine {
     if (room?.id !== this.currentRoomId || room.status !== 'cleared') return null;
     const { x, y, w, h } = room.bounds;
     const lighthouse = gate.kind === 'lighthouse';
+    const archive = gate.kind === 'archive';
     return {
-      x: x + w / 2,
-      y: y + h / 2 + 124,
-      label: lighthouse ? (returning ? 'Volver al faro' : 'Abrir la puerta del faro')
+      x: archive && !returning ? x + w - 42 : x + w / 2,
+      y: archive && !returning ? y + Math.floor(h * .29) : y + h / 2 + 124,
+      label: archive ? (returning ? 'Volver a la calle' : 'Examinar la pared')
+        : lighthouse ? (returning ? 'Volver al faro' : 'Abrir la puerta del faro')
         : (returning ? 'Volver a la calle' : 'Entrar en la fisura'),
       returning,
-      lighthouse,
+      kind: gate.kind,
     };
   }
 
@@ -3882,12 +3908,16 @@ export class GameEngine {
     if (!gate) return;
     if (!gate.chamber) {
       const lighthouse = gate.kind === 'lighthouse';
+      const archive = gate.kind === 'archive';
+      if (archive) this.archiveVisited = true;
       gate.chamber = {
         id: Math.max(...this.rooms.map(room => room.id)) + 1,
-        kind: lighthouse ? 'boss' : 'combat', label: lighthouse ? 'Cámara del Meridiano' : 'Cámara de la Fisura',
+        kind: lighthouse ? 'boss' : 'combat',
+        label: archive ? 'Archivo del Último Inventario' : lighthouse ? 'Cámara del Meridiano' : 'Cámara de la Fisura',
         status: 'locked', discovered: false,
         bounds: { x: this.worldW + 1400, y: 120, w: 680, h: 480 },
-        connections: [], voidVariant: lighthouse ? undefined : 'sanctum', secretBoss: lighthouse,
+        connections: [], voidVariant: gate.kind === 'void' ? 'sanctum' : undefined,
+        secretBoss: lighthouse, archive,
       };
       this.rooms.push(gate.chamber);
       this.worldW = gate.chamber.bounds.x + gate.chamber.bounds.w + 80;
@@ -3895,8 +3925,9 @@ export class GameEngine {
     const destination = returning ? gate.origin : gate.chamber;
     const { x, y, w, h } = destination.bounds;
     const p = this.player;
-    p.x = x + w / 2;
-    p.y = y + h / 2 + (returning ? 207 : -90);
+    const returningFromArchive = returning && gate.kind === 'archive';
+    p.x = returningFromArchive ? x + w - 123 : x + w / 2;
+    p.y = returningFromArchive ? y + Math.floor(h * .29) : y + h / 2 + (returning ? 207 : -90);
     p.isDashing = false;
     this.inCorridor = false;
     this.ultimateRoom = -1;
@@ -4957,7 +4988,8 @@ export class GameEngine {
     }
 
     const secretGate = this.visibleSecretGate();
-    if (secretGate?.lighthouse) drawLighthouseDoor(ctx, secretGate.x, secretGate.y, this.worldTime);
+    if (secretGate?.kind === 'lighthouse') drawLighthouseDoor(ctx, secretGate.x, secretGate.y, this.worldTime);
+    else if (secretGate?.kind === 'archive') drawArchiveSeam(ctx, secretGate.x, secretGate.y, secretGate.returning);
     else if (secretGate) drawVoidPortal(ctx, secretGate.x, secretGate.y, this.worldTime);
 
     ctx.fillStyle = '#ffe14a';
@@ -5099,6 +5131,10 @@ export class GameEngine {
     for (const r of this.rooms) {
       const b = r.bounds;
       const lit = r.discovered || r.status !== 'locked';
+      if (lit && r.archive) {
+        drawArchiveRoom(ctx, b);
+        continue;
+      }
       if (lit && r.voidVariant) {
         drawCorruptedRoom(ctx, r);
         continue;
@@ -5231,7 +5267,8 @@ export class GameEngine {
         }
       }
 
-      if (lit && room.voidVariant) drawCorruptedRoom(ctx, room);
+      if (lit && room.archive) drawArchiveRoom(ctx, b);
+      else if (lit && room.voidVariant) drawCorruptedRoom(ctx, room);
       if (lit && room.kind !== 'portal') {
         ctx.fillStyle = 'rgba(226,232,240,0.35)';
         ctx.font = 'bold 16px monospace';

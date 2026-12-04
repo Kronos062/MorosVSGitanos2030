@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { getBossPhases } from '../content/bosses';
 import { ALTERNATE_BOSSES, BOSSES } from '../content/enemies';
-import { CHANGED_RELICS, DIMENSION_RELICS, getLegacyRelic, HOLLOW_SUN_RELIC, ITEMS, LEGACY_RELICS, VOID_RELIC } from '../content/items';
+import { ARCHIVE_RELIC, CHANGED_RELICS, DIMENSION_RELICS, getLegacyRelic, HOLLOW_SUN_RELIC, ITEMS, LEGACY_RELICS, VOID_RELIC } from '../content/items';
 import { PET_DEFS, PET_RARITY_COLORS, PET_RARITY_NAMES } from '../content/pets';
 import { getWeaponLegacyKind, WEAPON_LEGACIES, type WeaponLegacyKind } from '../content/weaponLegacies';
 import { RARITY_COLORS, WEAPON_BASES } from '../content/weapons';
@@ -33,7 +33,7 @@ export function BusMuseum({ save, onArmory, onClose }: {
 }) {
   const [section, setSection] = useState<(typeof SECTIONS)[number][0]>('relics');
   const weaponsFound = WEAPON_BASES.filter(weapon => save.armory[weapon.id]).length;
-  const secretRelics = [VOID_RELIC, ...DIMENSION_RELICS, ...CHANGED_RELICS, HOLLOW_SUN_RELIC].filter(relic => save.relics[relic.id]);
+  const secretRelics = [VOID_RELIC, ...DIMENSION_RELICS, ...CHANGED_RELICS, HOLLOW_SUN_RELIC, ARCHIVE_RELIC].filter(relic => save.relics[relic.id]);
   const bosses = [...BOSSES, ...ALTERNATE_BOSSES.filter(boss => save.bestiary[boss.id])];
 
   return (
@@ -177,6 +177,22 @@ export function BusMuseum({ save, onArmory, onClose }: {
                 </article>;
               }))}
             </div>
+            {save.relics[ARCHIVE_RELIC.id] && (
+              <>
+                <h3>Secretos descubiertos</h3>
+                <div className="museum-grid">
+                  <article className="museum-entry">
+                    <span className="museum-exhibit" aria-hidden="true">
+                      <i className="museum-event-mark" style={{ color: ARCHIVE_RELIC.color }} />
+                    </span>
+                    <div><h4>Archivo del Último Inventario</h4>
+                      <p>Al abrir ocho cofres durante una partida, una pared falsa puede ceder en una sala despejada.</p>
+                      <p>Recompensa: {ARCHIVE_RELIC.name} y 45 monedas.</p>
+                    </div>
+                  </article>
+                </div>
+              </>
+            )}
           </section>
         )}
         <footer className="museum-footer">

@@ -158,6 +158,7 @@ export interface RoomNode {
   eventId?: string;
   voidVariant?: 'corrupted' | 'sanctum';
   secretBoss?: boolean;
+  archive?: boolean;
 }
 
 export interface CorridorNode {
