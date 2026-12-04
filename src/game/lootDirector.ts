@@ -4,12 +4,14 @@ import {
   AFFIX_CHANCE,
   getAffix,
   type Rarity,
+  type WeaponRarity,
   type WeaponBase,
   type AffixDef,
 } from '../content/weapons';
 import { SET_DEFS, type EquipSlot } from '../content/equipment';
 import { CHANGED_RELICS, DIMENSION_RELICS, ITEMS, type ItemDef } from '../content/items';
 import { getAlternateWorld } from '../content/worldEvents';
+import { MYTHIC_CHEST_CHANCE, MYTHIC_MIN_MAP, MYTHIC_WEAPONS } from '../content/mythicWeapons';
 import type { RunDirector } from './runDirector';
 import type { BiomeDef } from '../content/biomes';
 import { runRandom } from './random';
@@ -220,12 +222,17 @@ export function pickDirectedWeapon(
   mem: LootMemory,
   runDirector?: RunDirector,
   biome?: BiomeDef,
-): { baseId: string; quality: Rarity; affixId: string | null } {
+): { baseId: string; quality: WeaponRarity; affixId: string | null } {
   const pref = computePreference(ctx);
   const buildTags = Array.from(pref.tags);
 
   const world = getAlternateWorld(runDirector?.getWorldEvent());
-  const pool = WEAPON_BASES.filter(base => base.lootWorld === world).map((b) => {
+  if (!world && table.id === 'chest_legendary' && ctx.mapNumber >= MYTHIC_MIN_MAP &&
+      runRandom.next('mythic') < MYTHIC_CHEST_CHANCE) {
+    const weapon = MYTHIC_WEAPONS[runRandom.int('mythic', MYTHIC_WEAPONS.length)];
+    return { baseId: weapon.id, quality: 'mythic', affixId: null };
+  }
+  const pool = WEAPON_BASES.filter(base => !base.mythic && base.lootWorld === world).map((b) => {
     let w = 1;
     if (weaponMatchesBuild(b, pref)) w *= BUILD_MATCH_BONUS;
     else w *= USELESS_PENALTY;

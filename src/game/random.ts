@@ -6,6 +6,7 @@ export type RandomStream =
   | 'worldEvent'
   | 'corruption'
   | 'champion'
+  | 'mythic'
   | 'combat'
   | 'choice'
   | 'visual';

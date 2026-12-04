@@ -9,6 +9,8 @@ let quotaFull = false;
   removeItem: (k: string) => { store.delete(k); },
 };
 import { runRandom } from '../../src/game/random';
+import { MYTHIC_MIN_MAP, MYTHIC_WEAPONS } from '../../src/content/mythicWeapons';
+import { generateWeapon, getWeapon } from '../../src/content/weapons';
 import { advanceGardenSeal, GARDEN_ORDER, updateCleanMapStreak } from '../../src/game/quietGarden';
 import { planVoidCorruption } from '../../src/game/voidCorruption';
 import type { PlayerState, RoomNode } from '../../src/game/types';
@@ -38,6 +40,33 @@ import { advanceRangedAim, beginRangedAim, bossVolleyAngles, isRangedAimLocked, 
 import { SECRET_PET_ART } from '../../src/game/sprites/secretPets';
 import { blackjackPayout, blackjackResult, finishDealer, handScore, roulettePayout, shuffledDeck } from '../../src/game/casino';
 import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, PET_ROLL_PRICE, UPGRADES, upgradeCost } from '../../src/game/lobbyEconomy';
+
+{
+  assert.equal(MYTHIC_WEAPONS.length, 10);
+  assert.equal(new Set(MYTHIC_WEAPONS.map(weapon => weapon.mythic?.power)).size, 10);
+  for (const weapon of MYTHIC_WEAPONS) {
+    const generated = generateWeapon(weapon.id, 'common', weapon.id, 'heavy');
+    assert.equal(generated.quality, 'mythic');
+    assert.equal(generated.damage, weapon.damage);
+    assert.equal(generated.affixId, undefined);
+    assert.equal(getWeapon(weapon.id).mythic, weapon.mythic);
+  }
+  const context = { mapNumber: MYTHIC_MIN_MAP, totalMaps: 10, setCounts: {}, weaponTags: [] };
+  const found = new Set<string>();
+  const chest = getLootTable('chest_legendary');
+  const memory = new LootMemory();
+  for (let seed = 1; seed <= 4500; seed++) {
+    runRandom.setSeed(seed);
+    const drop = pickDirectedWeapon(chest, context, memory);
+    if (drop.quality === 'mythic') found.add(drop.baseId);
+  }
+  assert.deepEqual(found, new Set(MYTHIC_WEAPONS.map(weapon => weapon.id)));
+  for (const [table, mapNumber] of [[chest, MYTHIC_MIN_MAP - 1], [getLootTable('enemy_boss'), MYTHIC_MIN_MAP]] as const) {
+    for (let i = 0; i < 80; i++) {
+      assert.notEqual(pickDirectedWeapon(table, { ...context, mapNumber }, memory).quality, 'mythic');
+    }
+  }
+}
 
 {
   assert.equal(updateCleanMapStreak(1, 5, 6), 0);

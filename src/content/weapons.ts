@@ -9,8 +9,10 @@
 
 import { runRandom } from '../game/random';
 import type { AlternateWorld } from './worldEvents';
+import { MYTHIC_COLOR, MYTHIC_WEAPONS, type MythicAbility } from './mythicWeapons';
 
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
+export type WeaponRarity = Rarity | 'mythic';
 
 /* ------------------------------------------------------------------ */
 /*  Base weapon definitions                                            */
@@ -37,6 +39,7 @@ export interface WeaponBase {
   lifetime?: number;
   sizeMult?: number;
   lootWorld?: AlternateWorld;
+  mythic?: MythicAbility;
 }
 
 export const WEAPON_BASES: WeaponBase[] = [
@@ -129,6 +132,7 @@ export const WEAPON_BASES: WeaponBase[] = [
   { id: 'dimension_pendulum', name: 'Péndulo Hueco', baseRarity: 'epic', damage: 40, fireRate: 1.45, projectileSpeed: 560, projectileSize: 9, color: '#d4a9fb', spread: 0.02, count: 1, pierce: 2, explosionRadius: 62, sound: 'shoot_heavy', tags: ['dimension', 'experimental', 'explosive'], lootWorld: 'lost_dimension' },
   { id: 'changed_sunspike', name: 'Pica del Sol Quieto', baseRarity: 'rare', damage: 23, fireRate: 3.6, projectileSpeed: 730, projectileSize: 5, color: '#f4c38b', spread: 0.04, count: 1, pierce: 2, sound: 'shoot', tags: ['changed', 'energy', 'precision'], lootWorld: 'world_changed' },
   { id: 'changed_driftgun', name: 'Órgano de la Deriva', baseRarity: 'epic', damage: 14, fireRate: 2.2, projectileSpeed: 540, projectileSize: 6, color: '#9ac9da', spread: 0.23, count: 5, pierce: 1, bounceCount: 1, sound: 'shoot_heavy', tags: ['changed', 'spread', 'energy'], lootWorld: 'world_changed' },
+  ...MYTHIC_WEAPONS,
 ];
 
 /* ------------------------------------------------------------------ */
@@ -262,7 +266,7 @@ export interface GeneratedWeapon {
   /** Unique runtime id (e.g. "gen_42") */
   genId: string;
   baseId: string;
-  quality: Rarity;
+  quality: WeaponRarity;
   name: string;
   color: string;
   damage: number;
@@ -279,6 +283,8 @@ export interface GeneratedWeapon {
   burstCount: number;
   sound: string;
   tags: string[];
+  mythic?: WeaponBase['mythic'];
+  projectileColor?: string;
   /** Affix data (optional). */
   affixId?: string;
   affixName?: string;
@@ -345,12 +351,13 @@ export function rollQuality(highTier: boolean, mapNumber = 1, totalMaps = 10): R
 
 export function generateWeapon(
   baseId: string,
-  quality: Rarity,
+  quality: WeaponRarity,
   genId: string,
   affixId?: string | null,
 ): GeneratedWeapon {
   const b = getBaseWeapon(baseId);
-  const q = getQualityDef(quality);
+  const q = b.mythic ? { ...getQualityDef('common'), rarity: 'mythic' as const, label: 'Mítica', color: MYTHIC_COLOR }
+    : getQualityDef(quality === 'mythic' ? 'legendary' : quality);
 
   // Base stats from quality
   let damage = b.damage * q.damageMult;
@@ -364,7 +371,7 @@ export function generateWeapon(
   let explosionRadius = (b.explosionRadius ?? 0) * q.explosionMult;
 
   // Resolve affix (either explicit or none)
-  const affix = affixId ? getAffix(affixId) : undefined;
+  const affix = !b.mythic && affixId ? getAffix(affixId) : undefined;
   let displayName = `${b.name} [${q.label}]`;
   const gw: GeneratedWeapon = {
     genId,
@@ -379,6 +386,8 @@ export function generateWeapon(
     burstCount: b.burstCount ?? 1,
     sound: b.sound,
     tags: b.tags,
+    mythic: b.mythic,
+    projectileColor: b.mythic ? b.color : undefined,
   };
 
   if (affix) {
@@ -439,6 +448,7 @@ export function getWeapon(id: string): GeneratedWeapon {
 export const RARITY_COLORS: Record<Rarity, string> = {
   common: '#94a3b8', uncommon: '#39ff88', rare: '#00c8ff', epic: '#b04dff', legendary: '#ffe14a',
 };
+export const WEAPON_RARITY_COLORS: Record<WeaponRarity, string> = { ...RARITY_COLORS, mythic: MYTHIC_COLOR };
 
 export function weaponStatSummary(gw: GeneratedWeapon): string[] {
   const s: string[] = [];
@@ -462,7 +472,7 @@ export function pickRandomWeaponId(
   mapNumber = 1,
   totalMaps = 10,
 ): { baseId: string; quality: Rarity; affixId: string | null } {
-  const pool = WEAPON_BASES.filter(base => !base.lootWorld && (!highTier || ['rare', 'epic', 'legendary'].includes(base.baseRarity)));
+  const pool = WEAPON_BASES.filter(base => !base.mythic && !base.lootWorld && (!highTier || ['rare', 'epic', 'legendary'].includes(base.baseRarity)));
   const base = pool[runRandom.int('loot', pool.length)] ?? WEAPON_BASES[0];
   const quality = rollQuality(highTier, mapNumber, totalMaps);
 

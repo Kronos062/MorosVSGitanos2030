@@ -105,6 +105,8 @@ import { drawArchiveRoom, drawArchiveSeam } from './sprites/hiddenArchive';
 import { drawMinutePortal, drawMinuteRoom, drawMinuteWarden } from './sprites/minuteTrial';
 import { advanceGardenSeal, gardenPedestals, GARDEN_MIN_CLEAN_MAPS, GARDEN_ORDER, updateCleanMapStreak } from './quietGarden';
 import { drawGardenDoor, drawQuietGarden } from './sprites/quietGarden';
+import { MYTHIC_IMPACT_CYCLES, MYTHIC_PARALYSIS_SECONDS, type MythicPower } from '../content/mythicWeapons';
+import { drawMythicShot, drawMythicParalysis } from './sprites/mythicShots';
 
 const ROOM_W = 900;
 const ROOM_H = 700;
@@ -254,6 +256,7 @@ export class GameEngine {
   private ultimateRoom = -1;
   private tripleDash = 0;
   private stunUntil = new Map<number, number>();
+  private mythicImpacts = new Map<MythicPower, number>();
   private dragonWeapons = new Set<string>();
   private dragonTrailUntil = 0;
   private nextDragonEmber = 0;
@@ -882,9 +885,9 @@ export class GameEngine {
       weaponId: p.weaponId, weaponName: w.name, weaponColor: w.color,
       weaponRarity: w.quality,
       reserveWeaponName: p.reserveWeaponId ? getWeapon(p.reserveWeaponId).name : null,
-      weaponAffixName: w.affixName,
-      weaponAffixColor: w.affixColor,
-      weaponAffixDescription: w.affixDescription,
+      weaponAffixName: w.mythic?.name ?? w.affixName,
+      weaponAffixColor: w.mythic ? w.color : w.affixColor,
+      weaponAffixDescription: w.mythic?.description ?? w.affixDescription,
       weaponDamage: w.damage,
       weaponFireRate: w.fireRate, weaponCount: w.count,
       weaponPierce: w.pierce, weaponSpread: w.spread, weaponTags: w.tags,
@@ -1721,6 +1724,7 @@ export class GameEngine {
   }
 
   private resetRun() {
+    this.mythicImpacts.clear();
     this.playedSeconds = 0;
     this.legacySeconds = {};
     this.activeLegacyWeaponId = null;
@@ -2879,6 +2883,7 @@ export class GameEngine {
     const half = (count - 1) / 2;
     const dragonBurn = !w.element && this.dragonWeapons.size >= 3 && isDragonWeapon(w.baseId);
     const voidRange = this.voidWeapons.size >= 2 && w.projectileSpeed > 0 && !w.tags.includes('melee') ? 1.2 : 1;
+    const projectileColor = w.projectileColor ?? w.color;
     for (let i = 0; i < count; i++) {
       const spread =
         (i - half) * effectiveSpread +
@@ -2896,7 +2901,7 @@ export class GameEngine {
         vy: Math.sin(ang) * w.projectileSpeed,
         damage: dmg,
         // Si el arma ya es amarilla, el crítico se distingue con un blanco cálido.
-        color: crit ? (w.color.toLowerCase() === '#ffe14a' ? '#fffbe0' : '#ffe14a') : w.color,
+        color: crit && !w.mythic ? (projectileColor.toLowerCase() === '#ffe14a' ? '#fffbe0' : '#ffe14a') : projectileColor,
         size,
         pierce: w.pierce + p.pierceBonus,
         pierced: new Set(),
@@ -2911,6 +2916,7 @@ export class GameEngine {
         _chain: w.chain,
         _chainChance: w.chainChance,
         _isCrit: crit,
+        mythicPower: w.mythic?.power,
         arcaneEcho,
       });
     }
@@ -2927,6 +2933,7 @@ export class GameEngine {
       const containingRoom = walkables.find((b) => rectsOverlapPoint(b, pr.x, pr.y, 0));
 
       if (pr._bounceCount && pr._bounceCount > 0) {
+        const bouncesBefore = pr._bounceCount;
         // Solo rebota si se dirige hacia la pared: así un disparo hecho junto a un muro, alejándose, no gasta rebotes.
         const bounds = walkables.find((b) => rectsOverlapPoint(b, pr.x, pr.y, pr.size + 40));
         if (bounds) {
@@ -2935,11 +2942,16 @@ export class GameEngine {
             pr.x = Math.max(bounds.x + 30, Math.min(bounds.x + bounds.w - 30, pr.x));
             pr._bounceCount -= 1;
           }
-          if ((pr.y < bounds.y + 30 && pr.vy < 0) || (pr.y > bounds.y + bounds.h - 30 && pr.vy > 0)) {
+          if ((pr.mythicPower !== 'orbit' || pr._bounceCount > 0) &&
+              ((pr.y < bounds.y + 30 && pr.vy < 0) || (pr.y > bounds.y + bounds.h - 30 && pr.vy > 0))) {
             pr.vy = -pr.vy;
             pr.y = Math.max(bounds.y + 30, Math.min(bounds.y + bounds.h - 30, pr.y));
             pr._bounceCount -= 1;
           }
+        }
+        if (pr.mythicPower === 'orbit' && pr._bounceCount < bouncesBefore) {
+          pr.damage *= 1.25 ** (bouncesBefore - pr._bounceCount);
+          this.burst(pr.x, pr.y, pr.color, 4);
         }
       }
 
@@ -2948,7 +2960,7 @@ export class GameEngine {
       const insideWalkable = containingRoom !== undefined || walkables.some((b) => rectsOverlapPoint(b, pr.x, pr.y, pr.size));
       if (!insideWalkable) {
         if (pr._explosionRadius && pr._explosionRadius > 0) {
-          this.explodeAt(pr.x, pr.y, pr._explosionRadius, pr.damage * 0.5, pr.color);
+          this.explodeAt(pr.x, pr.y, pr._explosionRadius, pr.damage * 0.5, pr.color, pr.mythicPower === 'musket');
         }
         continue;
       }
@@ -3545,6 +3557,56 @@ export class GameEngine {
     return true;
   }
 
+  private advanceMythicImpact(power?: MythicPower): boolean {
+    if (!power || !(power in MYTHIC_IMPACT_CYCLES)) return false;
+    const period = MYTHIC_IMPACT_CYCLES[power as keyof typeof MYTHIC_IMPACT_CYCLES];
+    const next = ((this.mythicImpacts.get(power) ?? 0) + 1) % period;
+    this.mythicImpacts.set(power, next);
+    return next === 0;
+  }
+
+  private applyMythicImpact(projectile: Projectile, enemy: EnemyEntity, triggered: boolean) {
+    switch (projectile.mythicPower) {
+      case 'paralysis':
+        if (triggered) {
+          const expires = this.worldTime + MYTHIC_PARALYSIS_SECONDS;
+          enemy.mythicParalysisUntil = expires;
+          this.stunUntil.set(enemy.id, Math.max(expires, this.stunUntil.get(enemy.id) ?? 0));
+          this.burst(enemy.x, enemy.y, '#87deff', 16);
+        }
+        break;
+      case 'shrapnel':
+        if (triggered) this.explodeAt(enemy.x, enemy.y, 56, projectile.damage * .55, projectile.color, true);
+        break;
+      case 'sequence':
+        if (triggered) this.burst(enemy.x, enemy.y, projectile.color, 16);
+        break;
+      case 'frost':
+        enemy.slowTimer = Math.max(enemy.slowTimer ?? 0, 1.2);
+        break;
+      case 'pulse':
+        if (triggered) {
+          this.energy = Math.min(getCharacter(this.characterId).energy, this.energy + 3);
+          this.burst(this.player.x, this.player.y, '#ffffff', 10);
+        }
+        break;
+      case 'firewall':
+        if (triggered) {
+          for (const shot of this.projectiles) {
+            if (shot.owner !== 'enemy' || shot.life <= 0 || Math.hypot(shot.x - enemy.x, shot.y - enemy.y) > 115) continue;
+            shot.life = 0;
+            this.burst(shot.x, shot.y, projectile.color, 3);
+          }
+          this.burst(enemy.x, enemy.y, projectile.color, 12);
+        }
+        break;
+      case 'venom':
+        enemy.poisonTimer = Math.max(enemy.poisonTimer ?? 0, 3);
+        enemy.poisonDps = Math.max(enemy.poisonDps ?? 0, projectile.damage * .24);
+        break;
+    }
+  }
+
   private handleCombat() {
     const followUps: Projectile[] = [];
     for (const pr of this.projectiles) {
@@ -3558,7 +3620,10 @@ export class GameEngine {
           const isCrit = pr._isCrit === true;
           const mark = this.ancestralResonance?.evolution.hunter;
           const consumesMark = isCrit && mark && (this.hunterMarks.get(e.id) ?? 0) > this.worldTime;
-          e.hp -= pr.damage * (consumesMark ? mark.criticalDamageMult : 1);
+          const triggered = this.advanceMythicImpact(pr.mythicPower);
+          const breaker = pr.mythicPower === 'breaker' && (e.isBoss || e.champion || isEliteEnemy(getEnemy(e.defId)));
+          const mythicDamage = pr.mythicPower === 'sequence' && triggered ? 2 : breaker ? 1.35 : 1;
+          e.hp -= pr.damage * mythicDamage * (consumesMark ? mark.criticalDamageMult : 1);
           if (consumesMark) {
             this.hunterMarks.delete(e.id);
             this.burstJuice(e.x, e.y, HUNTER_COLOR, 14, 1.2, .2);
@@ -3585,9 +3650,10 @@ export class GameEngine {
           }
           spriteAtlas.spawnEffect(isCrit || pr._isCrit ? 'impact_crit' : `impact_${pr._element ?? 'hit'}`, pr.x, pr.y, this.worldTime);
           this.applyProjectileAffix(pr, e);
+          if (pr.mythicPower) this.applyMythicImpact(pr, e, triggered);
           if (e.hp <= 0) this.killEnemy(e);
           if (pr._explosionRadius && pr._explosionRadius > 0) {
-            this.explodeAt(pr.x, pr.y, pr._explosionRadius, pr.damage * 0.6, pr.color);
+            this.explodeAt(pr.x, pr.y, pr._explosionRadius, pr.damage * 0.6, pr.color, pr.mythicPower === 'musket');
             pr.life = 0;
             break;
           }
@@ -3601,7 +3667,7 @@ export class GameEngine {
 
     const p = this.player;
     for (const pr of this.projectiles) {
-      if (pr.owner !== 'enemy') continue;
+      if (pr.owner !== 'enemy' || pr.life <= 0) continue;
       const d = Math.hypot(pr.x - p.x, pr.y - p.y);
       if (d < 14 + pr.size) {
         const volley = pr.enemyVolley;
@@ -4113,7 +4179,7 @@ export class GameEngine {
             name: this.weaponPickupLabel(pk.weaponId),
             color: w.color,
             rarity: w.quality,
-            description: `Daño ${w.damage} · ${w.fireRate}/s · Proy ${w.count}`,
+            description: `Daño ${w.damage} · ${w.fireRate}/s · Proy ${w.count}${w.mythic ? ` · ${w.mythic.description}` : ''}`,
           };
         }
         const eq = getEquipment(pk.itemId ?? EQUIP_SLOTS[0]);
@@ -4802,6 +4868,7 @@ export class GameEngine {
         }
       }
       if (e.evade) drawEnemyEvade(ctx, e.evade, e.color);
+      if ((e.mythicParalysisUntil ?? 0) > this.worldTime) drawMythicParalysis(ctx, e.size, this.worldTime);
       {
         const baseOff = e.id * 0.37;
         const count = e.size >= 30 ? 3 : 1;
@@ -4882,6 +4949,10 @@ export class GameEngine {
         ctx.fillStyle = '#f0eecc';
         ctx.fillRect(2, -1, 5, 2);
         ctx.restore();
+        continue;
+      }
+      if (pr.mythicPower) {
+        drawMythicShot(ctx, pr);
         continue;
       }
       if (spriteAtlas.drawProjectile(ctx, pr.sprite, pr.x, pr.y, Math.atan2(pr.vy, pr.vx), this.worldTime)) continue;

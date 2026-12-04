@@ -14,7 +14,7 @@ import { DragonMark, LegacyMark, LegacyProgress, LegacyRelic, VoidMark } from '.
 import { DEFAULT_ULTIMATE_ENERGY_COST, getWeaponLegacyKind, WEAPON_LEGACIES } from './content/weaponLegacies';
 import { CHARACTERS, getCharacter, getCharactersByFaction, factionColor, factionName, formatPassiveMod } from './content/characters';
 import type { Faction } from './content/characters';
-import { getBaseWeapon, RARITY_COLORS, WEAPON_BASES } from './content/weapons';
+import { getBaseWeapon, WEAPON_RARITY_COLORS, WEAPON_BASES } from './content/weapons';
 import { ASCENSION_LEVELS } from './content/ascension';
 import { ANCESTRAL_RESONANCES } from './content/ancestralResonances';
 import { BESTIARY_LORE, getEnemy } from './content/enemies';
@@ -220,11 +220,11 @@ function BuildPanel({ build, section, onSelectResonance }: {
         <div className="pause-arsenal" hidden={section !== 'weapons'}>
           <div className="build-section build-weapon-section" style={{ marginBottom: 14, padding: '10px 12px', background: 'rgba(255,204,0,0.08)', border: '1px solid rgba(255,204,0,0.25)', borderRadius: 4 }}>
             <div style={{ fontWeight: 800, color: build.weaponColor, marginBottom: 6 }}>ARMA EQUIPADA</div>
-            <div><strong style={{ color: RARITY_COLORS[build.weaponRarity as keyof typeof RARITY_COLORS] ?? build.weaponColor }}>{build.weaponName}</strong> <span style={{fontSize:'0.7rem', color:'#8891b8'}}>{build.weaponRarity.toUpperCase()}</span></div>
+            <div><strong style={{ color: WEAPON_RARITY_COLORS[build.weaponRarity as keyof typeof WEAPON_RARITY_COLORS] ?? build.weaponColor }}>{build.weaponName}</strong> <span style={{fontSize:'0.7rem', color:'#8891b8'}}>{build.weaponRarity === 'mythic' ? 'MÍTICA' : build.weaponRarity.toUpperCase()}</span></div>
             {build.weaponAffixName && (
               <div style={{ marginTop: 4, padding: '4px 8px', background: 'rgba(0,0,0,0.3)', borderLeft: `3px solid ${build.weaponAffixColor ?? '#fff'}`, borderRadius: 2 }}>
                 <div style={{ fontSize: '0.75rem', fontWeight: 800, color: build.weaponAffixColor ?? '#fff' }}>
-                  Afijo: {build.weaponAffixName}
+                  {build.weaponRarity === 'mythic' ? build.weaponAffixName : `Afijo: ${build.weaponAffixName}`}
                 </div>
                 <div style={{ fontSize: '0.7rem', color: '#94a3b8' }}>{build.weaponAffixDescription}</div>
               </div>
@@ -1060,10 +1060,11 @@ export default function App() {
                         <img className="armory-weapon-sprite" src={`${import.meta.env.BASE_URL}assets/sprites/weapons/${w.id}.png`}
                           alt="" loading="lazy" draggable={false} />
                       )}
-                      <div style={{ fontWeight: 800, color: discovered ? w.color : '#888' }}>{discovered ? w.name : '???????'}</div>
+                      <div style={{ fontWeight: 800, color: discovered ? (w.mythic ? WEAPON_RARITY_COLORS.mythic : w.color) : '#888' }}>{discovered ? w.name : '???????'}</div>
                       {legacy && <span className={legacy + '-badge'}><LegacyMark kind={legacy} /> {WEAPON_LEGACIES[legacy].name}</span>}
                       <div style={{ fontSize: '0.75rem', color: '#8891b8', marginTop: 4 }}>
-                        {discovered ? (<><div>Daño base: <strong>{w.damage}</strong> · Cadencia: {w.fireRate}/s</div><div>Proy: {w.count} · Perf: {w.pierce} · Tags: {w.tags.join(', ')}</div><div style={{ marginTop: 2, opacity: 0.7 }}>La calidad se determina al generar el arma.</div></>) : (<div>Arma desconocida</div>)}
+                        {discovered ? (<><div>Daño base: <strong>{w.damage}</strong> · Cadencia: {w.fireRate}/s</div><div>Proy: {w.count} · Perf: {w.pierce} · Tags: {w.tags.join(', ')}</div>{!w.mythic && <div style={{ marginTop: 2, opacity: 0.7 }}>La calidad se determina al generar el arma.</div>}</>) : (<div>Arma desconocida</div>)}
+                        {discovered && w.mythic && <p><strong>Mítica · {w.mythic.name}</strong> · {w.mythic.description}</p>}
                       </div>
                     </div>
                   );

@@ -1557,6 +1557,66 @@
       "grip": { "x": 6, "y": 11 },
       "muzzle": 18,
       "pixelScale": 2
+    },
+    "myth_culminator": {
+      "image": "weapons/myth_culminator.png",
+      "grip": { "x": 10, "y": 13 },
+      "muzzle": 31,
+      "pixelScale": 1.65
+    },
+    "myth_moski": {
+      "image": "weapons/myth_moski.png",
+      "grip": { "x": 12, "y": 11 },
+      "muzzle": 34,
+      "pixelScale": 1.65
+    },
+    "myth_tripabloski": {
+      "image": "weapons/myth_tripabloski.png",
+      "grip": { "x": 10, "y": 12 },
+      "muzzle": 33,
+      "pixelScale": 1.65
+    },
+    "myth_xxalex08xx": {
+      "image": "weapons/myth_xxalex08xx.png",
+      "grip": { "x": 13, "y": 13 },
+      "muzzle": 34,
+      "pixelScale": 1.65
+    },
+    "myth_vilsia": {
+      "image": "weapons/myth_vilsia.png",
+      "grip": { "x": 10, "y": 12 },
+      "muzzle": 33,
+      "pixelScale": 1.65
+    },
+    "myth_kyenz": {
+      "image": "weapons/myth_kyenz.png",
+      "grip": { "x": 9, "y": 13 },
+      "muzzle": 34,
+      "pixelScale": 1.65
+    },
+    "myth_orsolete": {
+      "image": "weapons/myth_orsolete.png",
+      "grip": { "x": 10, "y": 12 },
+      "muzzle": 34,
+      "pixelScale": 1.65
+    },
+    "myth_frank": {
+      "image": "weapons/myth_frank.png",
+      "grip": { "x": 11, "y": 12 },
+      "muzzle": 34,
+      "pixelScale": 1.65
+    },
+    "myth_osker": {
+      "image": "weapons/myth_osker.png",
+      "grip": { "x": 9, "y": 13 },
+      "muzzle": 34,
+      "pixelScale": 1.65
+    },
+    "myth_metalcoti": {
+      "image": "weapons/myth_metalcoti.png",
+      "grip": { "x": 12, "y": 13 },
+      "muzzle": 34,
+      "pixelScale": 1.65
     }
   },
   "projectiles": {
