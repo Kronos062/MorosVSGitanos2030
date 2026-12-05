@@ -340,6 +340,43 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .touch-controls .touch-buttons .touch-btn:disabled { color: rgb(218 211 192 / 58%); opacity: .62; }
 .touch-controls .touch-buttons .touch-btn:active { transform: translateY(2px); }
 
+[data-abyss-run] .hud {
+  color: #eee1fa;
+  font-family: var(--px-font);
+}
+[data-abyss-run] :is(.hud-panel, .weapon-prompt, .run-loadout-body) {
+  color: #eee1fa;
+  background: rgb(20 13 29 / 91%);
+  border-color: #8358ad;
+  box-shadow: inset 0 2px #452c5f, 0 3px 0 rgb(8 4 14 / 82%);
+}
+[data-abyss-run] .stat-label { color: #cabbdb; }
+[data-abyss-run] .stat-value { color: #eee1fa; }
+[data-abyss-run] .stat-value.score { color: #e0bd78; }
+[data-abyss-run] .health-bar-bg { background: #1d1223; border-color: #9c5e95; }
+[data-abyss-run] .health-bar-fill { background: repeating-linear-gradient(90deg, #ab4c86 0 8px, #df83b1 8px 10px); }
+[data-abyss-run] .xp-bar-bg { background: #190e25; border-color: #8358ad; }
+[data-abyss-run] .xp-bar-fill { background: repeating-linear-gradient(90deg, #7849b1 0 8px, #b78be3 8px 10px); }
+[data-abyss-run] .ability,
+[data-abyss-run] .run-loadout summary {
+  color: #ebd5ff;
+  background: rgb(28 17 42 / 92%);
+  border-color: #9b71c6;
+}
+[data-abyss-run] .ability-key { color: #eadbfa; background: #402951; border-color: #9067b9; }
+[data-abyss-run] .touch-controls .touch-toolbar .touch-btn,
+[data-abyss-run] .touch-controls .touch-buttons .touch-btn:not(:disabled) {
+  color: #f0dcff;
+  background: rgb(28 16 43 / 76%);
+  border-color: #ac82d4;
+  border-bottom-color: #1c1027;
+}
+[data-abyss-run] .touch-controls .touch-buttons .touch-ultimate:not(:disabled) {
+  background: rgb(65 33 97 / 80%);
+  border-color: #d3a6ff;
+  border-bottom-color: #392053;
+}
+
 @media (max-width: 760px) {
   .overlay .screen { padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)); }
   .overlay .screen .screen-content { width: 100%; max-height: none; padding: 16px 10px; }
