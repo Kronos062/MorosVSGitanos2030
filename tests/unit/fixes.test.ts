@@ -11,7 +11,7 @@ let quotaFull = false;
 import { runRandom } from '../../src/game/random';
 import { MONUMENTS } from '../../src/content/monuments';
 import { hasCompleteChronicle, HISPANIA_CHAPTERS } from '../../src/content/hispaniaHistory';
-import { placeMemoryMonuments } from '../../src/game/memoryRooms';
+import { distanceToMonument, monumentFootprint, movePastMonument, placeMemoryMonuments } from '../../src/game/memoryRooms';
 import { APPROVED_NPC_ART } from '../../src/game/sprites/approvedNpcArt';
 import { NARRATIVE_ACHIEVEMENTS } from '../../src/content/narrativeAchievements';
 import { ABYSS_DIALOGUE, ABYSS_REVEAL_LINE } from '../../src/content/abyss';
@@ -43,7 +43,7 @@ import { dimensionBiome, DIMENSION_ENEMIES, DIMENSION_WARDEN } from '../../src/c
 import { changedWorldBiome, HOLLOW_SUN } from '../../src/content/changedWorld';
 import { getLootTable, LootMemory, pickDirectedEquipment, pickDirectedItem, pickDirectedWeapon, rollDirectedQuality, rollLootCategory } from '../../src/game/lootDirector';
 import { pickSkillChoices, skillWeight, SKILLS } from '../../src/content/skills';
-import { buyUpgrade, changeWallet, discoverRelic, discoverWeapon, drawPet, drawPets, equipPet, exportSaveToJson, importSaveFromJson, loadSave, recordAbyssPassage, recordAbyssAudience, recordMonument, recordRunResult, recordWorldEvent, rescuePet, setBinding, switchFaction, writeSave, recordKills } from '../../src/game/persistence';
+import { buyUpgrade, changeWallet, discoverRelic, discoverWeapon, drawPet, drawPets, equipPet, exportSaveToJson, importSaveFromJson, loadSave, recordAbyssPassage, recordAbyssAudience, recordAbyssHomecoming, recordMonument, recordRunResult, recordWorldEvent, rescuePet, setBinding, switchFaction, writeSave, recordKills } from '../../src/game/persistence';
 import { LEGACY_KINDS, LEGACY_LEVEL_MS, newRunProgress, type RunSnapshot } from '../../src/game/runProgress';
 import { advanceRangedAim, beginRangedAim, bossVolleyAngles, isRangedAimLocked, neonBeatAngles, plasmaFanAngles, rangedStep } from '../../src/game/rangedCombat';
 import { SECRET_PET_ART } from '../../src/game/sprites/secretPets';
@@ -80,9 +80,28 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
   assert.deepEqual(result.highScores, complete.highScores);
   assert.deepEqual(result.abyssScores, [score]);
   assert.equal(result.highestAscension, complete.highestAscension);
+  assert.equal(result.progress.achievements.abyss_first_win, true);
+  assert.equal(recordAbyssHomecoming(previous), previous);
+  const homecoming = recordAbyssHomecoming(result);
+  assert.equal(recordAbyssHomecoming(homecoming), homecoming);
+  assert.equal(importSaveFromJson(exportSaveToJson(homecoming))?.progress.achievements.abyss_homecoming, true);
   assert.deepEqual(importSaveFromJson(exportSaveToJson(result))?.abyssScores, [score]);
   assert.equal(recordRunResult(result, score, snapshot).gold, result.gold);
   store.clear();
+}
+
+{
+  const obstacle = monumentFootprint({ x: 0, y: 0 });
+  const blocked = movePastMonument({ x: 0, y: 110 }, { x: 0, y: -120 }, obstacle, 14);
+  assert.ok(blocked.y > obstacle.h + 14 && blocked.y < 49);
+  const lateral = movePastMonument({ x: -180, y: 15 }, { x: 180, y: 15 }, obstacle, 14);
+  assert.ok(lateral.x < obstacle.x - 14 && lateral.x > -83);
+  const slide = movePastMonument(blocked, { x: 120, y: -36 }, obstacle, 14);
+  assert.ok(slide.y >= 48);
+  assert.equal(slide.x, 120);
+  const around = { x: 120, y: -80 };
+  assert.deepEqual(movePastMonument(slide, around, obstacle, 14), around);
+  assert.ok(distanceToMonument(blocked, obstacle) < 58);
 }
 
 {

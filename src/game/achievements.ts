@@ -4,7 +4,7 @@ import { getWeaponLegacyKind, WEAPON_LEGACIES, type WeaponLegacyKind } from '../
 
 export type AchievementId =
   | 'first_victory' | 'endless_cycle' | 'single_legacy' | 'complete_build' | 'all_legacies' | 'quiet_sun'
-  | NarrativeAchievementId | 'abyss_open' | 'abyss_revealed'
+  | NarrativeAchievementId | 'abyss_open' | 'abyss_revealed' | 'abyss_first_win' | 'abyss_homecoming'
   | `legacy_${WeaponLegacyKind}`;
 
 export type AchievementFlags = Partial<Record<AchievementId, true>>;
@@ -42,6 +42,8 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   ...NARRATIVE_ACHIEVEMENTS,
   { id: 'abyss_open', name: 'Más allá de lo imposible', description: 'Supera Ocaso Final, la décima dificultad.' },
   { id: 'abyss_revealed', name: 'El Dios sin Corona', description: 'Descubre quién ha estado escribiendo tu historia.', hidden: true },
+  { id: 'abyss_first_win', name: 'El poder del Abismo', description: 'Gana una partida jugando con Kronos.', hidden: true },
+  { id: 'abyss_homecoming', name: 'Desde el otro lado', description: 'Regresa al verdadero Abismo jugando con Kronos.', hidden: true },
 ];
 
 export function checkNarrativeAchievements(existing: AchievementFlags, monuments: Readonly<Record<string, boolean>>) {

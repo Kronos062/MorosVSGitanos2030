@@ -125,8 +125,9 @@ export function AbyssAudience({ line, interactKey, onAdvance, returningAsKronos 
   );
 }
 
-export function InscriptionDialog({ monument, unlocked, onClose }: {
+export function InscriptionDialog({ monument, comment, unlocked, onClose }: {
   monument: Monument;
+  comment?: string;
   unlocked: readonly string[];
   onClose: () => void;
 }) {
@@ -140,6 +141,9 @@ export function InscriptionDialog({ monument, unlocked, onClose }: {
           <div className="monument-page-category">{CHRONICLE_CATEGORIES[monument.category]}</div>
           <h2 id="inscription-title">{monument.title}</h2>
           <p>{monument.inscription}</p>
+          {comment && <blockquote className="inscription-comment">
+            <cite>Kronos</cite><p>{comment}</p>
+          </blockquote>}
           {unlocked.length > 0 && <p className="inscription-unlocks" role="status">Logros desbloqueados · {unlocked.join(' · ')}</p>}
           <button type="button" className="menu-btn" onClick={onClose}>Continuar</button>
         </div>
