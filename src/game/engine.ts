@@ -30,13 +30,13 @@ import {
   getBaseWeapon,
   type GeneratedWeapon,
 } from '../content/weapons';
-import { BOSSES, getEnemy, isEliteEnemy, MINUTE_WARDEN, VOID_ENEMIES, type EnemyDef } from '../content/enemies';
+import { BOSSES, getEnemy, isEliteEnemy, MINUTE_WARDEN, SUNKEN_WARDEN, VOID_ENEMIES, type EnemyDef } from '../content/enemies';
 import { CHAMPION_MUTATION } from '../content/mutations';
 import { dimensionBiome, DIMENSION_WARDEN } from '../content/lostDimension';
 import { changedWorldBiome, HOLLOW_SUN, LIGHTKEEPER } from '../content/changedWorld';
 import { pickSkillChoices, SKILLS, type SkillDef, type SkillContext } from '../content/skills';
 import { getChest, type ChestDef } from '../content/chests';
-import { getPet, petStatBoosts, type PetDef } from '../content/pets';
+import { GARDEN_PET_ID, getPet, petStatBoosts, type PetDef } from '../content/pets';
 import { balanceStat } from '../content/statBalance';
 import {
   LootMemory,
@@ -47,7 +47,8 @@ import {
   pickDirectedItem,
   type BuildContext,
 } from './lootDirector';
-import { ARCHIVE_RELIC, GARDEN_RELIC, getItem, getLegacyRelic, HOLLOW_SUN_RELIC, LEGACY_RELICS, MINUTE_RELIC, VOID_RELIC } from '../content/items';
+import { ARCHIVE_RELIC, ECHO_RELIC, FORGE_RELIC, GARDEN_RELIC, getItem, getLegacyRelic, HOLLOW_SUN_RELIC, LEGACY_RELICS, MINUTE_RELIC, SUNKEN_RELIC, VOID_RELIC, type ItemDef } from '../content/items';
+import { getRelicFamily, type RelicFamily } from '../content/relicFamilies';
 import { availableAncestralResonances, type AncestralResonance } from '../content/ancestralResonances';
 import {
   getEquipment,
@@ -103,8 +104,17 @@ import { drawDimensionActor, drawDimensionCache, drawDimensionTerrain } from './
 import { drawChangedActor, drawChangedTerrain, drawLighthouseDoor } from './sprites/changedWorld';
 import { drawArchiveRoom, drawArchiveSeam } from './sprites/hiddenArchive';
 import { drawMinutePortal, drawMinuteRoom, drawMinuteWarden } from './sprites/minuteTrial';
-import { advanceGardenSeal, gardenPedestals, GARDEN_MIN_CLEAN_MAPS, GARDEN_ORDER, updateCleanMapStreak } from './quietGarden';
-import { drawGardenDoor, drawQuietGarden } from './sprites/quietGarden';
+import { advanceGardenSeal, gardenDiplomaPosition, gardenPedestals, GARDEN_MIN_CLEAN_MAPS, GARDEN_ORDER, updateCleanMapStreak } from './quietGarden';
+import { drawGardenDoor, drawGardenDiplomaCase, drawQuietGarden } from './sprites/quietGarden';
+import { drawForgeDoor, drawForgeRoom } from './sprites/legacyForge';
+import { drawEchoDoor, drawEchoRoom } from './sprites/relicEcho';
+import { planSunkenPortal } from './sunkenPortal';
+import { drawSunkenPortal, drawSunkenVault, drawSunkenWarden } from './sprites/sunkenVault';
+import { getMonument, type Monument } from '../content/monuments';
+import { monumentPosition, placeMemoryMonuments } from './memoryRooms';
+import { drawMonument } from './sprites/monuments';
+import { ABYSS_ASCENSION_LEVEL, type AbyssProgress } from '../content/abyss';
+import { abyssThronePosition, drawAbyssGate, drawTrueAbyss } from './sprites/trueAbyss';
 import { MYTHIC_IMPACT_CYCLES, MYTHIC_PARALYSIS_SECONDS, type MythicPower } from '../content/mythicWeapons';
 import { drawMythicShot, drawMythicParalysis } from './sprites/mythicShots';
 
@@ -125,7 +135,18 @@ const ARCHIVE_CHEST_THRESHOLD = 8;
 const ARCHIVE_GOLD = 45;
 const MINUTE_TRIAL_SECONDS = 30;
 const MINUTE_TRIAL_MIN_MAP = 4;
-type SecretGate = { kind: 'void' | 'lighthouse' | 'archive' | 'minute' | 'garden'; origin: RoomNode; chamber?: RoomNode };
+type SecretGate = { kind: 'void' | 'lighthouse' | 'archive' | 'minute' | 'garden' | 'forge' | 'echo' | 'sunken' | 'abyss'; origin: RoomNode; chamber?: RoomNode };
+const SECRET_GATE_LABELS: Record<SecretGate['kind'], readonly [string, string]> = {
+  void: ['Entrar en la fisura', 'Volver a la calle'],
+  lighthouse: ['Abrir la puerta del faro', 'Volver al faro'],
+  archive: ['Examinar la pared', 'Volver a la calle'],
+  minute: ['Cruzar el reloj detenido', 'Volver a la sala del jefe'],
+  garden: ['Abrir la celosía', 'Volver a la entrada'],
+  forge: ['Abrir la puerta templada', 'Salir de la fragua'],
+  echo: ['Tocar las tres marcas', 'Salir de la cámara'],
+  sunken: ['Cruzar el umbral inundado', 'Volver a la superficie'],
+  abyss: ['Entrar en el Abismo', 'Volver a Hispania'],
+};
 const ALTERNATE_LAYOUTS = {
   lost_dimension: { w: 780, h: 620, entrance: 'Anclaje', hall: 'Galería del Umbral', stash: 'Depósito sellado',
     arena: 'Puesto del Guardián', chest: 'chest_dimension', bossChest: 'chest_dimension_boss' },
@@ -268,7 +289,7 @@ export class GameEngine {
   private colossusWeapons = new Set<string>();
   private collectedLegacyRelics = new Set<string>();
   private defeatedResonanceBosses = new Set<string>();
-  private resonanceOwnedPets = new Set<string>();
+  private ownedPetIds = new Set<string>();
   private ancestralResonance: AncestralResonance | undefined;
   private ancestralBurst: { x: number; y: number; start: number; radius: number } | null = null;
   private colossusShieldCooldown = 0;
@@ -408,6 +429,18 @@ export class GameEngine {
   private secretGate: SecretGate | null = null;
   private minuteGate: SecretGate | null = null;
   private gardenGate: SecretGate | null = null;
+  private forgeGate: SecretGate | null = null;
+  private forgeLegacy?: WeaponLegacyKind;
+  private forgeVisited = false;
+  private echoGate: SecretGate | null = null;
+  private echoFamily?: RelicFamily;
+  private echoVisited = false;
+  private echoRelics = new Map<RelicFamily, Set<string>>();
+  private sunkenGate: SecretGate | null = null;
+  private abyssGate: SecretGate | null = null;
+  private abyssVisit = false;
+  private abyssRevealed = false;
+  private audienceComplete = false;
   private cleanMapStreak = 0;
   private damageAtMapStart = 0;
   private gardenProgress = 0;
@@ -436,6 +469,10 @@ export class GameEngine {
   private onEndCbs = new Set<(result: 'victory' | 'defeat', stats: GameStats, snapshot: RunSnapshot) => void>();
   private onWeaponDiscoverCbs = new Set<(id: string) => void>();
   private onRelicDiscoverCbs = new Set<(id: string) => void>();
+  private onPetRescueCbs = new Set<(id: string) => void>();
+  private onMonumentReadCbs = new Set<(monument: Monument) => void>();
+  private onAbyssCbs = new Set<(phase: 'available' | 'entered' | 'audience' | 'return') => void>();
+  private readMonuments = new Set<string>();
   private onKillCbs = new Set<(id: string, characterId: string) => void>();
   private upgrades: PermanentUpgrades = { permHpLevel: 0, permDamageLevel: 0 };
   private worldTime = 0;
@@ -607,6 +644,21 @@ export class GameEngine {
     this.onRelicDiscoverCbs.add(cb);
     return () => this.onRelicDiscoverCbs.delete(cb);
   }
+
+  onPetRescue(cb: (id: string) => void) {
+    this.onPetRescueCbs.add(cb);
+    return () => this.onPetRescueCbs.delete(cb);
+  }
+
+  onMonumentRead(cb: (monument: Monument) => void) {
+    this.onMonumentReadCbs.add(cb);
+    return () => this.onMonumentReadCbs.delete(cb);
+  }
+
+  onAbyss(cb: (phase: 'available' | 'entered' | 'audience' | 'return') => void) {
+    this.onAbyssCbs.add(cb);
+    return () => this.onAbyssCbs.delete(cb);
+  }
   onKillRecord(cb: (id: string, characterId: string) => void) {
     this.onKillCbs.add(cb);
     return () => this.onKillCbs.delete(cb);
@@ -633,14 +685,16 @@ export class GameEngine {
     ascensionLevel = 0,
     assistMode = false,
     ownedPetIds: readonly string[] = [],
+    readMonuments: readonly string[] = [],
   ) {
     this.characterId = characterId;
     this.upgrades = upgrades;
     this.assistMode = assistMode;
     if (bindings) this.bindings = { ...bindings };
     this.equippedPetId = petId ?? null;
-    this.resonanceOwnedPets = new Set(ownedPetIds);
-    if (this.equippedPetId) this.resonanceOwnedPets.add(this.equippedPetId);
+    this.ownedPetIds = new Set(ownedPetIds);
+    this.readMonuments = new Set(readMonuments);
+    if (this.equippedPetId) this.ownedPetIds.add(this.equippedPetId);
     this.ascensionLevel = ascensionLevel;
     this.runSeed = runRandom.setSeed(seed ?? createRunSeed());
     this.resetRun();
@@ -714,6 +768,7 @@ export class GameEngine {
     const worldPres = this.worldPresentation();
     return {
       hp: this.player.hp,
+      inAbyss: !!this.abyssRoom(),
       maxHp: this.player.maxHp,
       shield: this.player.shield,
       maxShield: this.player.maxShield,
@@ -754,6 +809,9 @@ export class GameEngine {
         ? { name: this.nearestChest.name, color: this.nearestChest.color }
         : null,
       portalPrompt: gardenSeal ? { kind: `Activar ${gardenSeal.seal}` }
+        : this.nearbyGardenDiploma() ? { kind: 'Recoger el título' }
+        : this.nearbyMonument() ? { kind: 'Leer inscripción' }
+        : this.nearbyAbyssThrone() ? { kind: 'Hablar' }
         : secretPortal && Math.hypot(secretPortal.x - this.player.x, secretPortal.y - this.player.y) < 60 ? { kind: secretPortal.label }
         : this.portal?.active && Math.hypot(this.portal.x - this.player.x, this.portal.y - this.player.y) < 60
         ? { kind: this.portal.kind === 'descent' ? 'Descender' : 'Portal final' }
@@ -914,7 +972,7 @@ export class GameEngine {
       ancestralArcaneEchoes: this.activeAncestralEchoes()?.remaining ?? 0,
       ancestralRampartRemaining: Math.max(0, (this.ancestralRampart?.expires ?? 0) - this.worldTime),
       resonanceBosses: [...this.defeatedResonanceBosses],
-      resonanceOwnedPets: [...this.resonanceOwnedPets],
+      resonanceOwnedPets: [...this.ownedPetIds],
       availableResonanceIds: this.availableResonances().map(resonance => resonance.id),
       upgrades: this.acquiredSkills.filter(skill => !this.collectedLegacyRelics.has(skill.id)).map(skill => skill.name),
     };
@@ -938,7 +996,7 @@ export class GameEngine {
   }
 
   private buildMinimap(): MinimapData {
-    const chambers = [this.secretGate?.chamber, this.minuteGate?.chamber, this.gardenGate?.chamber].filter(room => room !== undefined);
+    const chambers = this.secretGates().flatMap(gate => gate.chamber ? [gate.chamber] : []);
     const currentChamber = chambers.find(room => room.id === this.currentRoomId);
     return {
       rooms: this.rooms.filter(r => currentChamber ? r === currentChamber : !chambers.includes(r)).map((r) => ({
@@ -1506,8 +1564,14 @@ export class GameEngine {
     this.rooms = [];
     this.corridors = [];
     this.buildMapLayout();
+    if (!world) placeMemoryMonuments(this.rooms, this.mapNumber, this.readMonuments);
     this.secretGate = null;
     this.minuteGate = null;
+    this.forgeGate = null;
+    this.echoGate = null;
+    const sunkenOrigin = world ? undefined : planSunkenPortal(this.rooms, this.cycle, this.mapNumber);
+    this.sunkenGate = sunkenOrigin ? { kind: 'sunken', origin: sunkenOrigin } : null;
+    this.abyssGate = null;
     this.gardenGate = !world && !this.gardenCompleted && this.cleanMapStreak >= GARDEN_MIN_CLEAN_MAPS
       ? { kind: 'garden', origin: this.rooms[0] } : null;
     this.gardenProgress = 0;
@@ -1565,6 +1629,8 @@ export class GameEngine {
 
     this.initPet();
     this.spawnChest(layout?.chest ?? 'chest_street', start.x + start.w * 0.65, start.y + start.h / 2, 0);
+    this.placeForgeGate(this.rooms[0]);
+    this.placeEchoGate(this.rooms[0]);
   }
 
   private getEquippedPetDef(): PetDef | undefined {
@@ -1724,6 +1790,7 @@ export class GameEngine {
   }
 
   private resetRun() {
+    this.abyssVisit = this.abyssRevealed = this.audienceComplete = false;
     this.mythicImpacts.clear();
     this.playedSeconds = 0;
     this.legacySeconds = {};
@@ -1736,6 +1803,11 @@ export class GameEngine {
     this.minuteVisited = false;
     this.cleanMapStreak = 0;
     this.gardenCompleted = false;
+    this.forgeLegacy = undefined;
+    this.forgeVisited = false;
+    this.echoFamily = undefined;
+    this.echoVisited = false;
+    this.echoRelics.clear();
     this.chestsOpenedThisRun = 0;
     this.mapNumber = 1;
     this.cycle = 1;
@@ -1813,6 +1885,10 @@ export class GameEngine {
 
   abandonRun() {
     if (!this.player || this.ended) return;
+    if (this.abyssVisit) {
+      this.pause();
+      return;
+    }
     this.endRun('defeat', true);
   }
 
@@ -1942,8 +2018,9 @@ export class GameEngine {
     const energyRegen = this.arcaneWeapons.size >= 3 ? ARCANE_ENERGY_REGEN : .25;
     const energyMult = this.runDirector.getWorldEvent()?.mods.energyRegen ?? 1;
     this.energy = Math.min(getCharacter(this.characterId).energy, this.energy + dt * (energyRegen + this.player.energyRegenBonus) * energyMult);
-    if (this.isPressed('ultimate')) this.activateUltimate();
-    if (this.isPressed('swapWeapon')) this.swapWeapon();
+    const inAbyss = !!this.abyssRoom();
+    if (!inAbyss && this.isPressed('ultimate')) this.activateUltimate();
+    if (!inAbyss && this.isPressed('swapWeapon')) this.swapWeapon();
     this.playedSeconds += dt;
     const weaponId = this.player.weaponId;
     if (weaponId !== this.activeLegacyWeaponId) {
@@ -1954,6 +2031,7 @@ export class GameEngine {
     if (legacy) this.legacySeconds[legacy] = (this.legacySeconds[legacy] ?? 0) + dt;
     this.runDirector.update(this.buildRunTelemetry());
     const input = this.pollInput();
+    if (inAbyss) input.shoot = false;
     this.enemyDirector.tick(dt);
     this.updatePlayer(dt, input);
     this.voidRift = this.updateVoidRift(this.voidRift, dt);
@@ -1962,7 +2040,7 @@ export class GameEngine {
     this.updatePendingVolleys(dt);
     this.updateProjectiles(dt);
     this.updateEnemies(dt);
-    this.updatePickups(dt);
+    if (!inAbyss) this.updatePickups(dt);
     this.updateParticles(dt);
     this.updateBiomeParticles(dt);
     this.updateRoomFlow(dt);
@@ -2158,6 +2236,8 @@ export class GameEngine {
             this.activateRoom(r);
           }
           this.placeArchiveGate(r);
+          this.placeForgeGate(r);
+          this.placeEchoGate(r);
         }
         return;
       }
@@ -2256,7 +2336,7 @@ export class GameEngine {
       return;
     }
     this.roomCombatActive = true;
-    this.roomWaveTotal = room.archive || room.minuteTrial || room.voidVariant === 'sanctum' ? 1 : COMBAT_WAVES;
+    this.roomWaveTotal = room.forgeLegacy ? 2 : room.archive || room.minuteTrial || room.echoFamily || room.sunkenVault || room.voidVariant === 'sanctum' ? 1 : COMBAT_WAVES;
     this.roomWave = 0;
     this.wave = room.id;
     this.startNextWave(room);
@@ -2358,8 +2438,19 @@ export class GameEngine {
     ctx.roomTime = 0;
     const dt = this.fixedDt;
     const world = this.alternateWorld();
-    if (room.minuteTrial) {
-      this.enemiesToSpawn = this.enemyDirector.generateMinuteWave(ctx.mapNumber);
+    if (room.sunkenVault) {
+      this.enemiesToSpawn = this.enemyDirector.generateSunkenWave(ctx.mapNumber);
+      this.spawnTimer = .2;
+      return;
+    }
+    if (room.echoFamily) {
+      this.enemiesToSpawn = this.enemyDirector.generateEchoWave(ctx.mapNumber, room.echoFamily);
+      this.spawnTimer = .2;
+      return;
+    }
+    if (room.minuteTrial || room.forgeLegacy) {
+      this.enemiesToSpawn = room.forgeLegacy ? this.enemyDirector.generateForgeWave(ctx.mapNumber, room.forgeLegacy, waveNum)
+        : this.enemyDirector.generateMinuteWave(ctx.mapNumber);
       this.spawnTimer = .2;
       return;
     }
@@ -2599,7 +2690,7 @@ export class GameEngine {
     return availableAncestralResonances(
       legacy => this.getLegacyWeapons(legacy).size,
       this.collectedLegacyRelics,
-      this.resonanceOwnedPets,
+      this.ownedPetIds,
       this.defeatedResonanceBosses,
     );
   }
@@ -2699,7 +2790,18 @@ export class GameEngine {
     room.status = 'cleared';
     this.roomCombatActive = false;
     audio.play('levelup');
-    if (room.minuteTrial) {
+    if (room.forgeLegacy) {
+      const { x, y } = this.player;
+      this.spawnPickup(x, y, 'relic', FORGE_RELIC.color, 0, undefined, FORGE_RELIC.id);
+      const relic = LEGACY_RELICS.find(entry => entry.legacy === room.forgeLegacy);
+      if (relic && !this.collectedLegacyRelics.has(relic.id)) {
+        this.spawnPickup(x + 24, y, 'relic', relic.color, 0, undefined, relic.id);
+      }
+    } else if (room.sunkenVault) {
+      this.spawnPickup(this.player.x, this.player.y, 'relic', SUNKEN_RELIC.color, 0, undefined, SUNKEN_RELIC.id);
+    } else if (room.echoFamily) {
+      this.spawnPickup(this.player.x, this.player.y, 'relic', ECHO_RELIC.color, 0, undefined, ECHO_RELIC.id);
+    } else if (room.minuteTrial) {
       this.spawnPickup(this.player.x, this.player.y, 'relic', MINUTE_RELIC.color, 0, undefined, MINUTE_RELIC.id);
     } else if (room.archive) {
       this.goldEarned += ARCHIVE_GOLD;
@@ -2751,9 +2853,15 @@ export class GameEngine {
         active: true,
         kind: isFinal ? 'final' : 'descent',
       };
+      if (isFinal && this.cycle === 1 && this.ascensionLevel === ABYSS_ASCENSION_LEVEL) {
+        this.abyssGate = { kind: 'abyss', origin: room };
+        for (const cb of this.onAbyssCbs) cb('available');
+      }
     }
     this.lootVacuum = true;
     this.placeArchiveGate(room);
+    this.placeForgeGate(room);
+    this.placeEchoGate(room);
   }
 
   private spawnEnemyInRoom(def: EnemyDef, isBoss = false) {
@@ -2768,7 +2876,7 @@ export class GameEngine {
     }
 
     const voidCreature = VOID_ENEMIES.some(enemy => enemy.id === def.id);
-    const creature = def.id === MINUTE_WARDEN.id || voidCreature || def.tags.includes('dimension') || def.tags.includes('changed');
+    const creature = def.id === MINUTE_WARDEN.id || def.id === SUNKEN_WARDEN.id || voidCreature || def.tags.includes('dimension') || def.tags.includes('changed');
     const opponent = creature ? undefined : this.opposingRoster[this.nextOpponent++ % this.opposingRoster.length];
     const mods = this.runDirector.getWorldEvent()?.mods;
     const champion = def.champion ? CHAMPION_MUTATION : undefined;
@@ -3929,6 +4037,7 @@ export class GameEngine {
         this.collectedLegacyRelics.add(legacyRelic.id);
       }
       const item = legacyRelic ?? getItem(pk.itemId);
+      this.trackEchoRelic(item);
       const prevMax = p.maxHp;
       this.acquiredSkills.push({
         id: item.id, name: item.name, description: item.description, icon: item.icon, rarity: item.rarity,
@@ -3979,29 +4088,59 @@ export class GameEngine {
     this.secretGate = { kind: 'archive', origin: room };
   }
 
-  private visibleSecretGate() {
-    const gate = [this.secretGate, this.minuteGate, this.gardenGate].find(candidate =>
-      candidate && (candidate.origin.id === this.currentRoomId || candidate.chamber?.id === this.currentRoomId),
-    );
-    if (!gate) return null;
-    const returning = this.currentRoomId === gate.chamber?.id;
-    const room = returning ? gate.chamber : gate.origin;
-    if (room?.id !== this.currentRoomId || room.status !== 'cleared') return null;
-    const { x, y, w, h } = room.bounds;
-    const lighthouse = gate.kind === 'lighthouse';
-    const archive = gate.kind === 'archive';
-    return {
-      x: archive && !returning ? x + w - 42 : x + w / 2,
-      y: archive && !returning ? y + Math.floor(h * .29) : y + h / 2 + 124,
-      label: gate.kind === 'garden' ? (returning ? 'Volver a la entrada' : 'Abrir la celosía')
-        : gate.kind === 'minute' ? (returning ? 'Volver a la sala del jefe' : 'Cruzar el reloj detenido')
-        : archive ? (returning ? 'Volver a la calle' : 'Examinar la pared')
-        : lighthouse ? (returning ? 'Volver al faro' : 'Abrir la puerta del faro')
-        : (returning ? 'Volver a la calle' : 'Entrar en la fisura'),
-      returning,
-      kind: gate.kind,
-      gate,
-    };
+  private placeForgeGate(room?: RoomNode) {
+    if (!this.forgeLegacy || this.forgeGate || this.forgeVisited || this.alternateWorld() ||
+        room?.status !== 'cleared' || (room.id !== 0 && room.connections.length === 0)) return;
+    this.forgeGate = { kind: 'forge', origin: room };
+  }
+
+  private trackEchoRelic(relic: ItemDef) {
+    if (this.echoFamily || this.alternateWorld()) return;
+    const family = getRelicFamily(relic);
+    if (!family) return;
+    const found = this.echoRelics.get(family) ?? new Set<string>();
+    found.add(relic.id);
+    this.echoRelics.set(family, found);
+    if (found.size !== 3) return;
+    this.echoFamily = family;
+    this.placeEchoGate(this.rooms.find(room => room.id === this.currentRoomId));
+  }
+
+  private placeEchoGate(room?: RoomNode) {
+    if (!this.echoFamily || this.echoGate || this.echoVisited || this.alternateWorld() ||
+        room?.status !== 'cleared' || (room.id !== 0 && room.connections.length === 0)) return;
+    this.echoGate = { kind: 'echo', origin: room };
+  }
+
+  private secretGates(): SecretGate[] {
+    return [this.secretGate, this.minuteGate, this.gardenGate, this.forgeGate, this.echoGate, this.sunkenGate, this.abyssGate].filter(gate => !!gate);
+  }
+
+  private secretGatePosition({ x, y, w, h }: RoomBounds, kind: SecretGate['kind'], returning: boolean) {
+    if (kind === 'archive' && !returning) return { x: x + w - 42, y: y + Math.floor(h * .29) };
+    if ((kind === 'sunken' || kind === 'abyss') && !returning) return { x: x + Math.floor(w / 2), y: y + Math.floor(h * .25) };
+    const column = returning ? .5 : kind === 'forge' ? .25 : kind === 'echo' ? .75 : .5;
+    return { x: x + Math.floor(w * column), y: y + h / 2 + 124 };
+  }
+
+  private visibleSecretGates() {
+    return this.secretGates().flatMap(gate => {
+      const returning = this.currentRoomId === gate.chamber?.id;
+      const room = returning ? gate.chamber : gate.origin;
+      if (room?.id !== this.currentRoomId || room.status !== 'cleared') return [];
+      return [{
+        ...this.secretGatePosition(room.bounds, gate.kind, returning),
+        label: SECRET_GATE_LABELS[gate.kind][returning ? 1 : 0],
+        returning,
+        kind: gate.kind,
+        gate,
+      }];
+    });
+  }
+
+  private visibleSecretGate(gates = this.visibleSecretGates()) {
+    const { x, y } = this.player;
+    return gates.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0] ?? null;
   }
 
   private checkMinuteTrial() {
@@ -4015,22 +4154,37 @@ export class GameEngine {
   }
 
   private crossSecretGate(gate: SecretGate, returning: boolean) {
+    if (gate.kind === 'abyss' && returning && (this.abyssVisit || this.audienceComplete)) {
+      if (this.abyssVisit) {
+        this.pause();
+        for (const cb of this.onAbyssCbs) cb('return');
+      } else {
+        this.endRun('victory');
+      }
+      return;
+    }
     if (!gate.chamber) {
       const lighthouse = gate.kind === 'lighthouse';
       const archive = gate.kind === 'archive';
       const minuteTrial = gate.kind === 'minute';
       const quietGarden = gate.kind === 'garden';
+      const forgeLegacy = gate.kind === 'forge' ? this.forgeLegacy : undefined;
+      const echoFamily = gate.kind === 'echo' ? this.echoFamily : undefined;
+      const sunkenVault = gate.kind === 'sunken';
+      const trueAbyss = gate.kind === 'abyss';
       if (archive) this.archiveVisited = true;
       if (minuteTrial) this.minuteVisited = true;
+      if (forgeLegacy) this.forgeVisited = true;
+      if (echoFamily) this.echoVisited = true;
       gate.chamber = {
         id: Math.max(...this.rooms.map(room => room.id)) + 1,
-        kind: quietGarden ? 'portal' : lighthouse ? 'boss' : 'combat',
-        label: quietGarden ? 'Invernadero Sellado' : minuteTrial ? 'Andén del Minuto Perdido'
+        kind: quietGarden || trueAbyss ? 'portal' : lighthouse ? 'boss' : 'combat',
+        label: trueAbyss ? 'El verdadero Abismo' : sunkenVault ? 'Cripta de Bajamar' : echoFamily ? 'Cámara de los Tres Ecos' : forgeLegacy ? 'Fragua de los Seis' : quietGarden ? 'Invernadero Sellado' : minuteTrial ? 'Andén del Minuto Perdido'
           : archive ? 'Archivo del Último Inventario' : lighthouse ? 'Cámara del Meridiano' : 'Cámara de la Fisura',
         status: 'locked', discovered: false,
         bounds: { x: this.worldW + 1400, y: 120, w: 680, h: 480 },
         connections: [], voidVariant: gate.kind === 'void' ? 'sanctum' : undefined,
-        secretBoss: lighthouse, archive, minuteTrial, quietGarden,
+        secretBoss: lighthouse, archive, minuteTrial, quietGarden, forgeLegacy, echoFamily, sunkenVault, trueAbyss,
       };
       this.rooms.push(gate.chamber);
       this.worldW = gate.chamber.bounds.x + gate.chamber.bounds.w + 80;
@@ -4038,9 +4192,14 @@ export class GameEngine {
     const destination = returning ? gate.origin : gate.chamber;
     const { x, y, w, h } = destination.bounds;
     const p = this.player;
-    const returningFromArchive = returning && gate.kind === 'archive';
-    p.x = returningFromArchive ? x + w - 123 : x + w / 2;
-    p.y = returningFromArchive ? y + Math.floor(h * .29) : y + h / 2 + (returning ? 207 : -90);
+    if (returning) {
+      const entrance = this.secretGatePosition(destination.bounds, gate.kind, false);
+      p.x = entrance.x - (gate.kind === 'archive' ? 81 : 0);
+      p.y = entrance.y + (gate.kind === 'archive' ? 0 : 83);
+    } else {
+      p.x = x + w / 2;
+      p.y = y + h / 2 - 90;
+    }
     p.isDashing = false;
     this.inCorridor = false;
     this.ultimateRoom = -1;
@@ -4056,6 +4215,43 @@ export class GameEngine {
     this.closestPickup = this.nearestWeapon = null;
     this.stackedPickupCount = 0;
     if (destination.status === 'locked') this.activateRoom(destination);
+    if (gate.kind === 'abyss' && !returning) {
+      this.pendingVolleys = [];
+      this.pause();
+      for (const cb of this.onAbyssCbs) cb('entered');
+    }
+  }
+
+  resumeAbyssVisit(progress: AbyssProgress) {
+    if (progress === 'unseen') return;
+    this.abyssVisit = true;
+    this.abyssRevealed = progress === 'revealed';
+    const gate: SecretGate = { kind: 'abyss', origin: this.rooms[0] };
+    this.abyssGate = gate;
+    this.crossSecretGate(gate, false);
+  }
+
+  revealAbyssSpeaker() {
+    if (this.abyssRoom()) this.abyssRevealed = true;
+  }
+
+  completeAbyssAudience() {
+    if (!this.abyssRoom() || !this.abyssRevealed) return false;
+    this.audienceComplete = true;
+    this.resume();
+    return true;
+  }
+
+  private abyssRoom() {
+    const room = this.abyssGate?.chamber;
+    return room?.id === this.currentRoomId ? room : undefined;
+  }
+
+  private nearbyAbyssThrone() {
+    const room = this.abyssRoom();
+    if (!room || this.audienceComplete) return;
+    const throne = abyssThronePosition(room.bounds);
+    if (Math.hypot(this.player.x - throne.x, this.player.y - throne.y) < 70) return throne;
   }
 
   private nearbyGardenSeal() {
@@ -4066,8 +4262,41 @@ export class GameEngine {
     );
   }
 
+  private gardenDiplomaCase() {
+    const chamber = this.gardenGate?.chamber;
+    if (!chamber || chamber.id !== this.currentRoomId || this.ownedPetIds.has(GARDEN_PET_ID)) return;
+    return gardenDiplomaPosition(chamber.bounds);
+  }
+
+  private nearbyGardenDiploma(displayCase = this.gardenDiplomaCase()) {
+    if (!this.gardenCompleted || !displayCase) return;
+    if (Math.hypot(this.player.x - displayCase.x, this.player.y - displayCase.y) < 52) return displayCase;
+  }
+
+  private currentMonument() {
+    const room = this.rooms.find(node => node.id === this.currentRoomId);
+    if (room?.status !== 'cleared' || !room.monumentId) return;
+    const monument = getMonument(room.monumentId);
+    if (monument) return { ...monumentPosition(room.bounds), monument };
+  }
+
+  private nearbyMonument(site = this.currentMonument()) {
+    if (site && Math.hypot(this.player.x - site.x, this.player.y - site.y) < 60) return site;
+  }
+
   private handleInteractables(input: InputState) {
     const p = this.player;
+    if (this.abyssRoom()) {
+      if (!input.interact) return;
+      if (this.nearbyAbyssThrone() && this.onAbyssCbs.size) {
+        this.pause();
+        for (const cb of this.onAbyssCbs) cb('audience');
+      } else {
+        const exit = this.visibleSecretGate();
+        if (exit && Math.hypot(exit.x - p.x, exit.y - p.y) < 60) this.crossSecretGate(exit.gate, true);
+      }
+      return;
+    }
 
     // 1) Consumables (auto-recogida, no requieren [E])
     for (const pk of this.pickups) {
@@ -4138,6 +4367,22 @@ export class GameEngine {
         this.gardenCompleted = true;
         this.spawnPickup(p.x, p.y, 'relic', GARDEN_RELIC.color, 0, undefined, GARDEN_RELIC.id);
       }
+      return;
+    }
+    const diploma = this.nearbyGardenDiploma();
+    if (diploma) {
+      this.ownedPetIds.add(GARDEN_PET_ID);
+      this.burst(diploma.x, diploma.y, '#f4c989', 18);
+      audio.play('levelup');
+      for (const cb of this.onPetRescueCbs) cb(GARDEN_PET_ID);
+      return;
+    }
+    const inscription = this.nearbyMonument();
+    if (inscription && this.onMonumentReadCbs.size) {
+      this.readMonuments.add(inscription.monument.id);
+      this.pause();
+      audio.play('button');
+      for (const cb of this.onMonumentReadCbs) cb(inscription.monument);
       return;
     }
     const secretGate = this.visibleSecretGate();
@@ -4283,6 +4528,10 @@ export class GameEngine {
         const effect = kind === 'colossus' ? 'impact_hit' : kind === 'arcane' ? 'impact_ice' : kind === 'void' ? 'impact_dark' : kind === 'hunter' ? 'impact_crit' : 'impact_fire';
         spriteAtlas.spawnEffect(effect, p.x, p.y, this.worldTime);
         if (ledger.size >= 2) audio.play('levelup');
+        if (ledger.size === 5 && !this.forgeLegacy && !this.alternateWorld()) {
+          this.forgeLegacy = kind;
+          this.placeForgeGate(this.rooms.find(room => room.id === this.currentRoomId));
+        }
       }
       this.recalcStats();
       if (kind === 'colossus' && previousPieces === 1 && ledger?.size === 2) {
@@ -4713,7 +4962,7 @@ export class GameEngine {
       case 'weapon': return 'pickup_weapon';
       case 'relic': {
         const key = pk.itemId;
-        return key && getLegacyRelic(key) && spriteAtlas.hasObject(key) ? key : 'pickup_relic';
+        return key && spriteAtlas.hasObject(key) ? key : 'pickup_relic';
       }
       case 'item': {
         let key = this.pickupSlotCache.get(pk);
@@ -4829,7 +5078,8 @@ export class GameEngine {
       const creatureSprite = drawVoidCreature(ctx, e.defId, this.worldTime, e.hitFlash > 0) ||
         drawDimensionActor(ctx, e.defId, this.worldTime, e.hitFlash > 0) ||
         drawChangedActor(ctx, e.defId, this.worldTime, e.hitFlash > 0) ||
-        (e.defId === MINUTE_WARDEN.id && drawMinuteWarden(ctx, this.worldTime));
+        (e.defId === MINUTE_WARDEN.id && drawMinuteWarden(ctx, this.worldTime)) ||
+        (e.defId === SUNKEN_WARDEN.id && drawSunkenWarden(ctx, this.worldTime, e.currentPhase ?? 0, e.hitFlash > 0));
       const enemySprite = !creatureSprite && spriteAtlas.drawCharacter(ctx, e.characterId, e, 0, 0, {
         now: this.worldTime,
         faceX,
@@ -5125,21 +5375,44 @@ export class GameEngine {
       ctx.restore();
     }
 
-    const secretGate = this.visibleSecretGate();
-    if (secretGate?.kind === 'lighthouse') drawLighthouseDoor(ctx, secretGate.x, secretGate.y, this.worldTime);
-    else if (secretGate?.kind === 'minute') drawMinutePortal(ctx, secretGate.x, secretGate.y, this.worldTime);
-    else if (secretGate?.kind === 'garden') drawGardenDoor(ctx, secretGate.x, secretGate.y);
-    else if (secretGate?.kind === 'archive') drawArchiveSeam(ctx, secretGate.x, secretGate.y, secretGate.returning);
-    else if (secretGate) drawVoidPortal(ctx, secretGate.x, secretGate.y, this.worldTime);
+    const gates = this.visibleSecretGates();
+    for (const { kind, x, y, returning } of gates) {
+      if (kind === 'lighthouse') drawLighthouseDoor(ctx, x, y, this.worldTime);
+      else if (kind === 'minute') drawMinutePortal(ctx, x, y, this.worldTime);
+      else if (kind === 'garden') drawGardenDoor(ctx, x, y);
+      else if (kind === 'archive') drawArchiveSeam(ctx, x, y, returning);
+      else if (kind === 'forge') drawForgeDoor(ctx, x, y, this.forgeLegacy ? WEAPON_LEGACIES[this.forgeLegacy].color : FORGE_RELIC.color);
+      else if (kind === 'echo' && this.echoFamily) drawEchoDoor(ctx, x, y, this.echoFamily);
+      else if (kind === 'sunken') drawSunkenPortal(ctx, x, y, this.worldTime);
+      else if (kind === 'abyss') drawAbyssGate(ctx, x, y, this.worldTime);
+      else drawVoidPortal(ctx, x, y, this.worldTime);
+    }
+    const secretGate = this.visibleSecretGate(gates);
+    const displayCase = this.gardenDiplomaCase();
+    if (displayCase) drawGardenDiplomaCase(ctx, displayCase.x, displayCase.y, this.gardenCompleted, this.worldTime);
+    const site = this.currentMonument();
+    if (site) drawMonument(ctx, site.monument, site.x, site.y);
 
     ctx.fillStyle = '#ffe14a';
     ctx.font = 'bold 12px monospace';
     ctx.textAlign = 'center';
     const interactHint = this.touchLayout.matches ? '' : `[${codeLabel(this.bindings.interact)}] `;
     const seal = this.nearbyGardenSeal();
-    if (seal) {
+    const diploma = this.nearbyGardenDiploma(displayCase);
+    const inscription = this.nearbyMonument(site);
+    const throne = this.nearbyAbyssThrone();
+    if (throne) {
+      ctx.fillStyle = '#d6a5ff';
+      ctx.fillText(`${interactHint}HABLAR`, throne.x, throne.y - 77);
+    } else if (seal) {
       ctx.fillStyle = GARDEN_RELIC.color;
       ctx.fillText(`${interactHint}ACTIVAR ${seal.seal.toUpperCase()}`, seal.x, seal.y - 27);
+    } else if (diploma) {
+      ctx.fillStyle = '#f4c989';
+      ctx.fillText(`${interactHint}RECOGER EL TÍTULO`, diploma.x, diploma.y - 26);
+    } else if (inscription) {
+      ctx.fillStyle = '#e5c183';
+      ctx.fillText(`${interactHint}LEER INSCRIPCIÓN`, inscription.x, inscription.y - 63);
     } else if (secretGate && Math.hypot(secretGate.x - p.x, secretGate.y - p.y) < 60) {
       ctx.fillStyle = '#dfb7ff';
       ctx.fillText(interactHint + secretGate.label.toUpperCase(), secretGate.x, secretGate.y - 48);
@@ -5275,8 +5548,11 @@ export class GameEngine {
     for (const r of this.rooms) {
       const b = r.bounds;
       const lit = r.discovered || r.status !== 'locked';
-      if (lit && (r.archive || r.minuteTrial || r.quietGarden)) {
-        if (r.quietGarden) drawQuietGarden(ctx, b, this.gardenProgress);
+      if (lit && (r.archive || r.minuteTrial || r.quietGarden || r.forgeLegacy || r.echoFamily || r.sunkenVault)) {
+        if (r.sunkenVault) drawSunkenVault(ctx, b, this.worldTime);
+        else if (r.echoFamily) drawEchoRoom(ctx, b, r.echoFamily);
+        else if (r.forgeLegacy) drawForgeRoom(ctx, b, r.forgeLegacy);
+        else if (r.quietGarden) drawQuietGarden(ctx, b, this.gardenProgress);
         else if (r.minuteTrial) drawMinuteRoom(ctx, b);
         else drawArchiveRoom(ctx, b);
         continue;
@@ -5327,6 +5603,11 @@ export class GameEngine {
   }
 
   private drawWorld(ctx: CanvasRenderingContext2D) {
+    const abyss = this.abyssRoom();
+    if (abyss) {
+      drawTrueAbyss(ctx, abyss.bounds, this.worldTime, this.abyssRevealed);
+      return;
+    }
     const world = this.alternateWorld();
     if (world) {
       const drawTerrain = world === 'world_changed' ? drawChangedTerrain : drawDimensionTerrain;
@@ -5413,7 +5694,10 @@ export class GameEngine {
         }
       }
 
-      if (lit && room.quietGarden) drawQuietGarden(ctx, b, this.gardenProgress);
+      if (lit && room.sunkenVault) drawSunkenVault(ctx, b, this.worldTime);
+      else if (lit && room.echoFamily) drawEchoRoom(ctx, b, room.echoFamily);
+      else if (lit && room.forgeLegacy) drawForgeRoom(ctx, b, room.forgeLegacy);
+      else if (lit && room.quietGarden) drawQuietGarden(ctx, b, this.gardenProgress);
       else if (lit && room.minuteTrial) drawMinuteRoom(ctx, b);
       else if (lit && room.archive) drawArchiveRoom(ctx, b);
       else if (lit && room.voidVariant) drawCorruptedRoom(ctx, room);

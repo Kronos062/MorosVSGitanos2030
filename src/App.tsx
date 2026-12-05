@@ -8,6 +8,9 @@ import { BusLobby, type BusService } from './components/BusLobby';
 import { BusCasino } from './components/BusCasino';
 import { BusGacha } from './components/BusGacha';
 import { BusMuseum } from './components/BusMuseum';
+import { AbyssAudience, Chronicles, InscriptionDialog } from './components/Chronicles';
+import type { Monument } from './content/monuments';
+import { ABYSS_DIALOGUE, ABYSS_REVEAL_LINE } from './content/abyss';
 import { BusRecords } from './components/BusRecords';
 import { getLegacyRelic, LEGACY_RELICS } from './content/items';
 import { DragonMark, LegacyMark, LegacyProgress, LegacyRelic, VoidMark } from './components/DragonLegacy';
@@ -18,7 +21,7 @@ import { getBaseWeapon, WEAPON_RARITY_COLORS, WEAPON_BASES } from './content/wea
 import { ASCENSION_LEVELS } from './content/ascension';
 import { ANCESTRAL_RESONANCES } from './content/ancestralResonances';
 import { BESTIARY_LORE, getEnemy } from './content/enemies';
-import { PET_DEFS, getPet, PET_RARITY_COLORS } from './content/pets';
+import { PET_DEFS, getPet, PET_RARITY_COLORS, type PetDef } from './content/pets';
 import { UPGRADES, upgradeCost, type PetDrawCount, type UpgradeKind } from './game/lobbyEconomy';
 import { GameEngine } from './game/engine';
 import { audio } from './game/audio';
@@ -31,6 +34,10 @@ import {
   writeSave,
   discoverWeapon,
   discoverRelic,
+  recordMonument,
+  recordAbyssPassage,
+  recordAbyssAudience,
+  rescuePet,
   recordWorldEvent,
   recordKills,
   buyUpgrade,
@@ -405,6 +412,7 @@ export default function App() {
   economySave.current = save;
   const mapShown = useRef(0);
   const [arrival, setArrival] = useState<{ name: string; skills: boolean; worldEvent?: GameStats['worldEvent'] } | null>(null);
+  const [rescuedPet, setRescuedPet] = useState<PetDef | null>(null);
   const [selectedChar, setSelectedChar] = useState('tariq');
   const [stats, setStats] = useState<GameStats>(emptyStats);
   const [skillChoices, setSkillChoices] = useState<SkillChoice[]>([]);
@@ -414,6 +422,8 @@ export default function App() {
   const [itemPickup, setItemPickup] = useState<{ item: ItemPickupData; equipped: BuildItemEntry[]; resolve: (slot: EquipSlot | null) => void } | null>(null);
   const [pickupChoice, setPickupChoice] = useState<{ items: NearbyPickupEntry[]; resolve: (pickupId: number | null) => void } | null>(null);
   const [eventData, setEventData] = useState<{ instance: EventInstance; resolve: (idx: number | null) => void } | null>(null);
+  const [inscription, setInscription] = useState<{ monument: Monument; previousAchievements: AchievementFlags } | null>(null);
+  const [audienceLine, setAudienceLine] = useState(0);
   const [pauseSection, setPauseSection] = useState<PauseSection>('overview');
   const [mapOrigin, setMapOrigin] = useState<'playing' | 'paused'>('playing');
   const runStartRef = useRef<{ armory: Record<string, boolean>; bestiary: Record<string, number>; highestAscension: number; topScore: number; achievements: AchievementFlags }>({
@@ -521,6 +531,29 @@ export default function App() {
     });
     const offWeapon = engine.onWeaponDiscover((id) => { setSave((prev) => discoverWeapon(prev, id)); });
     const offRelic = engine.onRelicDiscover((id) => { setSave((prev) => discoverRelic(prev, id)); });
+    const offPet = engine.onPetRescue(id => {
+      setSave(prev => rescuePet(prev, id));
+      setRescuedPet(getPet(id) ?? null);
+    });
+    const offMonument = engine.onMonumentRead(monument => {
+      setSave(previous => recordMonument(previous, monument.id));
+      setInscription({ monument, previousAchievements: economySave.current.progress.achievements });
+      setScreen('monument');
+    });
+    const offAbyss = engine.onAbyss(phase => {
+      if (phase === 'available') {
+        setSave(recordAbyssPassage);
+      } else if (phase === 'entered') {
+        setScreen('playing');
+        setArrival({ name: 'El verdadero Abismo', skills: false });
+      } else if (phase === 'audience') {
+        setAudienceLine(0);
+        setScreen('audience');
+      } else {
+        setBusService(null);
+        setScreen('menu');
+      }
+    });
     const offKill = engine.onKillRecord((id, characterId) => {
       killBuffer[id] = (killBuffer[id] ?? 0) + 1;
       if (characterId) {
@@ -548,7 +581,7 @@ export default function App() {
     return () => {
       flushKills();
       window.removeEventListener('pagehide', flushKills);
-      offStats(); offLevel(); offEnd(); offWeapon(); offRelic(); offKill(); offItem(); offChoice(); offEvent();
+      offStats(); offLevel(); offEnd(); offWeapon(); offRelic(); offPet(); offMonument(); offAbyss(); offKill(); offItem(); offChoice(); offEvent();
       engine.destroy(); engineRef.current = null;
     };
   }, []);
@@ -618,6 +651,12 @@ export default function App() {
     return () => window.clearTimeout(timeout);
   }, [arrival]);
 
+  useEffect(() => {
+    if (!rescuedPet) return;
+    const timeout = window.setTimeout(() => setRescuedPet(null), 4200);
+    return () => window.clearTimeout(timeout);
+  }, [rescuedPet]);
+
   const startGame = useCallback(() => {
     audio.play('button'); audio.resume();
     music.resume();
@@ -633,7 +672,9 @@ export default function App() {
     const engine = engineRef.current;
     if (engine) {
       const ownedPets = Object.keys(save.pets).filter(id => save.pets[id]);
-      engine.start(selectedChar, save.upgrades, save.bindings, save.equippedPet, seedInput.trim() || undefined, save.activeAscension, save.assistMode, ownedPets);
+      const readMonuments = Object.keys(save.monuments).filter(id => save.monuments[id]);
+      engine.start(selectedChar, save.upgrades, save.bindings, save.equippedPet, seedInput.trim() || undefined,
+        save.activeAscension, save.assistMode, ownedPets, readMonuments);
       const { mapNumber, biomeName, worldEvent } = engine.getStats();
       if (worldEvent) setSave(prev => recordWorldEvent(prev, worldEvent.id, runDate));
       mapShown.current = mapNumber;
@@ -641,8 +682,9 @@ export default function App() {
       setArrival({ name: biomeName, skills: false, worldEvent });
     }
     setSeedInput('');
+    setRescuedPet(null);
     setEndResult(null); setSkillChoices([]); setScreen('playing');
-  }, [selectedChar, save.upgrades, save.bindings, save.equippedPet, save.activeAscension, save.assistMode, save.armory, save.bestiary, save.highestAscension, save.highScores, save.progress.achievements, save.pets, seedInput]);
+  }, [selectedChar, save.upgrades, save.bindings, save.equippedPet, save.activeAscension, save.assistMode, save.armory, save.bestiary, save.highestAscension, save.highScores, save.progress.achievements, save.pets, save.monuments, seedInput]);
 
   const playFromMenu = () => {
     if (window.matchMedia('(hover: none) and (pointer: coarse)').matches &&
@@ -667,6 +709,25 @@ export default function App() {
 
   const backToMenu = useCallback(() => { audio.play('button'); engineRef.current?.pause(); setScreen('menu'); }, []);
   const returnToBus = () => { audio.play('button'); setBusService(null); setScreen('bus'); };
+  const revisitAbyss = () => {
+    const engine = engineRef.current;
+    if (!engine || save.abyss === 'unseen') return;
+    setBusService(null);
+    engine.start(selectedChar, save.upgrades, save.bindings);
+    engine.resumeAbyssVisit(save.abyss);
+  };
+  const advanceAudience = () => {
+    const engine = engineRef.current;
+    if (audienceLine === ABYSS_DIALOGUE.length - 1) {
+      if (engine?.completeAbyssAudience()) {
+        setSave(recordAbyssAudience);
+        setScreen('playing');
+      }
+      return;
+    }
+    if (audienceLine + 1 === ABYSS_REVEAL_LINE) engine?.revealAbyssSpeaker();
+    setAudienceLine(audienceLine + 1);
+  };
   const openBusService = (service: BusService) => {
     audio.play('button');
     setBusService(service);
@@ -757,8 +818,12 @@ export default function App() {
           )}
         </div>
       </div>}
+      {inGame && rescuedPet && <div className="pet-rescue-notice" role="status">
+        <PetPortrait pet={rescuedPet} />
+        <div><strong>Has conseguido {rescuedPet.name}</strong><span>Disponible en Mascotas del autobús</span></div>
+      </div>}
 
-      {inGame && (
+      {inGame && !stats.inAbyss && (
         <div className="hud">
           {activeResonance && <div className="ancestral-hud" role="status" style={{ color: activeResonance.color, borderColor: activeResonance.color }}>
             {activeResonance.name}{furySeconds > 0 && (' · Furia ' + furySeconds + ' s')}
@@ -843,32 +908,32 @@ export default function App() {
         </div>
       )}
 
-      {screen === 'playing' && stats.build && <RunLoadout build={stats.build} />}
+      {screen === 'playing' && !stats.inAbyss && stats.build && <RunLoadout build={stats.build} />}
       {screen === 'playing' && (
         <div className="touch-controls">
           <div className="touch-toolbar">
-            {stats.build?.reserveWeaponName && <button type="button" className="touch-btn" onClick={() => engineRef.current?.pressTouchAction('swapWeapon')}>Cambiar arma</button>}
-            <button type="button" className="touch-btn" onClick={() => { engineRef.current?.pause(); setMapOrigin('playing'); setScreen('map'); }}>Mapa</button>
+            {!stats.inAbyss && stats.build?.reserveWeaponName && <button type="button" className="touch-btn" onClick={() => engineRef.current?.pressTouchAction('swapWeapon')}>Cambiar arma</button>}
+            {!stats.inAbyss && <button type="button" className="touch-btn" onClick={() => { engineRef.current?.pause(); setMapOrigin('playing'); setScreen('map'); }}>Mapa</button>}
             <button type="button" className="touch-btn" onClick={() => { engineRef.current?.pause(); setPauseSection('overview'); setScreen('paused'); }}>Pausa</button>
           </div>
           <TouchJoystick onMove={(x, y) => engineRef.current?.setTouchMove(x, y, x !== 0 || y !== 0)} />
           <div className="touch-buttons">
             <button type="button" className="touch-btn" disabled={!nearbyPrompt} onClick={() => engineRef.current?.pressTouchAction('interact')}>Acción</button>
-            <button type="button" className="touch-btn touch-ultimate" aria-label="Ultimate"
+            {!stats.inAbyss && <button type="button" className="touch-btn touch-ultimate" aria-label="Ultimate"
               disabled={!ultimateReady}
               onPointerDown={onTouchActionPointerDown('ultimate')} onClick={onTouchActionClick('ultimate')}>
               {ultimateTouchLabel}
-            </button>
+            </button>}
             <button type="button" className="touch-btn dash" aria-label="Dash"
               disabled={!dashReady}
               onPointerDown={onTouchActionPointerDown('dash')} onClick={onTouchActionClick('dash')}>
               {dashReady ? 'Dash' : `Dash ${Math.round(stats.dashPct * 100)}%`}
             </button>
-            <button type="button" className="touch-btn touch-fire"
+            {!stats.inAbyss && <button type="button" className="touch-btn touch-fire"
               onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); engineRef.current?.setTouchShoot(true); }}
               onPointerUp={() => engineRef.current?.setTouchShoot(false)}
               onPointerCancel={() => engineRef.current?.setTouchShoot(false)}
-              onLostPointerCapture={() => engineRef.current?.setTouchShoot(false)}>Disparar</button>
+              onLostPointerCapture={() => engineRef.current?.setTouchShoot(false)}>Disparar</button>}
           </div>
         </div>
       )}
@@ -935,10 +1000,24 @@ export default function App() {
                 <div className="menu-grid">
                 <button type="button" className="menu-btn primary" onClick={playFromMenu}>Jugar</button>
                 <button type="button" className="menu-btn" onClick={() => { audio.play('button'); setOptionsOrigin('menu'); setScreen('options'); }}>Ajustes</button>
+                <button type="button" className="menu-btn" onClick={() => { audio.play('button'); setBusService(null); setScreen('chronicles'); }}>Crónicas de Hispania</button>
               </div>
             </div>
           </div>
         )}
+
+        {screen === 'chronicles' && <Chronicles read={save.monuments} abyss={save.abyss} onVisit={revisitAbyss}
+          onClose={busService === 'chronicles' ? returnToBus : backToMenu} />}
+
+        {screen === 'audience' && <AbyssAudience line={audienceLine} interactKey={save.bindings.interact} onAdvance={advanceAudience} />}
+
+        {screen === 'monument' && inscription && <InscriptionDialog monument={inscription.monument}
+          unlocked={ACHIEVEMENTS.filter(({ id }) => save.progress.achievements[id] && !inscription.previousAchievements[id]).map(entry => entry.name)}
+          onClose={() => {
+          setInscription(null);
+          engineRef.current?.resume();
+          setScreen('playing');
+        }} />}
 
         {screen === 'chars' && (
           <div className="screen">
@@ -1064,7 +1143,12 @@ export default function App() {
                       {legacy && <span className={legacy + '-badge'}><LegacyMark kind={legacy} /> {WEAPON_LEGACIES[legacy].name}</span>}
                       <div style={{ fontSize: '0.75rem', color: '#8891b8', marginTop: 4 }}>
                         {discovered ? (<><div>Daño base: <strong>{w.damage}</strong> · Cadencia: {w.fireRate}/s</div><div>Proy: {w.count} · Perf: {w.pierce} · Tags: {w.tags.join(', ')}</div>{!w.mythic && <div style={{ marginTop: 2, opacity: 0.7 }}>La calidad se determina al generar el arma.</div>}</>) : (<div>Arma desconocida</div>)}
-                        {discovered && w.mythic && <p><strong>Mítica · {w.mythic.name}</strong> · {w.mythic.description}</p>}
+                        {discovered && w.mythic && (
+                          <>
+                            <p><strong>Mítica · {w.mythic.name}</strong> · {w.mythic.description}</p>
+                            <p className="armory-weapon-lore">{w.mythic.lore}</p>
+                          </>
+                        )}
                       </div>
                     </div>
                   );
@@ -1348,7 +1432,7 @@ export default function App() {
 
                   <button type="button" className="menu-btn" style={{ marginBottom: 10, width: '100%' }} onClick={() => {
                     audio.play('button');
-                    const fresh: SaveData = { faction: null, gold: 0, armory: { pulse_pistol: true }, bestiary: {}, relics: {}, worldEvents: {}, upgrades: { permHpLevel: 0, permDamageLevel: 0 }, highScores: [], progress: newRunProgress(), volume: save.volume, sfxVolume: save.sfxVolume, bindings: { ...DEFAULT_BINDINGS }, pets: {}, equippedPet: null, highestAscension: 0, activeAscension: 0, tutorialSeen: false, assistMode: false, menuMusicId: 'menu1' };
+                    const fresh: SaveData = { faction: null, gold: 0, armory: { pulse_pistol: true }, bestiary: {}, relics: {}, worldEvents: {}, monuments: {}, abyss: 'unseen', upgrades: { permHpLevel: 0, permDamageLevel: 0 }, highScores: [], progress: newRunProgress(), volume: save.volume, sfxVolume: save.sfxVolume, bindings: { ...DEFAULT_BINDINGS }, pets: {}, equippedPet: null, highestAscension: 0, activeAscension: 0, tutorialSeen: false, assistMode: false, menuMusicId: 'menu1' };
                     writeSave(fresh); setSave(fresh); setRebinding(null); setScreen('menu');
                   }}>Borrar progreso</button>
 

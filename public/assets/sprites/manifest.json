@@ -140,6 +140,24 @@
       },
       "fps": 4
     },
+    "relic_low_tide_compass": {
+      "image": "objects/relic_low_tide_compass.png",
+      "frames": 1,
+      "pixelScale": 2,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
+    "relic_echo_sigil": {
+      "image": "objects/relic_echo_sigil.png",
+      "frames": 1,
+      "pixelScale": 2,
+      "anchor": {
+        "x": 0.5,
+        "y": 0.5
+      }
+    },
     "relic_dragon_heart": {
       "image": "objects/relic_dragon_heart.png",
       "frames": 1,

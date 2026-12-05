@@ -96,7 +96,15 @@ export const MINUTE_WARDEN: EnemyDef = {
   lore: 'El reloj del andén repite el último minuto mientras su guardián sigue en pie.',
   threat: 4, cost: 12, role: 'miniboss',
 };
-const REGISTERED_ENEMIES = [...ENEMIES, ...BOSSES, ...VOID_ENEMIES, ...DIMENSION_ENEMIES, ...CHANGED_ENEMIES, ...ALTERNATE_BOSSES, MINUTE_WARDEN];
+export const SUNKEN_WARDEN: EnemyDef = {
+  id: 'secret_sunken_warden', name: 'Campanero Hundido', hp: 1000, speed: 59, damage: 29, size: 31,
+  color: '#79d4c2', glow: '#a8e8d0', shape: 'hexagon', score: 230, xp: 155, aiProfile: 'ranged_kiter',
+  attackRange: 370, attackCooldown: 1.45, aimSeconds: .65,
+  projectile: { speed: 245, color: '#97e8d5', size: 7 }, tags: ['miniboss', 'secret'],
+  lore: 'Sigue tocando la campana de una cripta que lleva años bajo el agua.',
+  threat: 4, cost: 14, role: 'miniboss',
+};
+const REGISTERED_ENEMIES = [...ENEMIES, ...BOSSES, ...VOID_ENEMIES, ...DIMENSION_ENEMIES, ...CHANGED_ENEMIES, ...ALTERNATE_BOSSES, MINUTE_WARDEN, SUNKEN_WARDEN];
 export const BESTIARY_LORE: Record<string, { name: string; desc: string }> = Object.fromEntries(
   REGISTERED_ENEMIES.map(e => [e.id, { name: e.name, desc: e.lore }]),
 );

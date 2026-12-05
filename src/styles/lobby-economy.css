@@ -118,3 +118,28 @@
 @media (prefers-reduced-motion: reduce) {
   .map-arrival { animation: none; }
 }
+
+.pet-rescue-notice {
+  position: fixed;
+  top: max(14px, env(safe-area-inset-top));
+  left: 50%;
+  z-index: 20;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: min(60vw, 360px);
+  padding: 8px 13px;
+  border: 2px solid #b08956;
+  background: #222421;
+  color: #ffe5be;
+  box-shadow: 0 3px #100f10;
+  pointer-events: none;
+}
+
+.pet-rescue-notice strong,
+.pet-rescue-notice span { display: block; }
+.pet-rescue-notice strong { color: #ff9a37; font-family: var(--px-font, monospace); }
+.pet-rescue-notice span { font-size: .78rem; }
+.pet-rescue-notice .pet-sprite { width: 42px; height: 36px; flex: 0 0 42px; object-fit: contain; }

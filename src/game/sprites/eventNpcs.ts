@@ -1,5 +1,6 @@
 import { paintKronos, paintLady, paintWifi } from './eventNpcEffects';
 import { EVENT_NPC_COLORS, EVENT_NPC_PIXELS } from './eventNpcArt';
+import { APPROVED_NPC_ART } from './approvedNpcArt';
 
 export const EVENT_NPCS = {
   merchant_bot: {
@@ -29,7 +30,10 @@ export function getEventNpc(id: string): EventNpc | undefined {
 function getBitmap(id: string) {
   const cached = bitmaps.get(id);
   if (cached) return cached;
-  const pixels = EVENT_NPC_PIXELS[id];
+  const approved = APPROVED_NPC_ART[id];
+  const pixels = approved?.rows ?? EVENT_NPC_PIXELS[id];
+  if (!pixels) return;
+  const colors = approved?.colors ?? EVENT_NPC_COLORS;
   const canvas = document.createElement('canvas');
   canvas.width = pixels[0].length;
   canvas.height = pixels.length;
@@ -38,7 +42,7 @@ function getBitmap(id: string) {
 
   for (let y = 0; y < pixels.length; y++) {
     for (let x = 0; x < pixels[y].length; x++) {
-      const color = EVENT_NPC_COLORS[pixels[y][x]];
+      const color = colors[pixels[y][x]];
       if (!color) continue;
       ctx.fillStyle = color;
       ctx.fillRect(x, y, 1, 1);
@@ -61,7 +65,19 @@ export function drawSeatedKronos(ctx: CanvasRenderingContext2D, x: number, y: nu
   if (!bitmap) return;
   ctx.save();
   ctx.imageSmoothingEnabled = false;
-  ctx.drawImage(bitmap.canvas, 3, 4, 26, 24, x, y, 25, 23);
+  const sourceHeight = Math.round(bitmap.canvas.height * .68);
+  const width = Math.round(25 * bitmap.canvas.width / sourceHeight);
+  ctx.drawImage(bitmap.canvas, 0, 0, bitmap.canvas.width, sourceHeight, x + Math.round((25 - width) / 2), y, width, 25);
+  ctx.restore();
+}
+
+export function drawEventNpcFigure(ctx: CanvasRenderingContext2D, id: string, x: number, feet: number, height: number) {
+  const bitmap = getBitmap(id);
+  if (!bitmap) return;
+  const width = Math.round(height * bitmap.canvas.width / bitmap.canvas.height);
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(bitmap.canvas, Math.round(x - width / 2), Math.round(feet - height), width, height);
   ctx.restore();
 }
 
@@ -98,9 +114,16 @@ export function drawEventNpc(ctx: CanvasRenderingContext2D, id: string, x: numbe
   effect.imageSmoothingEnabled = false;
   const drawNpc = (offset: number, feet: number, width = 32, height = 36, alpha = 1, riding = false) => {
     if (alpha <= 0) return;
-    const pose = riding ? getBitmap('kronos_riding') ?? bitmap : bitmap;
     effect.globalAlpha = alpha;
-    effect.drawImage(pose.canvas, offset - Math.floor(width / 2), feet - height, width, height);
+    if (APPROVED_NPC_ART[id]) {
+      const sourceHeight = riding ? Math.round(bitmap.canvas.height * .76) : bitmap.canvas.height;
+      const drawHeight = riding ? Math.round(height * .76) : height;
+      const drawWidth = Math.round(drawHeight * bitmap.canvas.width / sourceHeight);
+      effect.drawImage(bitmap.canvas, 0, 0, bitmap.canvas.width, sourceHeight,
+        offset - Math.floor(drawWidth / 2), feet - drawHeight, drawWidth, drawHeight);
+    } else {
+      effect.drawImage(bitmap.canvas, offset - Math.floor(width / 2), feet - height, width, height);
+    }
     effect.globalAlpha = 1;
   };
 

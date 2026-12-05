@@ -1,0 +1,33 @@
+.overlay .screen .chronicles { width: min(94vw, 760px); }
+.chronicles .chronicle-categories { text-align: left; }
+.chronicle-category { padding: 5px 0; border-top: 1px solid #6f563d; }
+.chronicle-category summary {
+  min-height: 34px;
+  padding: 7px 4px;
+  color: #e8c995;
+  font: 600 1rem var(--px-font, monospace);
+  cursor: pointer;
+}
+.chronicle-category summary span { color: #b6c6ab; margin-left: .5em; }
+.chronicle-entry { display: grid; grid-template-columns: 58px 1fr; gap: 12px; align-items: start; padding: 8px 4px; }
+.chronicle-entry h3 { margin: 0 0 4px; text-align: left; font-size: 1rem; color: #f0dfc0; }
+.overlay .screen .chronicle-entry p { margin: 0; text-align: left; line-height: 1.45; }
+.chronicle-entry img, .inscription-dialog img { width: 58px; height: auto; image-rendering: pixelated; }
+
+.inscription-dialog {
+  width: min(90vw, 550px);
+  max-height: 88vh;
+  padding: clamp(14px, 4vw, 26px);
+  overflow: auto;
+  background: #241e20;
+  color: #f0dfc0;
+  border: 2px solid #9a7957;
+  text-align: center;
+}
+.inscription-dialog::backdrop { background: rgb(12 9 14 / 75%); }
+.inscription-dialog h2 { margin: 2px 0 8px; color: #e8c995; font-family: var(--px-font, monospace); }
+.inscription-dialog p { margin: 0 0 16px; line-height: 1.5; }
+.inscription-dialog .inscription-unlocks { color: #e8c995; }
+.abyss-audience { background: #171021; border-color: #694988; }
+.abyss-audience h2 { color: #d6a5ff; }
+.abyss-audience[data-revealed="true"] { border-color: #bd8aea; }

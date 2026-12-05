@@ -17,3 +17,7 @@ export function gardenPedestals({ x, y, w, h }: RoomBounds) {
   const seals: readonly GardenSeal[] = ['cuadrado', 'rombo', 'triángulo'];
   return seals.map((seal, index) => ({ seal, x: x + w / 2 + (index - 1) * 112, y: y + h / 2 - 24 }));
 }
+
+export function gardenDiplomaPosition({ x, y, w, h }: RoomBounds) {
+  return { x: x + w / 2, y: y + h / 2 - 169 };
+}

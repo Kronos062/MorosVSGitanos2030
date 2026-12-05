@@ -2,7 +2,10 @@ import type { InputAction, KeyBindings } from './types';
 import { CHARACTERS, type Faction } from '../content/characters';
 import { WORLD_EVENTS } from '../content/worldEvents';
 import { getRelic } from '../content/items';
-import { ACHIEVEMENTS, checkAchievements, type AchievementFlags } from './achievements';
+import { getPet } from '../content/pets';
+import { getMonument } from '../content/monuments';
+import type { AbyssProgress } from '../content/abyss';
+import { ACHIEVEMENTS, checkAchievements, checkNarrativeAchievements, type AchievementFlags } from './achievements';
 import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_ROLL_PRICE, pickGachaPet, UPGRADES, upgradeCost, type PetDraw, type PetDrawCount, type UpgradeKind } from './lobbyEconomy';
 import { LEGACY_KINDS, newRunProgress, registerRunSnapshot, type LegacyPlaytime, type RunProgress, type RunSnapshot } from './runProgress';
 
@@ -28,6 +31,8 @@ export interface SaveData {
   bestiary: Record<string, number>;
   relics: Record<string, boolean>;
   worldEvents: Record<string, WorldEventDiscovery>;
+  monuments: Record<string, boolean>;
+  abyss: AbyssProgress;
   upgrades: PermanentUpgrades;
   highScores: HighScore[];
   progress: RunProgress;
@@ -81,6 +86,8 @@ const DEFAULT_SAVE: SaveData = {
   bestiary: {},
   relics: {},
   worldEvents: {},
+  monuments: {},
+  abyss: 'unseen',
   upgrades: { permHpLevel: 0, permDamageLevel: 0 },
   highScores: [],
   progress: newRunProgress(),
@@ -208,6 +215,8 @@ function normalizeSave(input: unknown): SaveData {
     bestiary: numberRecord(parsed.bestiary),
     relics: Object.fromEntries(Object.entries(boolRecord(parsed.relics)).filter(([id]) => getRelic(id))),
     worldEvents,
+    monuments: Object.fromEntries(Object.entries(boolRecord(parsed.monuments)).filter(([id]) => getMonument(id))),
+    abyss: parsed.abyss === 'open' || parsed.abyss === 'revealed' ? parsed.abyss : 'unseen',
     upgrades: {
       permHpLevel: int(up.permHpLevel, 0, 0, 1000),
       permDamageLevel: int(up.permDamageLevel, 0, 0, 1000),
@@ -278,6 +287,38 @@ export function discoverWeapon(data: SaveData, weaponId: string): SaveData {
 export function discoverRelic(data: SaveData, relicId: string): SaveData {
   if (!getRelic(relicId) || data.relics[relicId]) return data;
   const next = { ...data, relics: { ...data.relics, [relicId]: true } };
+  writeSave(next);
+  return next;
+}
+
+export function recordMonument(data: SaveData, monumentId: string): SaveData {
+  if (!getMonument(monumentId) || data.monuments[monumentId]) return data;
+  const monuments = { ...data.monuments, [monumentId]: true };
+  const achievements = checkNarrativeAchievements(data.progress.achievements, monuments);
+  const next = { ...data, monuments, progress: { ...data.progress, achievements } };
+  writeSave(next);
+  return next;
+}
+
+export function recordAbyssPassage(data: SaveData): SaveData {
+  if (data.abyss !== 'unseen') return data;
+  const progress = { ...data.progress, achievements: { ...data.progress.achievements, abyss_open: true as const } };
+  const next: SaveData = { ...data, abyss: 'open', progress };
+  writeSave(next);
+  return next;
+}
+
+export function recordAbyssAudience(data: SaveData): SaveData {
+  if (data.abyss !== 'open') return data;
+  const progress = { ...data.progress, achievements: { ...data.progress.achievements, abyss_revealed: true as const } };
+  const next: SaveData = { ...data, abyss: 'revealed', progress };
+  writeSave(next);
+  return next;
+}
+
+export function rescuePet(data: SaveData, petId: string): SaveData {
+  if (data.pets[petId] || getPet(petId)?.source !== 'exploration') return data;
+  const next = { ...data, pets: { ...data.pets, [petId]: true } };
   writeSave(next);
   return next;
 }
@@ -391,9 +432,17 @@ export function switchFaction(data: SaveData, faction: Faction): SaveData {
     bestiary: {},
     relics: {},
     worldEvents: {},
+    monuments: data.monuments,
+    abyss: data.abyss,
     upgrades: { permHpLevel: 0, permDamageLevel: 0 },
     highScores: [],
-    progress: newRunProgress(),
+    progress: {
+      ...newRunProgress(),
+      achievements: checkNarrativeAchievements({
+        ...(data.abyss !== 'unseen' ? { abyss_open: true as const } : {}),
+        ...(data.abyss === 'revealed' ? { abyss_revealed: true as const } : {}),
+      }, data.monuments),
+    },
     volume: data.volume,
     sfxVolume: data.sfxVolume,
     bindings: { ...data.bindings },

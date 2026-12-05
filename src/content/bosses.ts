@@ -467,6 +467,16 @@ export const BOSS_DEFS: BossDef[] = [
         eyeSweep: { arc: 1.48, windup: .78, duration: .76, recovery: .94, halfWidth: 10 }, speedMult: 1.15 },
     ],
   },
+  {
+    bossId: 'secret_sunken_warden', name: 'Campanero Hundido', lore: 'Sigue tocando la campana de la cripta sumergida.',
+    phases: [
+      { hpThreshold: 1, name: 'Primera campanada', description: 'Dispara a distancia y marca una onda circular cuando te acercas.',
+        groundSlam: { radius: 117, windup: .9, recovery: 1.35 } },
+      { hpThreshold: .45, name: 'Pleamar', description: 'Amplía el alcance de las campanadas y acelera los disparos.',
+        groundSlam: { radius: 154, windup: .74, recovery: 1.15 }, attackCooldownMult: .8,
+        extraProjectile: { speed: 1.23, color: '#b8f5de' }, colorOverride: '#b8f5de', phaseInvuln: .4 },
+    ],
+  },
 ];
 
 /** Lookup boss phases by bossId. Returns empty array for unknown bosses. */

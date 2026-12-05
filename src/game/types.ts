@@ -5,6 +5,8 @@ import type { EyeSweep, EyeSweepPattern } from './eyeSweep';
 import type { EnemyEvade, EvadePattern } from './enemyEvade';
 import type { WorldEventDef } from '../content/worldEvents';
 import type { MythicPower } from '../content/mythicWeapons';
+import type { WeaponLegacyKind } from '../content/weaponLegacies';
+import type { RelicFamily } from '../content/relicFamilies';
 
 export interface Vec2 {
   x: number;
@@ -164,6 +166,11 @@ export interface RoomNode {
   archive?: boolean;
   minuteTrial?: boolean;
   quietGarden?: boolean;
+  forgeLegacy?: WeaponLegacyKind;
+  echoFamily?: RelicFamily;
+  sunkenVault?: boolean;
+  monumentId?: string;
+  trueAbyss?: boolean;
   activatedAt?: number;
 }
 
@@ -325,6 +332,7 @@ export interface PortalEntity {
 }
 
 export interface GameStats {
+  inAbyss?: boolean;
   hp: number;
   maxHp: number;
   shield: number;
@@ -504,6 +512,7 @@ export type GameScreen =
   | 'chars'
   | 'bus'
   | 'credits'
+  | 'chronicles'
   | 'faction'
   | 'armory'
   | 'bestiary'
@@ -525,5 +534,7 @@ export type GameScreen =
   | 'victory'
   | 'itempickup'
   | 'pickupchoice'
-  | 'event';
+  | 'event'
+  | 'audience'
+  | 'monument';
 
