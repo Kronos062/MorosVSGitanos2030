@@ -1,65 +1,69 @@
-import type { Monument, MonumentArt } from '../../content/monuments';
+import type { Monument } from '../../content/monuments';
 import { drawEventNpcFigure } from './eventNpcs';
-
-const MOTIFS: Record<Exclude<MonumentArt, 'lady'>, string> = {
-  throne: '..hhhhhhh... ..habbbah... ..habbbah... ..haaaaah... .hhhhabhhhh. .ha..ab..ah. .haaaabbbah. ..aabbbbba.. ..ab....ba..',
-  staff: '.....hh..... ....hhaa.... ...ha..ah... ...ha..ah... ....haah.... .....ab..... .....ab..... .....ab..... ....aab..... ....ab......',
-  statue: '....aaaa.... ...haaaab... ...habbbb... ....abbb.... ...haabb.... ..haaabbb... ..haabbbb... ...aabbb.... ...aabbb.... ..haabbbb...',
-  crown: '............ .ha..hh..ah. .hba.hb.abh. .habahbabah. ..habbbbha.. ..haaaaaha.. ..bbbbbbbb..',
-  banner: '..hhhhhhhh.. ..haaaaaah.. ..habbbbah.. ..habhbbah.. ..habbhbah.. ..habbbbah.. ..habbabah.. ..haa..aah.. ..ha....ah..',
-  fracture: '......hh.... .....haa.... ....haab.... ...haaa..... ....haab.... .....haa.... .....aah.... ....haa..... ..haa.......',
-  arch: '...hhhhhh... ..haaaaaah.. .habbbbbbah. .hab....bah. .hab....bah. .hab....bah. .hab....bah. .hab....bah. .hab....bah.',
-  flame: '......h..... .....ha..... .....aah.... ...hbaah.... ...hbaahh... ..hbaaabha.. ..haaabbah.. ...aabba.... ....aaa.....',
-  star: '......h..... .....ha..... ..h..ha..h.. ...hbabhh... ....haah.... .hhhaabbbhh. ....haah.... ...haabha... ..h..ba..h.. .....ba.....',
-  blades: '.hh......hh. .ha......ah. ..ha....ah.. ...ha..ah... .a..haah..a. ..aahhaaab.. ..ahabbaab.. .aab....baa. .ab......ba.',
-  book: '............ .hhh....hhh. .haah..haah. .haaahhaaah. .habaabaabh. .haaaabbbah. .haabaabaah. .haaaaaaaah. .bbbbbabbba.',
-  anvil: '............ hhhhhhhhhhh. .aaaaaaaabh. ..aaaaaabb.. ....aabbb... ....abbb.... ...haaaab... ..hbbbbbbb..',
-  coins: '......hhh... .....haabh.. .....haaah.. ..hhhhbbbbb. .haabhhaabh. .haaahhaaah. .bbbbbbbbbb.',
-};
+import { drawMonumentSculpture } from './monumentSculptures';
 
 const ACCENTS: Record<Monument['category'], string> = {
   crown: '#e5c183', crityal: '#8ec9c5', warriors: '#d8ad87', abyss: '#bd91ee',
   divinities: '#f0d7b6', history: '#c4b8a7', author: '#e4ca9f',
 };
 
-export function drawMonument(ctx: CanvasRenderingContext2D, monument: Monument, x: number, y: number) {
-  const accent = ACCENTS[monument.category];
-  ctx.fillStyle = '#211c26';
-  ctx.fillRect(x - 29, y + 6, 58, 12);
-  ctx.fillStyle = '#57505b';
-  ctx.fillRect(x - 25, y + 1, 50, 9);
-  ctx.fillStyle = '#7b6f78';
-  ctx.fillRect(x - 25, y + 1, 50, 2);
-  ctx.fillStyle = accent;
-  ctx.fillRect(x - 9, y + 6, 18, 2);
-  if (monument.art === 'lady') {
-    drawEventNpcFigure(ctx, 'altar_sangre', x, y + 2, 55);
-    return;
-  }
-  const colors: Record<string, string> = { h: accent, a: '#a39494', b: '#625963' };
-  const rows = MOTIFS[monument.art].split(' ');
-  rows.forEach((row, i) => {
-    for (let j = 0; j < row.length; j++) {
-      const tone = colors[row[j]];
-      if (!tone) continue;
-      ctx.fillStyle = tone;
-      ctx.fillRect(x - 18 + j * 3, y - rows.length * 3 + i * 3, 3, 3);
-    }
-  });
-}
+const WIDTH = 76;
+const HEIGHT = 72;
+const FOOT = 52;
+const WORLD_SCALE = 2;
+const bitmaps = new Map<string, { canvas: HTMLCanvasElement; portrait?: string }>();
 
-const portraits = new Map<string, string>();
-
-export function monumentPortrait(monument: Monument) {
-  const cached = portraits.get(monument.id);
+function monumentBitmap(monument: Monument) {
+  const cached = bitmaps.get(monument.id);
   if (cached) return cached;
   const canvas = document.createElement('canvas');
-  canvas.width = 64;
-  canvas.height = 76;
+  canvas.width = WIDTH;
+  canvas.height = HEIGHT;
   const ctx = canvas.getContext('2d');
   if (!ctx) return;
-  drawMonument(ctx, monument, 32, 54);
-  const url = canvas.toDataURL();
-  portraits.set(monument.id, url);
-  return url;
+  const accent = ACCENTS[monument.category];
+
+  ctx.fillStyle = '#211c26';
+  ctx.fillRect(4, FOOT + 10, 68, 7);
+  ctx.fillStyle = '#413945';
+  ctx.fillRect(7, FOOT + 7, 62, 7);
+  ctx.fillStyle = '#6e6270';
+  ctx.fillRect(12, FOOT, 52, 10);
+  ctx.fillStyle = '#4d4452';
+  ctx.fillRect(53, FOOT + 2, 11, 7);
+  ctx.fillStyle = '#9b8b8b';
+  ctx.fillRect(13, FOOT, 50, 2);
+  ctx.fillRect(8, FOOT + 8, 53, 1);
+  ctx.fillStyle = '#392e38';
+  ctx.fillRect(26, FOOT + 3, 24, 5);
+  ctx.fillStyle = accent;
+  ctx.fillRect(30, FOOT + 4, 17, 1);
+  ctx.fillStyle = '#39333d';
+  ctx.fillRect(19, FOOT + 5, 2, 3);
+  ctx.fillRect(22, FOOT + 7, 4, 1);
+  ctx.fillRect(57, FOOT + 12, 4, 1);
+
+  if (monument.art === 'lady') {
+    drawEventNpcFigure(ctx, 'altar_sangre', WIDTH / 2, FOOT, 51);
+  } else {
+    drawMonumentSculpture(ctx, monument, accent);
+  }
+  const bitmap: { canvas: HTMLCanvasElement; portrait?: string } = { canvas };
+  bitmaps.set(monument.id, bitmap);
+  return bitmap;
+}
+
+export function drawMonument(ctx: CanvasRenderingContext2D, monument: Monument, x: number, y: number) {
+  const bitmap = monumentBitmap(monument);
+  if (!bitmap) return;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(bitmap.canvas, Math.round(x - WIDTH * WORLD_SCALE / 2), Math.round(y - FOOT * WORLD_SCALE),
+    WIDTH * WORLD_SCALE, HEIGHT * WORLD_SCALE);
+  ctx.restore();
+}
+
+export function monumentPortrait(monument: Monument) {
+  const bitmap = monumentBitmap(monument);
+  if (bitmap) return bitmap.portrait ??= bitmap.canvas.toDataURL();
 }

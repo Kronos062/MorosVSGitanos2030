@@ -4281,7 +4281,7 @@ export class GameEngine {
   }
 
   private nearbyMonument(site = this.currentMonument()) {
-    if (site && Math.hypot(this.player.x - site.x, this.player.y - site.y) < 60) return site;
+    if (site && Math.hypot(this.player.x - site.x, this.player.y - site.y) < 84) return site;
   }
 
   private handleInteractables(input: InputState) {
@@ -5412,7 +5412,7 @@ export class GameEngine {
       ctx.fillText(`${interactHint}RECOGER EL TÍTULO`, diploma.x, diploma.y - 26);
     } else if (inscription) {
       ctx.fillStyle = '#e5c183';
-      ctx.fillText(`${interactHint}LEER INSCRIPCIÓN`, inscription.x, inscription.y - 63);
+      ctx.fillText(`${interactHint}LEER INSCRIPCIÓN`, inscription.x, inscription.y - 118);
     } else if (secretGate && Math.hypot(secretGate.x - p.x, secretGate.y - p.y) < 60) {
       ctx.fillStyle = '#dfb7ff';
       ctx.fillText(interactHint + secretGate.label.toUpperCase(), secretGate.x, secretGate.y - 48);
