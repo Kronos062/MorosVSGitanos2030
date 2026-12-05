@@ -738,6 +738,17 @@ canvas.game-canvas {
   max-width: 100%;
 }
 
+.minimap-inscription-legend {
+  display: flex;
+  width: fit-content;
+  align-items: center;
+  gap: 6px;
+  margin: 8px auto 0;
+  font-size: .82rem;
+}
+
+.minimap-inscription-legend svg { flex: none; }
+
 .bindings-list {
   display: flex;
   flex-direction: column;
