@@ -447,6 +447,7 @@ export class GameEngine {
   private abyssGate: SecretGate | null = null;
   private abyssVisit = false;
   private abyssRevealed = false;
+  private kronosEntrance: { x: number; y: number; start: number } | null = null;
   private lastAbyssNotableWeapon: string | null = null;
   private audienceComplete = false;
   private cleanMapStreak = 0;
@@ -1625,6 +1626,7 @@ export class GameEngine {
     this.nextOpponent = 0;
     this.pickups = [];
     this.particles = [];
+    this.kronosEntrance = null;
     this.chests = [];
     this.eventEntities = [];
     this.enemiesToSpawn = [];
@@ -2252,6 +2254,7 @@ export class GameEngine {
             this.berserkerRoomCarry = false;
           }
           this.currentRoomId = r.id;
+          this.markKronosEntrance();
           r.discovered = true;
           if (this.petRevealBonus() > 0) {
             for (const nbId of r.connections) {
@@ -4242,6 +4245,7 @@ export class GameEngine {
     this.ultimateRoom = -1;
     this.projectiles = [];
     this.currentRoomId = destination.id;
+    this.markKronosEntrance();
     this.camera = { x: p.x, y: p.y, shake: 0 };
     if (this.pet) {
       this.pet.x = p.x;
@@ -4298,6 +4302,39 @@ export class GameEngine {
     if (!room || this.audienceComplete) return;
     const throne = abyssThronePosition(room.bounds);
     if (Math.hypot(this.player.x - throne.x, this.player.y - throne.y) < 70) return throne;
+  }
+
+  private markKronosEntrance() {
+    if (this.characterId !== KRONOS_ID || this.reducedMotion.matches) return;
+    const { x, y } = this.player;
+    this.kronosEntrance = { x, y, start: this.worldTime };
+  }
+
+  private drawKronosEntrance(ctx: CanvasRenderingContext2D) {
+    const entrance = this.kronosEntrance;
+    if (!entrance || this.reducedMotion.matches) return;
+    const age = (this.worldTime - entrance.start) / .46;
+    if (age >= 1) return;
+    const step = Math.floor(age * 11);
+    const x = Math.round(entrance.x);
+    const y = Math.round(entrance.y + 9);
+    const halfWidth = 12 + step * 2;
+    ctx.save();
+    ctx.globalAlpha *= 1 - age;
+    ctx.fillStyle = '#1b1028';
+    ctx.fillRect(x - halfWidth, y - 3, halfWidth * 2, 6);
+    ctx.fillRect(x - halfWidth + 4, y - 6, halfWidth * 2 - 8, 12);
+    ctx.fillStyle = '#8946cc';
+    ctx.fillRect(x - halfWidth + 2, y + 3, halfWidth * 2 - 4, 2);
+    ctx.fillRect(x - halfWidth + 6, y - 5, halfWidth * 2 - 12, 2);
+    for (let fragment = 0; fragment < 8; fragment++) {
+      const direction = fragment % 2 === 0 ? -1 : 1;
+      const offsetX = 7 + fragment * 3 + step * 2;
+      const offsetY = 4 + (fragment % 4) * 4 + step * (fragment % 3 + 1);
+      ctx.fillStyle = fragment % 3 === 0 ? '#e5c4ff' : '#aa6bed';
+      ctx.fillRect(x + direction * offsetX, y - offsetY, 2, 3);
+    }
+    ctx.restore();
   }
 
   private nearbyGardenSite() {
@@ -5311,6 +5348,7 @@ export class GameEngine {
     }
 
     const p = this.player;
+    this.drawKronosEntrance(ctx);
     const blink = p.invuln > 0 && Math.floor(this.worldTime * 20) % 2 === 0;
     if (this.visWeaponId !== p.weaponId) {
       this.visWeaponId = p.weaponId;

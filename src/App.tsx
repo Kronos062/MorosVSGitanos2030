@@ -829,7 +829,7 @@ export default function App() {
   const eventPortrait = eventData ? eventNpcPortrait(eventData.instance.id) : undefined;
 
   return (
-    <div id="game-root">
+    <div id="game-root" data-abyss-run={inGame && selectedChar === KRONOS_ID && save.abyss === 'revealed' ? true : undefined}>
       <canvas ref={canvasRef} className="game-canvas" />
       {arrival && <div className="map-arrival" role="status" data-world-event={!!arrival.worldEvent}>
         <div>
