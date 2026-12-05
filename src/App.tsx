@@ -9,8 +9,8 @@ import { BusCasino } from './components/BusCasino';
 import { BusGacha } from './components/BusGacha';
 import { BusMuseum } from './components/BusMuseum';
 import { AbyssAudience, Chronicles, GardenNote, HispaniaHistory, InscriptionDialog } from './components/Chronicles';
-import type { Monument } from './content/monuments';
-import { ABYSS_DIALOGUE, ABYSS_REVEAL_LINE } from './content/abyss';
+import { MONUMENTS, type Monument } from './content/monuments';
+import { getAbyssAudience, type AbyssAudienceScript } from './content/abyss';
 import { hasCompleteChronicle } from './content/hispaniaHistory';
 import { ABYSS_WEAPON, KRONOS_ID } from './content/kronos';
 import { BusRecords } from './components/BusRecords';
@@ -428,7 +428,7 @@ export default function App() {
   const [inscription, setInscription] = useState<{
     monument: Monument; comment?: string; previousAchievements: AchievementFlags;
   } | null>(null);
-  const [audienceLine, setAudienceLine] = useState(0);
+  const [audience, setAudience] = useState<{ script: AbyssAudienceScript; line: number } | null>(null);
   const [gardenMessage, setGardenMessage] = useState<{ title: string; text: string } | null>(null);
   const [pauseSection, setPauseSection] = useState<PauseSection>('overview');
   const [mapOrigin, setMapOrigin] = useState<'playing' | 'paused'>('playing');
@@ -560,7 +560,14 @@ export default function App() {
         setScreen('playing');
         setArrival({ name: 'El verdadero Abismo', skills: false });
       } else if (phase === 'audience') {
-        setAudienceLine(0);
+        const { gold, progress, monuments } = economySave.current;
+        const script = getAbyssAudience({
+          ...engine.abyssAudienceContext(),
+          gold,
+          unsuccessfulRuns: progress.runs - progress.wins,
+          allMonumentsRead: MONUMENTS.every(monument => monuments[monument.id] === true),
+        });
+        setAudience({ script, line: 0 });
         setScreen('audience');
       } else {
         setBusService(null);
@@ -731,20 +738,18 @@ export default function App() {
   };
   const advanceAudience = () => {
     const engine = engineRef.current;
-    if (selectedChar === KRONOS_ID) {
-      engine?.revealAbyssSpeaker();
-      if (engine?.completeAbyssAudience()) setScreen('playing');
-      return;
-    }
-    if (audienceLine === ABYSS_DIALOGUE.length - 1) {
+    if (!audience) return;
+    const { script, line } = audience;
+    if (line === script.lines.length - 1) {
       if (engine?.completeAbyssAudience()) {
-        setSave(recordAbyssAudience);
+        if (script.kind === 'revelation') setSave(recordAbyssAudience);
+        setAudience(null);
         setScreen('playing');
       }
       return;
     }
-    if (audienceLine + 1 === ABYSS_REVEAL_LINE) engine?.revealAbyssSpeaker();
-    setAudienceLine(audienceLine + 1);
+    if (line + 1 === script.revealAt) engine?.revealAbyssSpeaker();
+    setAudience({ script, line: line + 1 });
   };
   const openBusService = (service: BusService) => {
     if (service === 'hispania-history' && !historyUnlocked) return;
@@ -1028,8 +1033,8 @@ export default function App() {
           onClose={returnToBus} />}
         {screen === 'hispania-history' && <HispaniaHistory read={save.monuments} abyss={save.abyss} onClose={returnToBus} />}
 
-        {screen === 'audience' && <AbyssAudience line={audienceLine} interactKey={save.bindings.interact} onAdvance={advanceAudience}
-          returningAsKronos={selectedChar === KRONOS_ID} />}
+        {screen === 'audience' && audience && <AbyssAudience script={audience.script} line={audience.line}
+          interactKey={save.bindings.interact} onAdvance={advanceAudience} />}
         {screen === 'garden-note' && gardenMessage && <GardenNote message={gardenMessage} onClose={() => {
           setGardenMessage(null);
           engineRef.current?.resume();

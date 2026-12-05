@@ -117,7 +117,7 @@ import { drawSunkenPortal, drawSunkenVault, drawSunkenWarden } from './sprites/s
 import { getMonument, type Monument } from '../content/monuments';
 import { distanceToMonument, monumentFootprint, monumentPosition, movePastMonument, placeMemoryMonuments } from './memoryRooms';
 import { drawMonument } from './sprites/monuments';
-import { ABYSS_ASCENSION_LEVEL, type AbyssProgress } from '../content/abyss';
+import { ABYSS_ASCENSION_LEVEL, ABYSS_WEAPON_REMARKS, type AbyssProgress } from '../content/abyss';
 import { abyssThronePosition, drawAbyssGate, drawTrueAbyss } from './sprites/trueAbyss';
 import { drawSecretDust, drawSecretThreshold, type SecretGateKind } from './sprites/secretThresholds';
 import { MYTHIC_IMPACT_CYCLES, MYTHIC_PARALYSIS_SECONDS, type MythicPower } from '../content/mythicWeapons';
@@ -447,6 +447,7 @@ export class GameEngine {
   private abyssGate: SecretGate | null = null;
   private abyssVisit = false;
   private abyssRevealed = false;
+  private lastAbyssNotableWeapon: string | null = null;
   private audienceComplete = false;
   private cleanMapStreak = 0;
   private damageAtMapStart = 0;
@@ -716,6 +717,7 @@ export class GameEngine {
     this.ascensionLevel = ascensionLevel;
     this.runSeed = runRandom.setSeed(seed ?? createRunSeed());
     this.resetRun();
+    this.abyssRevealed = abyssProgress === 'revealed';
     audio.resume();
     this.running = true;
     this.last = performance.now();
@@ -1812,6 +1814,7 @@ export class GameEngine {
 
   private resetRun() {
     this.abyssVisit = this.abyssRevealed = this.audienceComplete = false;
+    this.lastAbyssNotableWeapon = null;
     this.mythicImpacts.clear();
     this.playedSeconds = 0;
     this.legacySeconds = {};
@@ -2944,6 +2947,7 @@ export class GameEngine {
 
   private fireWeapon(p: PlayerState, dx: number, dy: number) {
     const w = getWeapon(p.weaponId);
+    if (w.mythic && ABYSS_WEAPON_REMARKS[w.baseId]) this.lastAbyssNotableWeapon = w.baseId;
     this.firedLegacy = trackFiredLegacy(this.firedLegacy, w.baseId);
     p.fireCooldown = 1 / (w.fireRate * Math.max(0.1, p.fireRateMult));
     if (this.characterId === 'rayo' && this.ultimateRoom === this.currentRoomId) {
@@ -4262,6 +4266,15 @@ export class GameEngine {
     const gate: SecretGate = { kind: 'abyss', origin: this.rooms[0] };
     this.abyssGate = gate;
     this.crossSecretGate(gate, false);
+  }
+
+  abyssAudienceContext() {
+    return {
+      asKronos: this.characterId === KRONOS_ID,
+      revealed: this.abyssRevealed,
+      lastNotableWeapon: this.lastAbyssNotableWeapon,
+      clearedOcasoFinal: !this.abyssVisit && !!this.abyssRoom(),
+    };
   }
 
   revealAbyssSpeaker() {

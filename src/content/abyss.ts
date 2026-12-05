@@ -43,3 +43,58 @@ export const ABYSS_DIALOGUE = [
 ] as const;
 
 export const FINAL_CHRONICLE = 'Todas las historias que has leído fueron escritas por mí. La próxima podría ser la tuya. — Kronos, Rey del Abismo.';
+
+export const ABYSS_WEAPON_REMARKS: Readonly<Record<string, string | undefined>> = {
+  myth_moski: 'Veo que has usado mi viejo mosquete. Cuídalo. Tiene más historia de la que imaginas.',
+  myth_frank: 'Incluso después de tantos años, esas armas siguen sorprendiéndome.',
+  myth_osker: 'Incluso después de tantos años, esas armas siguen sorprendiéndome.',
+  myth_xxalex08xx: 'Se la entregué a un guerrero extraordinario. Veo que no me equivoqué al permitir que llegara hasta tus manos.',
+  myth_culminator: 'Procura que tu final sea algo más digno que el de su anterior propietario.',
+  myth_metalcoti: 'Al menos alguien ha conseguido sacar provecho de sus pertenencias.',
+};
+
+const GOLD_REMARK_THRESHOLD = 5_000;
+const UNSUCCESSFUL_RUN_REMARK_THRESHOLD = 10;
+
+export interface AbyssAudienceScript {
+  kind: 'revelation' | 'reunion' | 'homecoming';
+  lines: readonly string[];
+  revealAt: number;
+}
+
+interface AbyssAudienceContext {
+  asKronos: boolean;
+  revealed: boolean;
+  lastNotableWeapon: string | null;
+  clearedOcasoFinal: boolean;
+  allMonumentsRead: boolean;
+  gold: number;
+  unsuccessfulRuns: number;
+}
+
+export function getAbyssAudience(context: AbyssAudienceContext): AbyssAudienceScript {
+  if (context.asKronos) {
+    return { kind: 'homecoming', lines: ['Siempre es agradable volver a casa.'], revealAt: 0 };
+  }
+  const remark = (context.lastNotableWeapon ? ABYSS_WEAPON_REMARKS[context.lastNotableWeapon] : undefined)
+    ?? (context.allMonumentsRead ? 'Has dedicado tiempo a conocer nuestra historia. Pocos se molestan en mirar más allá de sus propias batallas.' : undefined)
+    ?? (context.clearedOcasoFinal ? 'Recordaré este día. Y también recordaré tu nombre.' : undefined)
+    ?? (context.gold >= GOLD_REMARK_THRESHOLD ? 'Kyenz estaría preocupado por conservar su título.' : undefined)
+    ?? (context.unsuccessfulRuns >= UNSUCCESSFUL_RUN_REMARK_THRESHOLD
+      ? 'Te he visto caer más veces de las que puedo recordar. Y aun así, aquí estás.' : undefined);
+
+  if (context.revealed) {
+    return {
+      kind: 'reunion',
+      lines: remark ? ['¿Otra vez por aquí? Empiezo a pensar que te gusta mi compañía.', remark]
+        : ['¿Otra vez por aquí? Empiezo a pensar que te gusta mi compañía.'],
+      revealAt: 0,
+    };
+  }
+  const afterIntroduction = ABYSS_REVEAL_LINE + 1;
+  return {
+    kind: 'revelation',
+    lines: remark ? [...ABYSS_DIALOGUE.slice(0, afterIntroduction), remark, ...ABYSS_DIALOGUE.slice(afterIntroduction)] : ABYSS_DIALOGUE,
+    revealAt: ABYSS_REVEAL_LINE,
+  };
+}
