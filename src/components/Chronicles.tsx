@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { CHRONICLE_CATEGORIES, getMonument, MONUMENTS, type Monument } from '../content/monuments';
-import { ABYSS_DIALOGUE, ABYSS_REVEAL_LINE, FINAL_CHRONICLE, type AbyssProgress } from '../content/abyss';
+import { FINAL_CHRONICLE, type AbyssAudienceScript, type AbyssProgress } from '../content/abyss';
 import { hasCompleteChronicle, HISPANIA_CHAPTERS } from '../content/hispaniaHistory';
 import { eventNpcPortrait } from '../game/sprites/eventNpcs';
 import { monumentPortrait } from '../game/sprites/monuments';
@@ -99,13 +99,13 @@ function ChronicleBook({ title, summary, pages, onVisit, onClose, complete = fal
   );
 }
 
-export function AbyssAudience({ line, interactKey, onAdvance, returningAsKronos = false }: {
+export function AbyssAudience({ script, line, interactKey, onAdvance }: {
+  script: AbyssAudienceScript;
   line: number;
   interactKey: string;
   onAdvance: () => void;
-  returningAsKronos?: boolean;
 }) {
-  const revealed = returningAsKronos || line >= ABYSS_REVEAL_LINE;
+  const revealed = line >= script.revealAt;
   return (
     <dialog className="inscription-dialog abyss-audience" data-revealed={revealed} aria-labelledby="abyss-speaker"
       ref={dialog => { if (dialog && !dialog.open) dialog.showModal(); }}
@@ -117,9 +117,9 @@ export function AbyssAudience({ line, interactKey, onAdvance, returningAsKronos 
       }}>
       {revealed && <img src={eventNpcPortrait('merchant_bot')} alt="" />}
       <h2 id="abyss-speaker">{revealed ? 'KRONOS' : '???'}</h2>
-      <p aria-live="polite">{returningAsKronos ? 'Siempre es agradable volver a casa.' : ABYSS_DIALOGUE[line]}</p>
+      <p aria-live="polite">{script.lines[line]}</p>
       <button type="button" className="menu-btn" onClick={onAdvance}>
-        {returningAsKronos ? 'Cerrar' : line === ABYSS_DIALOGUE.length - 1 ? 'Despedirse' : 'Continuar'}
+        {script.kind === 'homecoming' ? 'Cerrar' : line === script.lines.length - 1 ? 'Despedirse' : 'Continuar'}
       </button>
     </dialog>
   );

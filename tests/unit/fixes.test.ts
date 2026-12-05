@@ -14,7 +14,7 @@ import { hasCompleteChronicle, HISPANIA_CHAPTERS } from '../../src/content/hispa
 import { distanceToMonument, monumentFootprint, movePastMonument, placeMemoryMonuments } from '../../src/game/memoryRooms';
 import { APPROVED_NPC_ART } from '../../src/game/sprites/approvedNpcArt';
 import { NARRATIVE_ACHIEVEMENTS } from '../../src/content/narrativeAchievements';
-import { ABYSS_DIALOGUE, ABYSS_REVEAL_LINE } from '../../src/content/abyss';
+import { ABYSS_DIALOGUE, ABYSS_REVEAL_LINE, ABYSS_WEAPON_REMARKS, getAbyssAudience } from '../../src/content/abyss';
 import { MYTHIC_MIN_MAP, MYTHIC_WEAPONS } from '../../src/content/mythicWeapons';
 import { generateWeapon, getWeapon } from '../../src/content/weapons';
 import { gardenPedestals, isGardenSequenceCorrect, toggleGardenSeal, updateCleanMapStreak, type GardenSeal } from '../../src/game/quietGarden';
@@ -49,6 +49,32 @@ import { advanceRangedAim, beginRangedAim, bossVolleyAngles, isRangedAimLocked, 
 import { SECRET_PET_ART } from '../../src/game/sprites/secretPets';
 import { blackjackPayout, blackjackResult, finishDealer, handScore, roulettePayout, shuffledDeck } from '../../src/game/casino';
 import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, PET_ROLL_PRICE, UPGRADES, upgradeCost } from '../../src/game/lobbyEconomy';
+
+{
+  const context = {
+    asKronos: false, revealed: false, lastNotableWeapon: null, clearedOcasoFinal: false,
+    allMonumentsRead: false, gold: 0, unsuccessfulRuns: 0,
+  };
+  assert.deepEqual(getAbyssAudience(context), { kind: 'revelation', lines: ABYSS_DIALOGUE, revealAt: ABYSS_REVEAL_LINE });
+  const weapon = getAbyssAudience({ ...context, lastNotableWeapon: 'myth_moski', allMonumentsRead: true, clearedOcasoFinal: true });
+  assert.equal(weapon.revealAt, ABYSS_REVEAL_LINE);
+  assert.deepEqual(weapon.lines.slice(0, weapon.revealAt + 1), ABYSS_DIALOGUE.slice(0, ABYSS_REVEAL_LINE + 1));
+  assert.equal(weapon.lines[weapon.revealAt + 1], ABYSS_WEAPON_REMARKS.myth_moski);
+  assert.deepEqual(weapon.lines.slice(weapon.revealAt + 2), ABYSS_DIALOGUE.slice(ABYSS_REVEAL_LINE + 1));
+  const reunite = (facts: Partial<Parameters<typeof getAbyssAudience>[0]> = {}) =>
+    getAbyssAudience({ ...context, revealed: true, ...facts });
+  assert.equal(reunite().kind, 'reunion');
+  assert.equal(reunite().revealAt, 0);
+  assert.equal(reunite().lines.length, 1);
+  assert.match(reunite({ allMonumentsRead: true }).lines[1], /nuestra historia/);
+  assert.match(reunite({ clearedOcasoFinal: true }).lines[1], /recordaré tu nombre/);
+  assert.equal(reunite({ gold: 4_999, unsuccessfulRuns: 9, lastNotableWeapon: 'myth_kyenz' }).lines.length, 1);
+  assert.match(reunite({ gold: 5_000 }).lines[1], /Kyenz/);
+  assert.match(reunite({ unsuccessfulRuns: 10 }).lines[1], /visto caer/);
+  assert.deepEqual(reunite({ asKronos: true, lastNotableWeapon: 'myth_moski' }), {
+    kind: 'homecoming', lines: ['Siempre es agradable volver a casa.'], revealAt: 0,
+  });
+}
 
 {
   const previous = importSaveFromJson('{"gold":45}')!;
