@@ -134,5 +134,8 @@
 }
 .monument-page p { margin: 0 0 12px; color: #392722; font-size: clamp(.85rem, 2vw, 1.02rem); line-height: 1.55; }
 .monument-page .inscription-unlocks { color: #62432d; font-size: .82rem; }
+.monument-page .inscription-comment { margin: 0 0 12px; padding: 6px 10px; border-left: 3px solid #80608d; background: #d7bec1; }
+.inscription-comment cite { color: #563667; font: 600 .85rem var(--px-font, monospace); }
+.monument-page .inscription-comment p { margin: 0; color: #432b50; }
 .monument-page .menu-btn { min-height: 36px; }
 .monument-page-paper.garden-note-paper { grid-template-columns: minmax(0, 1fr); }

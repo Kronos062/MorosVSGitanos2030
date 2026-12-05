@@ -1,5 +1,6 @@
 import { CHARACTERS, getCharacter, getCharactersByFaction, type CharacterDef } from '../content/characters';
 import { KRONOS_ID } from '../content/kronos';
+import { KRONOS_MONUMENT_NOTES } from '../content/kronosMonumentNotes';
 import { drawPetSprite } from './sprites/petSprites';
 import { drawEventNpc, EVENT_NPC_DEPARTURE_DURATION, getEventNpc } from './sprites/eventNpcs';
 import { spriteAtlas } from './sprites/spriteAtlas';
@@ -114,7 +115,7 @@ import { drawEchoDoor, drawEchoRoom } from './sprites/relicEcho';
 import { planSunkenPortal } from './sunkenPortal';
 import { drawSunkenPortal, drawSunkenVault, drawSunkenWarden } from './sprites/sunkenVault';
 import { getMonument, type Monument } from '../content/monuments';
-import { monumentPosition, placeMemoryMonuments } from './memoryRooms';
+import { distanceToMonument, monumentFootprint, monumentPosition, movePastMonument, placeMemoryMonuments } from './memoryRooms';
 import { drawMonument } from './sprites/monuments';
 import { ABYSS_ASCENSION_LEVEL, type AbyssProgress } from '../content/abyss';
 import { abyssThronePosition, drawAbyssGate, drawTrueAbyss } from './sprites/trueAbyss';
@@ -480,7 +481,7 @@ export class GameEngine {
   private onWeaponDiscoverCbs = new Set<(id: string) => void>();
   private onRelicDiscoverCbs = new Set<(id: string) => void>();
   private onPetRescueCbs = new Set<(id: string) => void>();
-  private onMonumentReadCbs = new Set<(monument: Monument) => void>();
+  private onMonumentReadCbs = new Set<(monument: Monument, comment?: string) => void>();
   private onAbyssCbs = new Set<(phase: 'available' | 'entered' | 'audience' | 'return') => void>();
   private onGardenMessageCbs = new Set<(message: { title: string; text: string }) => void>();
   private readMonuments = new Set<string>();
@@ -661,7 +662,7 @@ export class GameEngine {
     return () => this.onPetRescueCbs.delete(cb);
   }
 
-  onMonumentRead(cb: (monument: Monument) => void) {
+  onMonumentRead(cb: (monument: Monument, comment?: string) => void) {
     this.onMonumentReadCbs.add(cb);
     return () => this.onMonumentReadCbs.delete(cb);
   }
@@ -2133,6 +2134,8 @@ export class GameEngine {
         if (Math.abs(onlyX.x - p.x) > Math.abs(onlyY.y - p.y)) pos = onlyX;
         else pos = onlyY;
       }
+      const monument = this.currentMonument();
+      if (monument) pos = movePastMonument(p, pos, monumentFootprint(monument), 14);
       p.x = pos.x;
       p.y = pos.y;
       if (this.worldTime < this.dragonTrailUntil && this.worldTime >= this.nextDragonEmber) {
@@ -4352,7 +4355,7 @@ export class GameEngine {
   }
 
   private nearbyMonument(site = this.currentMonument()) {
-    if (site && Math.hypot(this.player.x - site.x, this.player.y - site.y) < 84) return site;
+    if (site && distanceToMonument(this.player, monumentFootprint(site)) < 58) return site;
   }
 
   private handleInteractables(input: InputState) {
@@ -4459,7 +4462,8 @@ export class GameEngine {
       this.readMonuments.add(inscription.monument.id);
       this.pause();
       audio.play('button');
-      for (const cb of this.onMonumentReadCbs) cb(inscription.monument);
+      const comment = this.characterId === KRONOS_ID ? KRONOS_MONUMENT_NOTES[inscription.monument.id] : undefined;
+      for (const cb of this.onMonumentReadCbs) cb(inscription.monument, comment);
       return;
     }
     const secretGate = this.visibleSecretGate();

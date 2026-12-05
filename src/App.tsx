@@ -39,6 +39,7 @@ import {
   recordMonument,
   recordAbyssPassage,
   recordAbyssAudience,
+  recordAbyssHomecoming,
   rescuePet,
   recordWorldEvent,
   recordKills,
@@ -424,7 +425,9 @@ export default function App() {
   const [itemPickup, setItemPickup] = useState<{ item: ItemPickupData; equipped: BuildItemEntry[]; resolve: (slot: EquipSlot | null) => void } | null>(null);
   const [pickupChoice, setPickupChoice] = useState<{ items: NearbyPickupEntry[]; resolve: (pickupId: number | null) => void } | null>(null);
   const [eventData, setEventData] = useState<{ instance: EventInstance; resolve: (idx: number | null) => void } | null>(null);
-  const [inscription, setInscription] = useState<{ monument: Monument; previousAchievements: AchievementFlags } | null>(null);
+  const [inscription, setInscription] = useState<{
+    monument: Monument; comment?: string; previousAchievements: AchievementFlags;
+  } | null>(null);
   const [audienceLine, setAudienceLine] = useState(0);
   const [gardenMessage, setGardenMessage] = useState<{ title: string; text: string } | null>(null);
   const [pauseSection, setPauseSection] = useState<PauseSection>('overview');
@@ -540,9 +543,9 @@ export default function App() {
       setSave(prev => rescuePet(prev, id));
       setRescuedPet(getPet(id) ?? null);
     });
-    const offMonument = engine.onMonumentRead(monument => {
+    const offMonument = engine.onMonumentRead((monument, comment) => {
       setSave(previous => recordMonument(previous, monument.id));
-      setInscription({ monument, previousAchievements: economySave.current.progress.achievements });
+      setInscription({ monument, comment, previousAchievements: economySave.current.progress.achievements });
       setScreen('monument');
     });
     const offGardenNote = engine.onGardenMessage(message => {
@@ -553,6 +556,7 @@ export default function App() {
       if (phase === 'available') {
         setSave(recordAbyssPassage);
       } else if (phase === 'entered') {
+        if (selectedCharRef.current === KRONOS_ID) setSave(recordAbyssHomecoming);
         setScreen('playing');
         setArrival({ name: 'El verdadero Abismo', skills: false });
       } else if (phase === 'audience') {
@@ -1033,6 +1037,7 @@ export default function App() {
         }} />}
 
         {screen === 'monument' && inscription && <InscriptionDialog monument={inscription.monument}
+          comment={save.abyss === 'revealed' ? inscription.comment : undefined}
           unlocked={ACHIEVEMENTS.filter(({ id }) => save.progress.achievements[id] && !inscription.previousAchievements[id]).map(entry => entry.name)}
           onClose={() => {
           setInscription(null);

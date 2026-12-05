@@ -322,6 +322,14 @@ export function recordAbyssAudience(data: SaveData): SaveData {
   return next;
 }
 
+export function recordAbyssHomecoming(data: SaveData): SaveData {
+  if (data.abyss !== 'revealed' || data.progress.achievements.abyss_homecoming) return data;
+  const progress = { ...data.progress, achievements: { ...data.progress.achievements, abyss_homecoming: true as const } };
+  const next = { ...data, progress };
+  writeSave(next);
+  return next;
+}
+
 export function rescuePet(data: SaveData, petId: string): SaveData {
   if (data.pets[petId] || getPet(petId)?.source !== 'exploration') return data;
   const next = { ...data, pets: { ...data.pets, [petId]: true } };
@@ -377,7 +385,10 @@ export function buyUpgrade(data: SaveData, kind: UpgradeKind): SaveData | null {
 export function recordRunResult(data: SaveData, entry: HighScore, snapshot: RunSnapshot): SaveData {
   const abyssRun = entry.characterId === KRONOS_ID;
   if (abyssRun && data.abyss !== 'revealed') return data;
-  const { next: progress, goldDelta } = registerRunSnapshot(data.progress, entry.date, entry.characterId, snapshot);
+  const { next: runProgress, goldDelta } = registerRunSnapshot(data.progress, entry.date, entry.characterId, snapshot);
+  const progress = abyssRun && snapshot.won
+    ? { ...runProgress, achievements: { ...runProgress.achievements, abyss_first_win: true as const } }
+    : runProgress;
   const highScores = [...(abyssRun ? data.abyssScores : data.highScores)];
   const index = highScores.findIndex(score => score.date === entry.date);
   if (index >= 0) highScores[index] = entry;
@@ -450,6 +461,8 @@ export function switchFaction(data: SaveData, faction: Faction): SaveData {
       achievements: checkNarrativeAchievements({
         ...(data.abyss !== 'unseen' ? { abyss_open: true as const } : {}),
         ...(data.abyss === 'revealed' ? { abyss_revealed: true as const } : {}),
+        ...(data.progress.achievements.abyss_first_win ? { abyss_first_win: true as const } : {}),
+        ...(data.progress.achievements.abyss_homecoming ? { abyss_homecoming: true as const } : {}),
       }, data.monuments),
     },
     volume: data.volume,
