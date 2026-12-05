@@ -155,7 +155,7 @@ function MinimapView({ data, large = false }: { data: MinimapData; large?: boole
             <rect x={x} y={y} width={w} height={h} fill={fill} stroke={isCurrent ? '#00f0ff' : 'rgba(255,255,255,0.2)'} strokeWidth={isCurrent ? 2 : 1} />
             {r.pendingInscription ? (
               <>
-                <title>Sala de la Memoria · Inscripción pendiente</title>
+                <title>{r.label} · Inscripción pendiente</title>
                 <PendingInscriptionMark x={Math.round(x + w / 2 - markSize / 2)}
                   y={Math.round(y + (h >= markSize * 2 ? 3 : (h - markSize) / 2))} size={markSize} />
               </>

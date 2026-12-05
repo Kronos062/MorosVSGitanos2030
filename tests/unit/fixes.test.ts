@@ -139,11 +139,21 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
   const rooms = [
     sampleRoom(1, 'combat', 'Calle'), sampleRoom(2, 'portal', 'Sala vacía'), sampleRoom(3, 'portal', 'Sala vacía'),
   ];
-  placeMemoryMonuments(rooms, 2, new Set(['mon-001']));
+  placeMemoryMonuments(rooms, 2, new Set(['mon-001']), new Set([1, 2, 3]));
   assert.equal(rooms[0].monumentId, undefined);
   assert.equal(rooms[1].monumentId, 'mon-002');
   assert.equal(rooms[2].monumentId, undefined);
   assert.equal(rooms[1].kind, 'portal');
+  const entrance = sampleRoom(0, 'start', 'Entrada');
+  const unreachable = sampleRoom(4, 'portal', 'Sala vacía');
+  const fallbackRooms = [entrance, unreachable];
+  placeMemoryMonuments(fallbackRooms, 2, new Set(['mon-001']), new Set([0]));
+  assert.equal(entrance.monumentId, 'mon-002');
+  assert.equal(entrance.label, 'Entrada');
+  assert.equal(unreachable.monumentId, undefined);
+  const completeEntrance = sampleRoom(0, 'start', 'Entrada');
+  placeMemoryMonuments([completeEntrance], 2, new Set(['mon-001', 'mon-002']), new Set([0]));
+  assert.equal(completeEntrance.monumentId, undefined);
   const previous = importSaveFromJson('{"gold":45}')!;
   assert.deepEqual(previous.monuments, {});
   const one = recordMonument(previous, 'mon-001');

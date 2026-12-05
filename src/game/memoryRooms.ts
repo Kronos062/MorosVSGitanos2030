@@ -4,11 +4,18 @@ import type { RoomBounds, RoomNode, Vec2 } from './types';
 const PEDESTAL_HALF_WIDTH = 68;
 const PEDESTAL_DEPTH = 34;
 
-export function placeMemoryMonuments(rooms: readonly RoomNode[], map: number, read: ReadonlySet<string>) {
+export function placeMemoryMonuments(
+  rooms: readonly RoomNode[], map: number, read: ReadonlySet<string>, reachable: ReadonlySet<number>,
+) {
   const entries = MONUMENTS.filter(monument => monument.map === map);
   const pending = entries.filter(monument => !read.has(monument.id));
   const ordered = [...pending, ...entries.filter(monument => read.has(monument.id))];
-  const empty = rooms.filter(room => room.kind === 'portal' && room.label === 'Sala vacía');
+  const empty = rooms.filter(room => room.kind === 'portal' && room.label === 'Sala vacía' && reachable.has(room.id));
+  if (!empty.length && pending.length) {
+    const entrance = rooms.find(room => room.kind === 'start');
+    if (entrance) entrance.monumentId = pending[0].id;
+    return;
+  }
   empty.slice(0, Math.ceil(empty.length / 2)).forEach((room, index) => {
     const monument = ordered[index];
     if (!monument) return;
@@ -17,8 +24,8 @@ export function placeMemoryMonuments(rooms: readonly RoomNode[], map: number, re
   });
 }
 
-export function monumentPosition({ x, y, w, h }: RoomBounds) {
-  return { x: x + w / 2, y: y + h / 2 - 92 };
+export function monumentPosition({ x, y, w, h }: RoomBounds, inEntrance = false) {
+  return inEntrance ? { x: x + w * .24, y: y + h * .26 } : { x: x + w / 2, y: y + h / 2 - 92 };
 }
 
 export function monumentFootprint({ x, y }: Vec2): RoomBounds {
