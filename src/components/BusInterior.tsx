@@ -5,16 +5,17 @@ import { drawSeatedKronos } from '../game/sprites/eventNpcs';
 import { drawChronicleAltar } from '../game/sprites/chronicleAltar';
 
 export type BusPoint = { x: number; depth: number };
-export const BUS_CHRONICLES_STOP: BusPoint = { x: .32, depth: .95 };
-export const BUS_CHRONICLES_ALTAR: BusPoint = { x: .66, depth: .95 };
-export const BUS_HISTORY_STOP: BusPoint = { x: .32, depth: .815 };
-export const BUS_HISTORY_ALTAR: BusPoint = { x: .66, depth: .815 };
+export const BUS_CHRONICLES_STOP: BusPoint = { x: -.29, depth: .95 };
+export const BUS_CHRONICLES_ALTAR: BusPoint = { x: -.46, depth: .95 };
+export const BUS_HISTORY_STOP: BusPoint = { x: -.29, depth: .815 };
+export const BUS_HISTORY_ALTAR: BusPoint = { x: -.46, depth: .815 };
 const ROWS = [.30, .52, .74];
 const WIDTH = 320;
 const HEIGHT = 180;
+const FLOOR_CENTRE = 81;
 
 function project({ x, depth }: BusPoint) {
-  return { x: 281 - depth * 247, y: 81 + x * 42 };
+  return { x: 281 - depth * 247, y: FLOOR_CENTRE + x * 42 };
 }
 
 export function busPlacement(point: BusPoint): CSSProperties {
@@ -23,7 +24,7 @@ export function busPlacement(point: BusPoint): CSSProperties {
 }
 
 export function busWalkable({ x, depth }: BusPoint, historyUnlocked = false) {
-  if (x > .51 && (Math.abs(depth - BUS_CHRONICLES_ALTAR.depth) < .053 ||
+  if (x < -.39 && (Math.abs(depth - BUS_CHRONICLES_ALTAR.depth) < .053 ||
       historyUnlocked && Math.abs(depth - BUS_HISTORY_ALTAR.depth) < .053)) return false;
   return Math.abs(x) <= .93 && depth >= .12 && depth <= .96 &&
     (Math.abs(x) <= .38 || ROWS.every(row => Math.abs(depth - row) > .064));
@@ -109,12 +110,17 @@ function paintBus(ctx: CanvasRenderingContext2D, tick: number, historyUnlocked: 
     rect('#273137', x - 2, 133, 4, 4);
     rect('#aeb5a5', x - 1 + (tick % 6 >= 3 ? 3 : 0), 132, 2, 2);
   }
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(31, 38, 253, FLOOR_CENTRE - 38);
+  ctx.clip();
   const altar = project(BUS_CHRONICLES_ALTAR);
-  drawChronicleAltar(ctx, altar.x, altar.y, tick * .03);
+  drawChronicleAltar(ctx, altar.x, altar.y + 9, tick * .03);
   if (historyUnlocked) {
     const history = project(BUS_HISTORY_ALTAR);
-    drawChronicleAltar(ctx, history.x, history.y, tick * .03 + .3, 'violet');
+    drawChronicleAltar(ctx, history.x, history.y + 9, tick * .03 + .3, 'violet');
   }
+  ctx.restore();
 }
 
 export function BusInterior({ historyUnlocked = false }: { historyUnlocked?: boolean }) {
