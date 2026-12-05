@@ -1470,6 +1470,7 @@ export class GameEngine {
     this.worldW = maxX + 80;
     this.worldH = maxY + 80;
 
+    const reachable = new Set<number>([0]);
     {
       const corridorAdj = new Map<number, number[]>();
       for (const c of this.corridors) {
@@ -1478,7 +1479,6 @@ export class GameEngine {
         corridorAdj.get(c.from)!.push(c.to);
         corridorAdj.get(c.to)!.push(c.from);
       }
-      const reachable = new Set<number>([0]);
       const stack = [0];
       while (stack.length > 0) {
         const cur = stack.pop()!;
@@ -1515,6 +1515,7 @@ export class GameEngine {
         }
       }
     }
+    return reachable;
   }
 
   private seededRandom(stream: 'map' | 'event' = 'map'): () => number {
@@ -1586,8 +1587,8 @@ export class GameEngine {
         : pickBiomeForMap(this.mapNumber, TOTAL_MAPS, this.seededRandom());
     this.rooms = [];
     this.corridors = [];
-    this.buildMapLayout();
-    if (!world) placeMemoryMonuments(this.rooms, this.mapNumber, this.readMonuments);
+    const reachable = this.buildMapLayout();
+    if (!world) placeMemoryMonuments(this.rooms, this.mapNumber, this.readMonuments, reachable);
     this.secretGate = null;
     this.minuteGate = null;
     this.forgeGate = null;
@@ -4407,7 +4408,7 @@ export class GameEngine {
     const room = this.rooms.find(node => node.id === this.currentRoomId);
     if (room?.status !== 'cleared' || !room.monumentId) return;
     const monument = getMonument(room.monumentId);
-    if (monument) return { ...monumentPosition(room.bounds), monument };
+    if (monument) return { ...monumentPosition(room.bounds, room.kind === 'start'), monument };
   }
 
   private nearbyMonument(site = this.currentMonument()) {

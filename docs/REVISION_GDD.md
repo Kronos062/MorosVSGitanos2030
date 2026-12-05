@@ -23,6 +23,6 @@ Revisión del GDD de 204 páginas frente al flujo actual del juego. Las decision
 | Encuentros exclusivos de Kronos | Lady69Dark y Wifi lo reconocen con un saludo propio. Su encuentro de comerciante se presenta como un cofre de provisiones, con las mismas compras y precios del puesto. |
 | Efectos de Kronos | La Voluntad del Abismo dispara una onda morada con forma de media luna en pixel art. Kronos deja un sello morado al abrir un cofre. El sello respeta la reducción de movimiento. |
 | Índices de los tomos | Las Crónicas agrupan en el índice las inscripciones leídas por tema y muestran su progreso sobre 22. El capítulo del Abismo tras la revelación tiene su propia entrada. El tomo morado ofrece un índice de sus diez capítulos. |
-| Mapa de inscripciones | El mapa marca las Salas de la Memoria visitadas con una inscripción pendiente. El marcador se retira al leerla. |
+| Mapa de inscripciones | El mapa marca las salas visitadas con una inscripción pendiente. El marcador se retira al leerla. Cada mapa de la ruta normal ofrece al menos una lectura pendiente si queda alguna de ese mapa. Cuando no hay una sala vacía accesible, el monumento aparece en un lateral de la entrada. |
 
 El cooperativo figura en el capítulo 10.12 como expansión futura. Los cambios recientes del vestíbulo y la partida se siguen en la sección 8 de CONTEXTO_PARA_CONTINUAR.md.
