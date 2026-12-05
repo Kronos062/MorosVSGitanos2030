@@ -5,6 +5,7 @@ import { getRelic } from '../content/items';
 import { getPet } from '../content/pets';
 import { getMonument } from '../content/monuments';
 import type { AbyssProgress } from '../content/abyss';
+import { KRONOS_ID } from '../content/kronos';
 import { ACHIEVEMENTS, checkAchievements, checkNarrativeAchievements, type AchievementFlags } from './achievements';
 import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_ROLL_PRICE, pickGachaPet, UPGRADES, upgradeCost, type PetDraw, type PetDrawCount, type UpgradeKind } from './lobbyEconomy';
 import { LEGACY_KINDS, newRunProgress, registerRunSnapshot, type LegacyPlaytime, type RunProgress, type RunSnapshot } from './runProgress';
@@ -35,6 +36,7 @@ export interface SaveData {
   abyss: AbyssProgress;
   upgrades: PermanentUpgrades;
   highScores: HighScore[];
+  abyssScores: HighScore[];
   progress: RunProgress;
   volume: number;
   bindings: KeyBindings;
@@ -90,6 +92,7 @@ const DEFAULT_SAVE: SaveData = {
   abyss: 'unseen',
   upgrades: { permHpLevel: 0, permDamageLevel: 0 },
   highScores: [],
+  abyssScores: [],
   progress: newRunProgress(),
   volume: 0.7,
   sfxVolume: 0.7,
@@ -223,7 +226,10 @@ function normalizeSave(input: unknown): SaveData {
       permArmorLevel: int(up.permArmorLevel, 0, 0, UPGRADES.armor.cap),
       permDashLevel: int(up.permDashLevel, 0, 0, UPGRADES.dash.cap),
     },
-    highScores: sanitizeHighScores(parsed.highScores),
+    highScores: sanitizeHighScores(parsed.highScores).filter(score => score.characterId !== KRONOS_ID),
+    abyssScores: parsed.abyss === 'revealed'
+      ? sanitizeHighScores(parsed.abyssScores).filter(score => score.characterId === KRONOS_ID)
+      : [],
     progress: sanitizeRunProgress(parsed.progress),
     volume,
     sfxVolume: num(parsed.sfxVolume, volume, 0, 1),
@@ -369,16 +375,18 @@ export function buyUpgrade(data: SaveData, kind: UpgradeKind): SaveData | null {
 }
 
 export function recordRunResult(data: SaveData, entry: HighScore, snapshot: RunSnapshot): SaveData {
+  const abyssRun = entry.characterId === KRONOS_ID;
+  if (abyssRun && data.abyss !== 'revealed') return data;
   const { next: progress, goldDelta } = registerRunSnapshot(data.progress, entry.date, entry.characterId, snapshot);
-  const highScores = [...data.highScores];
+  const highScores = [...(abyssRun ? data.abyssScores : data.highScores)];
   const index = highScores.findIndex(score => score.date === entry.date);
   if (index >= 0) highScores[index] = entry;
   else highScores.push(entry);
   highScores.sort((a, b) => b.score - a.score);
   const next = {
-    ...data, progress, highScores: highScores.slice(0, 10),
+    ...data, progress, [abyssRun ? 'abyssScores' : 'highScores']: highScores.slice(0, 10),
     gold: Math.min(Number.MAX_SAFE_INTEGER, data.gold + goldDelta),
-    highestAscension: snapshot.won ? Math.max(data.highestAscension, Math.min(data.activeAscension + 1, 9)) : data.highestAscension,
+    highestAscension: !abyssRun && snapshot.won ? Math.max(data.highestAscension, Math.min(data.activeAscension + 1, 9)) : data.highestAscension,
   };
   writeSave(next);
   return next;
@@ -436,6 +444,7 @@ export function switchFaction(data: SaveData, faction: Faction): SaveData {
     abyss: data.abyss,
     upgrades: { permHpLevel: 0, permDamageLevel: 0 },
     highScores: [],
+    abyssScores: [],
     progress: {
       ...newRunProgress(),
       achievements: checkNarrativeAchievements({

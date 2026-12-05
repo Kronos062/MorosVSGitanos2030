@@ -10,6 +10,7 @@
 import { runRandom } from '../game/random';
 import type { AlternateWorld } from './worldEvents';
 import { MYTHIC_COLOR, MYTHIC_WEAPONS, type MythicAbility } from './mythicWeapons';
+import { ABYSS_WEAPON } from './kronos';
 
 export type Rarity = 'common' | 'uncommon' | 'rare' | 'epic' | 'legendary';
 export type WeaponRarity = Rarity | 'mythic';
@@ -303,6 +304,7 @@ export interface GeneratedWeapon {
 /* ------------------------------------------------------------------ */
 
 export function getBaseWeapon(id: string): WeaponBase {
+  if (id === ABYSS_WEAPON.id) return ABYSS_WEAPON;
   return WEAPON_BASES.find((w) => w.id === id) ?? WEAPON_BASES[0];
 }
 

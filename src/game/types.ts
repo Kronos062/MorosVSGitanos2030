@@ -513,6 +513,7 @@ export type GameScreen =
   | 'bus'
   | 'credits'
   | 'chronicles'
+  | 'hispania-history'
   | 'faction'
   | 'armory'
   | 'bestiary'
@@ -536,5 +537,6 @@ export type GameScreen =
   | 'pickupchoice'
   | 'event'
   | 'audience'
+  | 'garden-note'
   | 'monument';
 

@@ -6,6 +6,7 @@ import { getRelicFamily, RELIC_FAMILIES } from '../content/relicFamilies';
 import { PET_DEFS, PET_RARITY_COLORS, PET_RARITY_NAMES } from '../content/pets';
 import { getWeaponLegacyKind, WEAPON_LEGACIES, type WeaponLegacyKind } from '../content/weaponLegacies';
 import { RARITY_COLORS, WEAPON_BASES } from '../content/weapons';
+import { ABYSS_WEAPON } from '../content/kronos';
 import { WORLD_EVENTS, WORLD_EVENT_GROUPS } from '../content/worldEvents';
 import { audio } from '../game/audio';
 import type { SaveData } from '../game/persistence';
@@ -49,12 +50,13 @@ const DISCOVERIES = [
 ];
 
 export function BusMuseum({ save, onArmory, onClose }: {
-  save: Pick<SaveData, 'armory' | 'bestiary' | 'relics' | 'pets' | 'worldEvents'>;
+  save: Pick<SaveData, 'armory' | 'bestiary' | 'relics' | 'pets' | 'worldEvents' | 'abyss'>;
   onArmory: () => void;
   onClose: () => void;
 }) {
   const [section, setSection] = useState<(typeof SECTIONS)[number][0]>('relics');
-  const weaponsFound = WEAPON_BASES.filter(weapon => save.armory[weapon.id]).length;
+  const armoryWeapons = save.abyss === 'revealed' ? [...WEAPON_BASES, ABYSS_WEAPON] : WEAPON_BASES;
+  const weaponsFound = armoryWeapons.filter(weapon => save.armory[weapon.id]).length;
   const secretRelics = [VOID_RELIC, ...DIMENSION_RELICS, ...CHANGED_RELICS, HOLLOW_SUN_RELIC, ...DISCOVERIES.map(entry => entry.relic)]
     .filter(relic => save.relics[relic.id]);
   const discoveries = DISCOVERIES.filter(entry => save.relics[entry.relic.id]);
@@ -73,7 +75,7 @@ export function BusMuseum({ save, onArmory, onClose }: {
               {label}
             </button>
           ))}
-          <button type="button" className="menu-btn" onClick={onArmory}>Armas · {weaponsFound}/{WEAPON_BASES.length}</button>
+          <button type="button" className="menu-btn" onClick={onArmory}>Armas · {weaponsFound}/{armoryWeapons.length}</button>
         </nav>
 
         {section === 'relics' && (

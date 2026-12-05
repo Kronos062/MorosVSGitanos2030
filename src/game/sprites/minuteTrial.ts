@@ -46,6 +46,17 @@ export function drawMinuteRoom(ctx: CanvasRenderingContext2D, { x, y, w, h }: Ro
     ctx.fillRect(x + 18, track - 9, w - 36, 3);
     ctx.fillRect(x + 18, track + 6, w - 36, 3);
   }
+  for (const px of [x + 76, x + w - 136]) {
+    ctx.fillStyle = '#1b2933';
+    ctx.fillRect(px - 4, y + 43, 66, 23);
+    ctx.fillStyle = '#947a57';
+    ctx.fillRect(px, y + 39, 58, 16);
+    ctx.fillStyle = '#c6a575';
+    ctx.fillRect(px + 2, y + 39, 54, 2);
+    ctx.fillStyle = '#4d4140';
+    ctx.fillRect(px + 5, y + 54, 4, 10);
+    ctx.fillRect(px + 48, y + 54, 4, 10);
+  }
   drawClock(ctx, x + w / 2, y + h / 2, 8, Math.PI / 3);
 }
 

@@ -5,7 +5,8 @@ import { eventNpcPortrait } from '../game/sprites/eventNpcs';
 import type { KeyBindings } from '../game/types';
 import { CharacterPortrait } from './CharacterPortrait';
 import { TouchJoystick } from './TouchJoystick';
-import { BUS_CHRONICLES_ALTAR, BUS_CHRONICLES_STOP, BusActor, BusInterior, busPlacement, busWalkable, type BusPoint } from './BusInterior';
+import { BUS_CHRONICLES_ALTAR, BUS_CHRONICLES_STOP, BUS_HISTORY_ALTAR, BUS_HISTORY_STOP,
+  BusActor, BusInterior, busPlacement, busWalkable, type BusPoint } from './BusInterior';
 import '../styles/bus.css';
 
 const SERVICES = {
@@ -18,6 +19,7 @@ const SERVICES = {
   casino: 'Casino',
   scores: 'Puntuaciones',
   chronicles: 'Crónicas de Hispania',
+  'hispania-history': 'Historia completa de Hispania',
 };
 
 export type BusService = keyof typeof SERVICES;
@@ -36,11 +38,11 @@ const DIRECTIONS = [
   { action: 'moveRight', key: 'ArrowRight', x: 1, depth: 0 },
 ] as const;
 
-function moveOnFloor(point: BusPoint, dx: number, dz: number) {
+function moveOnFloor(point: BusPoint, dx: number, dz: number, historyUnlocked: boolean) {
   const sideways = { ...point, x: point.x + dx };
-  const next = busWalkable(sideways) ? sideways : point;
+  const next = busWalkable(sideways, historyUnlocked) ? sideways : point;
   const forward = { ...next, depth: next.depth + dz };
-  return busWalkable(forward) ? forward : next;
+  return busWalkable(forward, historyUnlocked) ? forward : next;
 }
 
 type Stop = {
@@ -49,6 +51,8 @@ type Stop = {
   label: string;
   passenger?: CharacterDef;
   services?: BusService[];
+  book?: 'chronicles' | 'hispania-history';
+  prop?: BusPoint;
 };
 
 type Props = {
@@ -61,9 +65,11 @@ type Props = {
   onDifficulty: () => void;
   onCredits: () => void;
   onMenu: () => void;
+  historyUnlocked?: boolean;
 };
 
-export function BusLobby({ active, character, roster, bindings, onService, onDepart, onDifficulty, onCredits, onMenu }: Props) {
+export function BusLobby({ active, character, roster, bindings, onService, onDepart, onDifficulty, onCredits, onMenu,
+  historyUnlocked = false }: Props) {
   const positionRef = useRef<BusPoint>({ x: 0, depth: .90 });
   const [position, setPosition] = useState(positionRef.current);
   const [facing, setFacing] = useState<BusPoint>({ x: 1, depth: 0 });
@@ -74,13 +80,17 @@ export function BusLobby({ active, character, roster, bindings, onService, onDep
   const route = useRef<BusPoint[]>([]);
   const stops: Stop[] = roster.filter(member => member.id !== character.id).slice(0, STATIONS.length).map((passenger, index) => {
     const { point, services } = STATIONS[index];
-    return { id: passenger.id, point, passenger, services, label: services.map(service => SERVICES[service]).join(' y ') };
+    const position = historyUnlocked && services.includes('scores') ? { x: .56, depth: .405 } : point;
+    return { id: passenger.id, point: position, passenger, services, label: services.map(service => SERVICES[service]).join(' y ') };
   });
   stops.push(
     { id: 'door', point: { x: .78, depth: .16 }, label: 'Puerta' },
     { id: 'driver', point: { x: -.52, depth: .16 }, label: 'Conductor' },
-    { id: 'chronicles', point: BUS_CHRONICLES_STOP, label: 'Tomo de las Crónicas de Hispania' },
+    { id: 'chronicles', point: BUS_CHRONICLES_STOP, prop: BUS_CHRONICLES_ALTAR, book: 'chronicles', label: 'Tomo de las Crónicas de Hispania' },
   );
+  if (historyUnlocked) stops.push({
+    id: 'hispania-history', point: BUS_HISTORY_STOP, prop: BUS_HISTORY_ALTAR, book: 'hispania-history', label: 'Altar de la historia completa',
+  });
   const nearest = stops.filter(({ id }) => !approaching || id === approaching)
     .map(stop => ({ stop, distance: Math.hypot((stop.point.x - position.x) * .58, stop.point.depth - position.depth) }))
     .filter(({ distance }) => distance <= .082).sort((a, b) => a.distance - b.distance)[0]?.stop;
@@ -120,7 +130,7 @@ export function BusLobby({ active, character, roster, bindings, onService, onDep
       const current = positionRef.current;
       if (dx || dz) {
         const step = distance / Math.max(1, Math.hypot(dx, dz));
-        place(moveOnFloor(current, dz * step * 2.5, -dx * step));
+        place(moveOnFloor(current, dz * step * 2.5, -dx * step, historyUnlocked));
       } else if (route.current.length) {
         const [target] = route.current;
         const x = target.x - current.x;
@@ -131,7 +141,7 @@ export function BusLobby({ active, character, roster, bindings, onService, onDep
           route.current.shift();
           if (!route.current.length) setApproaching(null);
         } else {
-          place(moveOnFloor(current, x * distance / length, depth * distance / length));
+          place(moveOnFloor(current, x * distance / length, depth * distance / length, historyUnlocked));
         }
       }
       frame = requestAnimationFrame(walk);
@@ -147,14 +157,14 @@ export function BusLobby({ active, character, roster, bindings, onService, onDep
       window.removeEventListener('blur', onBlur);
       clear();
     };
-  }, [active, talking, bindings]);
+  }, [active, talking, bindings, historyUnlocked]);
 
   const interact = () => {
     if (!nearest) return;
     route.current = [];
     setApproaching(null);
     if (nearest.id === 'door') onDepart();
-    else if (nearest.id === 'chronicles') onService('chronicles');
+    else if (nearest.book) onService(nearest.book);
     else setTalking(nearest);
   };
 
@@ -191,10 +201,11 @@ export function BusLobby({ active, character, roster, bindings, onService, onDep
       </header>
       <div className="bus-interior">
         <div className="bus-stage">
-        {active && <BusInterior />}
+        {active && <BusInterior historyUnlocked={historyUnlocked} />}
         {stops.map(stop => (
-          <button type="button" key={stop.id} className={`bus-stop bus-stop-${stop.passenger ? 'passenger' : stop.id}`}
-            data-nearby={nearest === stop} style={{ ...busPlacement(stop.id === 'chronicles' ? BUS_CHRONICLES_ALTAR : stop.point), zIndex: 105 }}
+          <button type="button" key={stop.id} className={`bus-stop bus-stop-${stop.passenger ? 'passenger' : stop.book ? 'chronicles' : stop.id}`}
+            data-nearby={nearest === stop} data-history={stop.book === 'hispania-history'}
+            style={{ ...busPlacement(stop.prop ?? stop.point), zIndex: 105 }}
             aria-label={stop.passenger ? `${stop.passenger.name}, ${stop.label}` : stop.label}
             onClick={() => chooseStop(stop)}>
             {active && stop.passenger && <BusActor id={stop.passenger.id} point={stop.point} face={{ x: 0, depth: 1 }} />}
@@ -208,7 +219,10 @@ export function BusLobby({ active, character, roster, bindings, onService, onDep
       <footer className="bus-controls">
         <p>Flechas o teclas configuradas para moverte.</p>
         <button type="button" className="bus-interact" disabled={!nearest} onClick={interact}>
-          {nearest?.id === 'door' ? 'Bajar y jugar' : nearest?.id === 'chronicles' ? 'Leer el tomo' : nearest ? 'Hablar' : 'Interactuar'}
+          {nearest?.id === 'door' ? 'Bajar y jugar'
+            : nearest?.book === 'hispania-history' ? 'Leer la historia'
+            : nearest?.book === 'chronicles' ? 'Leer el tomo'
+            : nearest ? 'Hablar' : 'Interactuar'}
           <kbd>{codeLabel(bindings.interact)}</kbd>
         </button>
       </footer>

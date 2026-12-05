@@ -1,4 +1,5 @@
-import { getCharacter, getCharactersByFaction, type CharacterDef } from '../content/characters';
+import { CHARACTERS, getCharacter, getCharactersByFaction, type CharacterDef } from '../content/characters';
+import { KRONOS_ID } from '../content/kronos';
 import { drawPetSprite } from './sprites/petSprites';
 import { drawEventNpc, EVENT_NPC_DEPARTURE_DURATION, getEventNpc } from './sprites/eventNpcs';
 import { spriteAtlas } from './sprites/spriteAtlas';
@@ -104,7 +105,9 @@ import { drawDimensionActor, drawDimensionCache, drawDimensionTerrain } from './
 import { drawChangedActor, drawChangedTerrain, drawLighthouseDoor } from './sprites/changedWorld';
 import { drawArchiveRoom, drawArchiveSeam } from './sprites/hiddenArchive';
 import { drawMinutePortal, drawMinuteRoom, drawMinuteWarden } from './sprites/minuteTrial';
-import { advanceGardenSeal, gardenDiplomaPosition, gardenPedestals, GARDEN_MIN_CLEAN_MAPS, GARDEN_ORDER, updateCleanMapStreak } from './quietGarden';
+import { gardenCluePositions, gardenConsolePosition, gardenDiplomaPosition, gardenGuidePosition, gardenPedestals,
+  GARDEN_CLUES, GARDEN_GUIDE, GARDEN_MIN_CLEAN_MAPS, isGardenSequenceCorrect, toggleGardenSeal,
+  updateCleanMapStreak, type GardenSeal } from './quietGarden';
 import { drawGardenDoor, drawGardenDiplomaCase, drawQuietGarden } from './sprites/quietGarden';
 import { drawForgeDoor, drawForgeRoom } from './sprites/legacyForge';
 import { drawEchoDoor, drawEchoRoom } from './sprites/relicEcho';
@@ -115,6 +118,7 @@ import { monumentPosition, placeMemoryMonuments } from './memoryRooms';
 import { drawMonument } from './sprites/monuments';
 import { ABYSS_ASCENSION_LEVEL, type AbyssProgress } from '../content/abyss';
 import { abyssThronePosition, drawAbyssGate, drawTrueAbyss } from './sprites/trueAbyss';
+import { drawSecretDust, drawSecretThreshold, type SecretGateKind } from './sprites/secretThresholds';
 import { MYTHIC_IMPACT_CYCLES, MYTHIC_PARALYSIS_SECONDS, type MythicPower } from '../content/mythicWeapons';
 import { drawMythicShot, drawMythicParalysis } from './sprites/mythicShots';
 
@@ -135,7 +139,8 @@ const ARCHIVE_CHEST_THRESHOLD = 8;
 const ARCHIVE_GOLD = 45;
 const MINUTE_TRIAL_SECONDS = 30;
 const MINUTE_TRIAL_MIN_MAP = 4;
-type SecretGate = { kind: 'void' | 'lighthouse' | 'archive' | 'minute' | 'garden' | 'forge' | 'echo' | 'sunken' | 'abyss'; origin: RoomNode; chamber?: RoomNode };
+type SecretGate = { kind: SecretGateKind; origin: RoomNode; chamber?: RoomNode; revealedAt?: number };
+const SECRET_QUAKE_SECONDS = .52;
 const SECRET_GATE_LABELS: Record<SecretGate['kind'], readonly [string, string]> = {
   void: ['Entrar en la fisura', 'Volver a la calle'],
   lighthouse: ['Abrir la puerta del faro', 'Volver al faro'],
@@ -340,6 +345,7 @@ export class GameEngine {
       case 'benghazi': for (const e of this.enemies) if (!e.dead && Math.hypot(e.x-p.x,e.y-p.y)<=220) this.stunUntil.set(e.id,this.worldTime+5 * durationMult); break;
       case 'ziryab': p.hp = Math.min(p.maxHp,p.hp+p.maxHp*0.25); break;
       case 'alhambra': for (const e of this.enemies) if (!e.dead && !(e.phaseInvuln && e.phaseInvuln>0) && Math.hypot(e.x-p.x,e.y-p.y)<=180) { e.hp *= 0.5; e.hitFlash=0.15; } break;
+      case KRONOS_ID: this.explodeAt(p.x, p.y, 145, 105 * this.attackDamageMult(), '#b67aff', true); break;
     }
     this.burst(p.x, p.y, extended ? BERSERKER_COLOR : p.color, 24);
     this.markHunterTargets(durationMult);
@@ -443,8 +449,12 @@ export class GameEngine {
   private audienceComplete = false;
   private cleanMapStreak = 0;
   private damageAtMapStart = 0;
-  private gardenProgress = 0;
+  private gardenSequence: GardenSeal[] = [];
+  private gardenReadClues = new Set<number>();
+  private gardenFailedUntil = 0;
   private gardenCompleted = false;
+  private secretQuakeUntil = 0;
+  private readonly reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
   private minuteVisited = false;
   private archiveVisited = false;
   private chestsOpenedThisRun = 0;
@@ -472,6 +482,7 @@ export class GameEngine {
   private onPetRescueCbs = new Set<(id: string) => void>();
   private onMonumentReadCbs = new Set<(monument: Monument) => void>();
   private onAbyssCbs = new Set<(phase: 'available' | 'entered' | 'audience' | 'return') => void>();
+  private onGardenMessageCbs = new Set<(message: { title: string; text: string }) => void>();
   private readMonuments = new Set<string>();
   private onKillCbs = new Set<(id: string, characterId: string) => void>();
   private upgrades: PermanentUpgrades = { permHpLevel: 0, permDamageLevel: 0 };
@@ -659,6 +670,11 @@ export class GameEngine {
     this.onAbyssCbs.add(cb);
     return () => this.onAbyssCbs.delete(cb);
   }
+
+  onGardenMessage(cb: (message: { title: string; text: string }) => void) {
+    this.onGardenMessageCbs.add(cb);
+    return () => this.onGardenMessageCbs.delete(cb);
+  }
   onKillRecord(cb: (id: string, characterId: string) => void) {
     this.onKillCbs.add(cb);
     return () => this.onKillCbs.delete(cb);
@@ -686,8 +702,9 @@ export class GameEngine {
     assistMode = false,
     ownedPetIds: readonly string[] = [],
     readMonuments: readonly string[] = [],
+    abyssProgress: AbyssProgress = 'unseen',
   ) {
-    this.characterId = characterId;
+    this.characterId = characterId === KRONOS_ID && abyssProgress !== 'revealed' ? CHARACTERS[0].id : characterId;
     this.upgrades = upgrades;
     this.assistMode = assistMode;
     if (bindings) this.bindings = { ...bindings };
@@ -764,7 +781,7 @@ export class GameEngine {
     const cleared = this.rooms.filter((r) => r.status === 'cleared').length;
     const cp = this.closestPickup;
     const secretPortal = this.visibleSecretGate();
-    const gardenSeal = this.nearbyGardenSeal();
+    const gardenSite = this.nearbyGardenSite();
     const worldPres = this.worldPresentation();
     return {
       hp: this.player.hp,
@@ -808,7 +825,7 @@ export class GameEngine {
       chestPrompt: this.nearestChest && this.closestChestWins
         ? { name: this.nearestChest.name, color: this.nearestChest.color }
         : null,
-      portalPrompt: gardenSeal ? { kind: `Activar ${gardenSeal.seal}` }
+      portalPrompt: gardenSite ? { kind: gardenSite.label }
         : this.nearbyGardenDiploma() ? { kind: 'Recoger el título' }
         : this.nearbyMonument() ? { kind: 'Leer inscripción' }
         : this.nearbyAbyssThrone() ? { kind: 'Hablar' }
@@ -1574,7 +1591,10 @@ export class GameEngine {
     this.abyssGate = null;
     this.gardenGate = !world && !this.gardenCompleted && this.cleanMapStreak >= GARDEN_MIN_CLEAN_MAPS
       ? { kind: 'garden', origin: this.rooms[0] } : null;
-    this.gardenProgress = 0;
+    this.gardenSequence = [];
+    this.gardenReadClues.clear();
+    this.gardenFailedUntil = 0;
+    this.secretQuakeUntil = 0;
     this.damageAtMapStart = this.damageTakenTotal;
     if (world === 'world_changed' && this.mapNumber === TOTAL_MAPS) {
       const origin = this.rooms.find(room => room.kind === 'boss');
@@ -1596,7 +1616,7 @@ export class GameEngine {
 
     this.projectiles = [];
     this.enemies = [];
-    this.opposingRoster = getCharactersByFaction(
+    this.opposingRoster = this.characterId === KRONOS_ID ? CHARACTERS : getCharactersByFaction(
       getCharacter(this.characterId).faction === 'bando_moros' ? 'bando_gitanos' : 'bando_moros',
     );
     this.nextOpponent = 0;
@@ -2047,6 +2067,7 @@ export class GameEngine {
     this.updatePet(dt);
     this.updateCamera(dt);
     this.handleCombat();
+    this.revealNearbySecretGates();
     this.handleInteractables(input);
     this.consumeEdges();
     if (this.comboTimer > 0) {
@@ -4116,6 +4137,15 @@ export class GameEngine {
     return [this.secretGate, this.minuteGate, this.gardenGate, this.forgeGate, this.echoGate, this.sunkenGate, this.abyssGate].filter(gate => !!gate);
   }
 
+  private revealNearbySecretGates() {
+    const unveiled = this.secretGates().filter(gate => gate.revealedAt === undefined &&
+      gate.origin.id === this.currentRoomId && gate.origin.status === 'cleared');
+    if (!unveiled.length) return;
+    unveiled.forEach(gate => { gate.revealedAt = this.worldTime; });
+    this.secretQuakeUntil = this.worldTime + SECRET_QUAKE_SECONDS;
+    audio.play('secret_reveal');
+  }
+
   private secretGatePosition({ x, y, w, h }: RoomBounds, kind: SecretGate['kind'], returning: boolean) {
     if (kind === 'archive' && !returning) return { x: x + w - 42, y: y + Math.floor(h * .29) };
     if ((kind === 'sunken' || kind === 'abyss') && !returning) return { x: x + Math.floor(w / 2), y: y + Math.floor(h * .25) };
@@ -4254,12 +4284,53 @@ export class GameEngine {
     if (Math.hypot(this.player.x - throne.x, this.player.y - throne.y) < 70) return throne;
   }
 
-  private nearbyGardenSeal() {
+  private nearbyGardenSite() {
     const chamber = this.gardenGate?.chamber;
     if (!chamber || chamber.id !== this.currentRoomId || this.gardenCompleted) return undefined;
-    return gardenPedestals(chamber.bounds).find(seal =>
-      Math.hypot(this.player.x - seal.x, this.player.y - seal.y) < 44,
-    );
+    const close = ({ x, y }: { x: number; y: number }) => Math.hypot(this.player.x - x, this.player.y - y) < 41;
+    const clue = gardenCluePositions(chamber.bounds).find(close);
+    if (clue) return { ...clue, kind: 'clue' as const, label: `Leer placa ${clue.index + 1}` };
+    const guide = gardenGuidePosition(chamber.bounds);
+    if (this.gardenReadClues.size && close(guide)) return { ...guide, label: 'Hablar con ???', kind: 'guide' as const };
+    const desk = gardenConsolePosition(chamber.bounds);
+    if (close(desk)) {
+      return { ...desk, kind: 'desk' as const, label: `Comprobar sellos (${this.gardenSequence.length}/5)` };
+    }
+    const seal = gardenPedestals(chamber.bounds).find(close);
+    if (seal) {
+      const active = this.gardenSequence.includes(seal.seal);
+      return { ...seal, kind: 'seal' as const, label: `${active ? 'Quitar' : 'Encender'} ${seal.seal}` };
+    }
+  }
+
+  private showGardenMessage(message: { title: string; text: string }) {
+    if (!this.onGardenMessageCbs.size) return;
+    this.pause();
+    for (const cb of this.onGardenMessageCbs) cb(message);
+  }
+
+  private checkGardenDesk(x: number, y: number) {
+    if (this.gardenReadClues.size < GARDEN_CLUES.length) {
+      this.showGardenMessage({ title: 'Atril de los sellos',
+        text: `Has leído ${this.gardenReadClues.size} de las cuatro placas. Encuentra las demás para poder comprobar la secuencia.` });
+      return;
+    }
+    if (this.gardenSequence.length < 5) {
+      this.showGardenMessage({ title: 'Atril de los sellos', text: 'Enciende los cinco sellos en el orden que indican las placas y vuelve al atril.' });
+      return;
+    }
+    if (!isGardenSequenceCorrect(this.gardenSequence)) {
+      this.gardenSequence = [];
+      this.gardenFailedUntil = this.worldTime + .8;
+      audio.play('hit');
+      this.showGardenMessage({ title: 'El atril rechaza la secuencia',
+        text: 'Los cinco sellos se han apagado. Vuelve a leer las placas si necesitas repasar las pistas.' });
+      return;
+    }
+    this.gardenCompleted = true;
+    this.burst(x, y, GARDEN_RELIC.color, 16);
+    audio.play('levelup');
+    this.spawnPickup(this.player.x, this.player.y, 'relic', GARDEN_RELIC.color, 0, undefined, GARDEN_RELIC.id);
   }
 
   private gardenDiplomaCase() {
@@ -4358,14 +4429,20 @@ export class GameEngine {
     if (!input.interact) return;
 
     // 4) Una única acción por pulsación de [E]
-    const seal = this.nearbyGardenSeal();
-    if (seal) {
-      this.gardenProgress = advanceGardenSeal(this.gardenProgress, seal.seal);
-      this.burst(seal.x, seal.y, this.gardenProgress ? GARDEN_RELIC.color : '#d49bad', 9);
-      audio.play(this.gardenProgress ? 'pickup' : 'hit');
-      if (this.gardenProgress === GARDEN_ORDER.length) {
-        this.gardenCompleted = true;
-        this.spawnPickup(p.x, p.y, 'relic', GARDEN_RELIC.color, 0, undefined, GARDEN_RELIC.id);
+    const gardenSite = this.nearbyGardenSite();
+    if (gardenSite) {
+      if (gardenSite.kind === 'clue') {
+        this.gardenReadClues.add(gardenSite.index);
+        audio.play('button');
+        this.showGardenMessage(gardenSite);
+      } else if (gardenSite.kind === 'guide') {
+        this.showGardenMessage(GARDEN_GUIDE);
+      } else if (gardenSite.kind === 'desk') {
+        this.checkGardenDesk(gardenSite.x, gardenSite.y);
+      } else {
+        this.gardenSequence = toggleGardenSeal(this.gardenSequence, gardenSite.seal);
+        this.burst(gardenSite.x, gardenSite.y, GARDEN_RELIC.color, 6);
+        audio.play('button');
       }
       return;
     }
@@ -4988,8 +5065,9 @@ export class GameEngine {
     const shakeY = this.camera.shake > 0
       ? (runRandom.next('visual') - 0.5) * this.camera.shake * 14
       : 0;
-    const camX = this.camera.x - w / 2 + shakeX;
-    const camY = this.camera.y - h / 2 + shakeY;
+    const quake = this.reducedMotion.matches ? 0 : Math.max(0, this.secretQuakeUntil - this.worldTime) / SECRET_QUAKE_SECONDS;
+    const camX = this.camera.x - w / 2 + shakeX + Math.sin(this.worldTime * 94) * quake * 8;
+    const camY = this.camera.y - h / 2 + shakeY + Math.cos(this.worldTime * 75) * quake * 5;
 
     ctx.fillStyle = '#07090e';
     ctx.fillRect(0, 0, w, h);
@@ -5376,7 +5454,8 @@ export class GameEngine {
     }
 
     const gates = this.visibleSecretGates();
-    for (const { kind, x, y, returning } of gates) {
+    for (const { kind, x, y, returning, gate } of gates) {
+      drawSecretThreshold(ctx, kind, x, y);
       if (kind === 'lighthouse') drawLighthouseDoor(ctx, x, y, this.worldTime);
       else if (kind === 'minute') drawMinutePortal(ctx, x, y, this.worldTime);
       else if (kind === 'garden') drawGardenDoor(ctx, x, y);
@@ -5386,6 +5465,9 @@ export class GameEngine {
       else if (kind === 'sunken') drawSunkenPortal(ctx, x, y, this.worldTime);
       else if (kind === 'abyss') drawAbyssGate(ctx, x, y, this.worldTime);
       else drawVoidPortal(ctx, x, y, this.worldTime);
+      if (!returning && gate.revealedAt !== undefined && !this.reducedMotion.matches) {
+        drawSecretDust(ctx, kind, x, y, this.worldTime - gate.revealedAt);
+      }
     }
     const secretGate = this.visibleSecretGate(gates);
     const displayCase = this.gardenDiplomaCase();
@@ -5397,16 +5479,16 @@ export class GameEngine {
     ctx.font = 'bold 12px monospace';
     ctx.textAlign = 'center';
     const interactHint = this.touchLayout.matches ? '' : `[${codeLabel(this.bindings.interact)}] `;
-    const seal = this.nearbyGardenSeal();
+    const gardenSite = this.nearbyGardenSite();
     const diploma = this.nearbyGardenDiploma(displayCase);
     const inscription = this.nearbyMonument(site);
     const throne = this.nearbyAbyssThrone();
     if (throne) {
       ctx.fillStyle = '#d6a5ff';
       ctx.fillText(`${interactHint}HABLAR`, throne.x, throne.y - 77);
-    } else if (seal) {
+    } else if (gardenSite) {
       ctx.fillStyle = GARDEN_RELIC.color;
-      ctx.fillText(`${interactHint}ACTIVAR ${seal.seal.toUpperCase()}`, seal.x, seal.y - 27);
+      ctx.fillText(interactHint + gardenSite.label.toUpperCase(), gardenSite.x, gardenSite.y - 35);
     } else if (diploma) {
       ctx.fillStyle = '#f4c989';
       ctx.fillText(`${interactHint}RECOGER EL TÍTULO`, diploma.x, diploma.y - 26);
@@ -5552,7 +5634,7 @@ export class GameEngine {
         if (r.sunkenVault) drawSunkenVault(ctx, b, this.worldTime);
         else if (r.echoFamily) drawEchoRoom(ctx, b, r.echoFamily);
         else if (r.forgeLegacy) drawForgeRoom(ctx, b, r.forgeLegacy);
-        else if (r.quietGarden) drawQuietGarden(ctx, b, this.gardenProgress);
+        else if (r.quietGarden) this.drawGardenPuzzle(ctx, b);
         else if (r.minuteTrial) drawMinuteRoom(ctx, b);
         else drawArchiveRoom(ctx, b);
         continue;
@@ -5602,10 +5684,15 @@ export class GameEngine {
     }
   }
 
+  private drawGardenPuzzle(ctx: CanvasRenderingContext2D, bounds: RoomBounds) {
+    drawQuietGarden(ctx, bounds, this.gardenSequence, this.gardenReadClues, this.gardenCompleted,
+      this.gardenFailedUntil > this.worldTime, this.reducedMotion.matches ? 0 : this.worldTime);
+  }
+
   private drawWorld(ctx: CanvasRenderingContext2D) {
     const abyss = this.abyssRoom();
     if (abyss) {
-      drawTrueAbyss(ctx, abyss.bounds, this.worldTime, this.abyssRevealed);
+      drawTrueAbyss(ctx, abyss.bounds, this.worldTime, this.abyssRevealed, this.characterId === KRONOS_ID);
       return;
     }
     const world = this.alternateWorld();
@@ -5697,7 +5784,7 @@ export class GameEngine {
       if (lit && room.sunkenVault) drawSunkenVault(ctx, b, this.worldTime);
       else if (lit && room.echoFamily) drawEchoRoom(ctx, b, room.echoFamily);
       else if (lit && room.forgeLegacy) drawForgeRoom(ctx, b, room.forgeLegacy);
-      else if (lit && room.quietGarden) drawQuietGarden(ctx, b, this.gardenProgress);
+      else if (lit && room.quietGarden) this.drawGardenPuzzle(ctx, b);
       else if (lit && room.minuteTrial) drawMinuteRoom(ctx, b);
       else if (lit && room.archive) drawArchiveRoom(ctx, b);
       else if (lit && room.voidVariant) drawCorruptedRoom(ctx, room);

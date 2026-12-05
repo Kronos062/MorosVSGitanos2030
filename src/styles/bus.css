@@ -176,6 +176,7 @@
 .bus-stop-chronicles:hover,
 .bus-stop-chronicles:focus-visible,
 .bus-stop-chronicles[data-nearby="true"] { border-color: #e4c992; }
+.bus-stop-chronicles[data-history="true"]:is(:hover, :focus-visible, [data-nearby="true"]) { border-color: #c898ec; }
 .bus-stop .bus-actor {
   position: absolute;
   left: 50%;

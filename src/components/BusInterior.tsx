@@ -7,6 +7,8 @@ import { drawChronicleAltar } from '../game/sprites/chronicleAltar';
 export type BusPoint = { x: number; depth: number };
 export const BUS_CHRONICLES_STOP: BusPoint = { x: .32, depth: .95 };
 export const BUS_CHRONICLES_ALTAR: BusPoint = { x: .66, depth: .95 };
+export const BUS_HISTORY_STOP: BusPoint = { x: .32, depth: .815 };
+export const BUS_HISTORY_ALTAR: BusPoint = { x: .66, depth: .815 };
 const ROWS = [.30, .52, .74];
 const WIDTH = 320;
 const HEIGHT = 180;
@@ -20,13 +22,14 @@ export function busPlacement(point: BusPoint): CSSProperties {
   return { left: `${pixel.x / WIDTH * 100}%`, top: `${pixel.y / HEIGHT * 100}%` };
 }
 
-export function busWalkable({ x, depth }: BusPoint) {
-  if (x > .51 && Math.abs(depth - BUS_CHRONICLES_ALTAR.depth) < .053) return false;
+export function busWalkable({ x, depth }: BusPoint, historyUnlocked = false) {
+  if (x > .51 && (Math.abs(depth - BUS_CHRONICLES_ALTAR.depth) < .053 ||
+      historyUnlocked && Math.abs(depth - BUS_HISTORY_ALTAR.depth) < .053)) return false;
   return Math.abs(x) <= .93 && depth >= .12 && depth <= .96 &&
     (Math.abs(x) <= .38 || ROWS.every(row => Math.abs(depth - row) > .064));
 }
 
-function paintBus(ctx: CanvasRenderingContext2D, tick: number) {
+function paintBus(ctx: CanvasRenderingContext2D, tick: number, historyUnlocked: boolean) {
   const rect = (color: string, x: number, y: number, width: number, height: number) => {
     ctx.fillStyle = color;
     ctx.fillRect(Math.round(x), Math.round(y), width, height);
@@ -108,21 +111,25 @@ function paintBus(ctx: CanvasRenderingContext2D, tick: number) {
   }
   const altar = project(BUS_CHRONICLES_ALTAR);
   drawChronicleAltar(ctx, altar.x, altar.y, tick * .03);
+  if (historyUnlocked) {
+    const history = project(BUS_HISTORY_ALTAR);
+    drawChronicleAltar(ctx, history.x, history.y, tick * .03 + .3, 'violet');
+  }
 }
 
-export function BusInterior() {
+export function BusInterior({ historyUnlocked = false }: { historyUnlocked?: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   useEffect(() => {
     const ctx = canvasRef.current?.getContext('2d');
     if (!ctx) return;
-    paintBus(ctx, 0);
+    paintBus(ctx, 0, historyUnlocked);
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let tick = 0;
     const timer = window.setInterval(() => {
-      if (!motion.matches) paintBus(ctx, tick += 1.5);
+      if (!motion.matches) paintBus(ctx, tick += 1.5, historyUnlocked);
     }, 45);
     return () => window.clearInterval(timer);
-  }, []);
+  }, [historyUnlocked]);
 
   return <canvas className="bus-architecture" ref={canvasRef} width={WIDTH} height={HEIGHT} aria-hidden="true" />;
 }

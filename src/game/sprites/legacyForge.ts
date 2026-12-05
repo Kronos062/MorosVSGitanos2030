@@ -22,6 +22,14 @@ export function drawForgeDoor(ctx: CanvasRenderingContext2D, x: number, y: numbe
   }
   ctx.fillStyle = '#a27a62';
   ctx.fillRect(x - 35, y + 15, 70, 5);
+  for (const side of [-1, 1]) {
+    ctx.fillStyle = '#3a2729';
+    ctx.fillRect(x + side * 37 - 4, y - 10, 8, 24);
+    ctx.fillStyle = '#e07945';
+    ctx.fillRect(x + side * 37 - 2, y - 5, 4, 17);
+    ctx.fillStyle = '#ffc67c';
+    ctx.fillRect(x + side * 37 - 1, y - 3, 2, 10);
+  }
 }
 
 export function drawForgeRoom(ctx: CanvasRenderingContext2D, bounds: RoomBounds, legacy: WeaponLegacyKind) {

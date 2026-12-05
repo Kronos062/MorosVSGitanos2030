@@ -31,6 +31,18 @@ export function drawArchiveRoom(ctx: CanvasRenderingContext2D, { x, y, w, h }: R
     }
   }
   const cx = x + w / 2, cy = y + h / 2;
+  for (const [px, py] of [[cx - 117, cy - 39], [cx + 91, cy + 40], [cx + 98, cy - 59], [cx - 117, cy + 88]]) {
+    ctx.fillStyle = '#1c1824';
+    ctx.fillRect(px - 5, py + 4, 36, 16);
+    ctx.fillStyle = '#815850';
+    ctx.fillRect(px - 3, py + 6, 31, 10);
+    ctx.fillStyle = '#bb916a';
+    ctx.fillRect(px - 2, py + 6, 29, 2);
+    ctx.fillStyle = '#624456';
+    ctx.fillRect(px + 1, py + 1, 25, 7);
+    ctx.fillStyle = '#c9b190';
+    ctx.fillRect(px + 3, py + 2, 20, 2);
+  }
   ctx.fillStyle = '#513345';
   ctx.fillRect(cx - 54, cy - 68, 108, 136);
   ctx.fillStyle = '#99715f';
@@ -56,4 +68,17 @@ export function drawArchiveSeam(ctx: CanvasRenderingContext2D, x: number, y: num
   ctx.fillStyle = open ? '#f5cb91' : '#ac886f';
   ctx.fillRect(left + 10, top + 19, 7, 3);
   ctx.fillRect(left + 12, top + 17, 3, 7);
+  if (!open) {
+    ctx.fillStyle = '#b48966';
+    for (const offset of [-8, 24]) {
+      ctx.fillRect(left + offset, top + 3, 9, 3);
+      ctx.fillRect(left + offset, top + 22, 9, 3);
+      ctx.fillRect(left + offset, top + 42, 9, 3);
+    }
+    for (let book = 0; book < 4; book++) {
+      ctx.fillStyle = book % 2 ? '#886373' : '#997857';
+      ctx.fillRect(left + 5 + book * 4, top + 8, 3, 9 + book % 2);
+      ctx.fillRect(left + 5 + book * 4, top + 29, 3, 10);
+    }
+  }
 }

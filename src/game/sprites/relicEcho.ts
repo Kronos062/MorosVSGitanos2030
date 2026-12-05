@@ -22,7 +22,13 @@ export function drawEchoDoor(ctx: CanvasRenderingContext2D, x: number, y: number
   ctx.fillRect(x - 23, y - 14, 46, 34);
   ctx.fillStyle = '#84758a';
   ctx.fillRect(x - 31, y + 20, 62, 5);
-  for (const offset of [-14, 0, 14]) drawMark(ctx, x + offset, y, 2, family);
+  for (const offset of [-15, 0, 15]) {
+    ctx.fillStyle = '#594e69';
+    ctx.fillRect(x + offset - 6, y - 18 - (offset === 0 ? 8 : 0), 12, offset === 0 ? 39 : 31);
+    ctx.fillStyle = '#8f8097';
+    ctx.fillRect(x + offset - 5, y - 19 - (offset === 0 ? 8 : 0), 10, 2);
+    drawMark(ctx, x + offset, y - (offset === 0 ? 5 : 0), 2, family);
+  }
 }
 
 export function drawEchoRoom(ctx: CanvasRenderingContext2D, { x, y, w, h }: RoomBounds, family: RelicFamily) {
