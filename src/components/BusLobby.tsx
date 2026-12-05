@@ -80,8 +80,7 @@ export function BusLobby({ active, character, roster, bindings, onService, onDep
   const route = useRef<BusPoint[]>([]);
   const stops: Stop[] = roster.filter(member => member.id !== character.id).slice(0, STATIONS.length).map((passenger, index) => {
     const { point, services } = STATIONS[index];
-    const position = historyUnlocked && services.includes('scores') ? { x: .56, depth: .405 } : point;
-    return { id: passenger.id, point: position, passenger, services, label: services.map(service => SERVICES[service]).join(' y ') };
+    return { id: passenger.id, point, passenger, services, label: services.map(service => SERVICES[service]).join(' y ') };
   });
   stops.push(
     { id: 'door', point: { x: .78, depth: .16 }, label: 'Puerta' },
