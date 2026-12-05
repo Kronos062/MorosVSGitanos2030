@@ -1000,14 +1000,13 @@ export default function App() {
                 <div className="menu-grid">
                 <button type="button" className="menu-btn primary" onClick={playFromMenu}>Jugar</button>
                 <button type="button" className="menu-btn" onClick={() => { audio.play('button'); setOptionsOrigin('menu'); setScreen('options'); }}>Ajustes</button>
-                <button type="button" className="menu-btn" onClick={() => { audio.play('button'); setBusService(null); setScreen('chronicles'); }}>Crónicas de Hispania</button>
               </div>
             </div>
           </div>
         )}
 
         {screen === 'chronicles' && <Chronicles read={save.monuments} abyss={save.abyss} onVisit={revisitAbyss}
-          onClose={busService === 'chronicles' ? returnToBus : backToMenu} />}
+          onClose={returnToBus} />}
 
         {screen === 'audience' && <AbyssAudience line={audienceLine} interactKey={save.bindings.interact} onAdvance={advanceAudience} />}
 

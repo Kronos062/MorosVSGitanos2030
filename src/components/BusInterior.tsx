@@ -2,10 +2,11 @@ import { useEffect, useRef } from 'react';
 import type { CSSProperties } from 'react';
 import { spriteAtlas } from '../game/sprites/spriteAtlas';
 import { drawSeatedKronos } from '../game/sprites/eventNpcs';
+import { drawChronicleAltar } from '../game/sprites/chronicleAltar';
 
 export type BusPoint = { x: number; depth: number };
-export const BUS_CHRONICLES_STOP: BusPoint = { x: -.29, depth: .41 };
-export const BUS_CHRONICLES_ALTAR: BusPoint = { x: -.68, depth: .41 };
+export const BUS_CHRONICLES_STOP: BusPoint = { x: .32, depth: .95 };
+export const BUS_CHRONICLES_ALTAR: BusPoint = { x: .66, depth: .95 };
 const ROWS = [.30, .52, .74];
 const WIDTH = 320;
 const HEIGHT = 180;
@@ -20,7 +21,7 @@ export function busPlacement(point: BusPoint): CSSProperties {
 }
 
 export function busWalkable({ x, depth }: BusPoint) {
-  if (x < -.51 && Math.abs(depth - BUS_CHRONICLES_ALTAR.depth) < .053) return false;
+  if (x > .51 && Math.abs(depth - BUS_CHRONICLES_ALTAR.depth) < .053) return false;
   return Math.abs(x) <= .93 && depth >= .12 && depth <= .96 &&
     (Math.abs(x) <= .38 || ROWS.every(row => Math.abs(depth - row) > .064));
 }
@@ -75,18 +76,6 @@ function paintBus(ctx: CanvasRenderingContext2D, tick: number) {
     }
   }
 
-  const altar = project(BUS_CHRONICLES_ALTAR);
-  rect('#233036', altar.x - 12, altar.y - 2, 24, 9);
-  rect('#3b2b26', altar.x - 9, altar.y - 13, 18, 17);
-  rect('#715039', altar.x - 6, altar.y - 11, 12, 14);
-  rect('#b08454', altar.x - 3, altar.y - 8, 6, 8);
-  rect('#a17a51', altar.x - 12, altar.y - 15, 24, 4);
-  rect('#482833', altar.x - 8, altar.y - 19, 16, 7);
-  rect('#c7a46d', altar.x - 7, altar.y - 18, 14, 5);
-  rect('#eadaad', altar.x - 6, altar.y - 18, 5, 4);
-  rect('#f1dcb0', altar.x + 1, altar.y - 18, 5, 4);
-  rect('#80593f', altar.x, altar.y - 17, 1, 4);
-
   rect('#25373e', 265, 44, 20, 52);
   rect('#90bebf', 281, 46, 5, 37);
   rect('#becfbc', 283, 48, 2, 10);
@@ -117,6 +106,8 @@ function paintBus(ctx: CanvasRenderingContext2D, tick: number) {
     rect('#273137', x - 2, 133, 4, 4);
     rect('#aeb5a5', x - 1 + (tick % 6 >= 3 ? 3 : 0), 132, 2, 2);
   }
+  const altar = project(BUS_CHRONICLES_ALTAR);
+  drawChronicleAltar(ctx, altar.x, altar.y, tick * .03);
 }
 
 export function BusInterior() {
@@ -128,8 +119,8 @@ export function BusInterior() {
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
     let tick = 0;
     const timer = window.setInterval(() => {
-      if (!motion.matches) paintBus(ctx, tick += 3);
-    }, 90);
+      if (!motion.matches) paintBus(ctx, tick += 1.5);
+    }, 45);
     return () => window.clearInterval(timer);
   }, []);
 
