@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CHRONICLE_CATEGORIES, getMonument, MONUMENTS, type Monument } from '../content/monuments';
 import { FINAL_CHRONICLE, type AbyssAudienceScript, type AbyssProgress } from '../content/abyss';
 import { hasCompleteChronicle, HISPANIA_CHAPTERS } from '../content/hispaniaHistory';
@@ -13,16 +13,17 @@ export function Chronicles({ read, abyss, onVisit, onClose }: {
   onClose: () => void;
 }) {
   const revealed = abyss === 'revealed';
-  const pages: BookPage[] = MONUMENTS.filter(monument => read[monument.id]).map(monument => ({
+  const pages: BookPage[] = MONUMENTS.filter(monument => read[monument.id] === true).map(monument => ({
     id: monument.id, title: monument.title, category: CHRONICLE_CATEGORIES[monument.category],
     paragraphs: [monument.inscription], portrait: () => monumentPortrait(monument),
   }));
+  const inscriptionCount = pages.length;
   if (revealed) pages.push({
     id: 'abyss', title: 'El autor de las Crónicas', category: 'El verdadero Abismo',
     paragraphs: [FINAL_CHRONICLE], portrait: () => eventNpcPortrait('merchant_bot'),
   });
   return <ChronicleBook title="Crónicas de Hispania" pages={pages}
-    summary={`${pages.length}/${MONUMENTS.length + Number(revealed)} entradas descubiertas`}
+    summary={`${inscriptionCount}/${MONUMENTS.length} inscripciones leídas`}
     onVisit={abyss !== 'unseen' ? onVisit : undefined} onClose={onClose} />;
 }
 
@@ -63,13 +64,42 @@ function ChronicleBook({ title, summary, pages, onVisit, onClose, complete = fal
   complete?: boolean;
 }) {
   const [bookPage, setBookPage] = useState(0);
+  const [indexOpen, setIndexOpen] = useState(false);
+  const indexButton = useRef<HTMLButtonElement>(null);
+  const indexPanel = useRef<HTMLElement>(null);
   const pageCount = pages.length;
   const index = Math.min(bookPage, Math.max(0, pageCount - 1));
   const page = pages[index];
+  const showIndex = indexOpen && pageCount > 1;
   const portrait = page?.portrait?.();
+
+  useEffect(() => {
+    if (showIndex) indexPanel.current?.focus();
+  }, [showIndex]);
+
+  const closeIndex = () => {
+    setIndexOpen(false);
+    indexButton.current?.focus();
+  };
+  const groups = new Map<string, { page: BookPage; position: number }[]>();
+  if (showIndex) {
+    pages.forEach((entry, position) => {
+      const heading = complete ? 'Capítulos de Hispania' : entry.category;
+      const item = { page: entry, position };
+      const siblings = groups.get(heading);
+      if (siblings) siblings.push(item);
+      else groups.set(heading, [item]);
+    });
+  }
+
   return (
     <div className="screen">
-      <div className="screen-content chronicles" data-complete={complete}>
+      <div className="screen-content chronicles" data-complete={complete} onKeyDown={event => {
+        if (event.key === 'Escape' && showIndex) {
+          event.preventDefault();
+          closeIndex();
+        }
+      }}>
         <h2 className="section-title">{title}</h2>
         <p className="chronicles-progress">{summary}</p>
         <div className="chronicle-book">
@@ -78,17 +108,41 @@ function ChronicleBook({ title, summary, pages, onVisit, onClose, complete = fal
             {portrait && <img src={portrait} alt="" />}
             {page && <span className="chronicle-folio" aria-live="polite">{complete ? 'Capítulo' : 'Página'} {index + 1} de {pageCount}</span>}
           </div>
-          <article className="chronicle-leaf chronicle-text" key={page?.id ?? 'empty'} tabIndex={complete ? 0 : undefined}>
-            {page ? <><h3>{page.title}</h3>{page.paragraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}</>
-              : <p>Aún no has leído ninguna inscripción.</p>}
-          </article>
+          {showIndex ? (
+            <nav id="chronicle-index" aria-label="Índice del tomo" className="chronicle-leaf chronicle-index" ref={indexPanel} tabIndex={-1}>
+              {Array.from(groups, ([heading, entries]) => (
+                <section key={heading}>
+                  <h3>{heading}</h3>
+                  <ol>
+                    {entries.map(({ page: entry, position }) => (
+                      <li key={entry.id}>
+                        <button type="button" aria-current={index === position ? 'page' : undefined} onClick={() => {
+                          setBookPage(position);
+                          closeIndex();
+                        }}>
+                          <span>{entry.title}</span><span>{complete ? entry.id : position + 1}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+              ))}
+            </nav>
+          ) : (
+            <article className="chronicle-leaf chronicle-text" key={page?.id ?? 'empty'} tabIndex={complete ? 0 : undefined}>
+              {page ? <><h3>{page.title}</h3>{page.paragraphs.map(paragraph => <p key={paragraph}>{paragraph}</p>)}</>
+                : <p>Aún no has leído ninguna inscripción.</p>}
+            </article>
+          )}
         </div>
         {pageCount > 1 && <nav aria-label={complete ? 'Capítulos de Hispania' : 'Páginas del tomo'} className="chronicle-navigation">
-          <button type="button" className="menu-btn" disabled={index === 0} onClick={() => setBookPage(index - 1)}>Anterior</button>
-          <select aria-label={complete ? 'Ir a un capítulo' : 'Ir a una historia'} className="menu-btn" value={index} onChange={event => setBookPage(Number(event.target.value))}>
-            {pages.map((entry, i) => <option value={i} key={entry.id}>{complete ? `${entry.category} · ${entry.title}` : entry.title}</option>)}
-          </select>
-          <button type="button" className="menu-btn" disabled={index === pageCount - 1} onClick={() => setBookPage(index + 1)}>Siguiente</button>
+          <button type="button" className="menu-btn" disabled={showIndex || index === 0} onClick={() => setBookPage(index - 1)}>Anterior</button>
+          <button type="button" className="menu-btn" ref={indexButton} aria-expanded={showIndex}
+            aria-controls={showIndex ? 'chronicle-index' : undefined}
+            onClick={() => showIndex ? closeIndex() : setIndexOpen(true)}>
+            {showIndex ? 'Volver a la página' : 'Índice'}
+          </button>
+          <button type="button" className="menu-btn" disabled={showIndex || index === pageCount - 1} onClick={() => setBookPage(index + 1)}>Siguiente</button>
         </nav>}
         <div className="screen-actions">
           {onVisit && <button type="button" className="menu-btn" onClick={onVisit}>Regresar al Abismo</button>}
