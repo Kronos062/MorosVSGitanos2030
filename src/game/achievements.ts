@@ -1,8 +1,10 @@
 import { LEGACY_RELICS } from '../content/items';
+import { NARRATIVE_ACHIEVEMENTS, type NarrativeAchievementId } from '../content/narrativeAchievements';
 import { getWeaponLegacyKind, WEAPON_LEGACIES, type WeaponLegacyKind } from '../content/weaponLegacies';
 
 export type AchievementId =
   | 'first_victory' | 'endless_cycle' | 'single_legacy' | 'complete_build' | 'all_legacies' | 'quiet_sun'
+  | NarrativeAchievementId | 'abyss_open' | 'abyss_revealed'
   | `legacy_${WeaponLegacyKind}`;
 
 export type AchievementFlags = Partial<Record<AchievementId, true>>;
@@ -37,7 +39,20 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'single_legacy', name: 'Fiel a un legado', description: 'Gana una partida atacando únicamente con armas de un mismo legado.' },
   { id: 'complete_build', name: 'Build completa', description: 'Derrota al jefe del último mapa con un arma de un legado en mano, cinco armas distintas de ese legado registradas y su reliquia activa.' },
   { id: 'quiet_sun', name: 'El sol también se apaga', description: 'Derrota al Sol Hueco tras la última puerta del Faro.', hidden: true },
+  ...NARRATIVE_ACHIEVEMENTS,
+  { id: 'abyss_open', name: 'Más allá de lo imposible', description: 'Supera Ocaso Final, la décima dificultad.' },
+  { id: 'abyss_revealed', name: 'El Dios sin Corona', description: 'Descubre quién ha estado escribiendo tu historia.', hidden: true },
 ];
+
+export function checkNarrativeAchievements(existing: AchievementFlags, monuments: Readonly<Record<string, boolean>>) {
+  const next = { ...existing };
+  const count = Object.values(monuments).filter(Boolean).length;
+  for (const achievement of NARRATIVE_ACHIEVEMENTS) {
+    const earned = 'count' in achievement ? count >= achievement.count : achievement.entries.every(id => monuments[id]);
+    if (earned) next[achievement.id] = true;
+  }
+  return next;
+}
 
 /** Records the legacy of the weapons actually fired. False means this run used mixed or unaligned weapons. */
 export function trackFiredLegacy(previous: WeaponLegacyKind | false | null, baseWeaponId: string): WeaponLegacyKind | false {

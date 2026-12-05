@@ -1,5 +1,33 @@
+import { GARDEN_PET_ID } from '../../content/pets';
+
 // Pixel matrices share their native resolution between the portrait and the run.
 export const SECRET_PET_ART: Record<string, { rows: string; palette: Record<string, string> }> = {
+  [GARDEN_PET_ID]: {
+    palette: {
+      k: '#342621', s: '#97735c', a: '#d6b787', p: '#f4e3ba', h: '#fff3d4',
+      d: '#4c2b26', r: '#903e39', g: '#c86652',
+    },
+    rows: `
+      ..kkkkkkkkkkkkkkkkkkkkkkkkkkk...
+      .kaaaaaaaaaaaaaaaaaaaaaaaaaaak..
+      kaphhhhhhhhhhhhhhhhhhhhhhhhhpak.
+      kahppppppppppppppppppppppppppskk
+      kahpddddddppddddddppddddddpppskk
+      kahpddddddppddddddppddddddpppskk
+      kahpddppppppddppppppddppddpppskk
+      kahpddppppppddppppppddppddpppskk
+      kahpddddppppddddddppddppddpppskk
+      kahpddddppppddddddppddppddpppskk
+      kahpddppppppppppddppddppddpppskk
+      kahpddppppppppppddppddppddprrrkk
+      kahpddddddppddddddppddddddrgggrk
+      kappddddddppddddddppddddddrghgrk
+      kaaaaaaaaaaaaaaaaaaaaaaaaarrrrrk
+      .kksssssssssssssssssssssssrgrrrk
+      ..kksssssssssssssssssssssssgrrk.
+      ...kkkkkkkkkkkkkkkkkkkkkkkkkkk..
+    `,
+  },
   pet_fentanily: {
     palette: {
       k: '#20282f', d: '#486064', s: '#798f94', l: '#c4e0dc', w: '#f0f9dc',

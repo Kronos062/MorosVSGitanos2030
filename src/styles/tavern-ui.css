@@ -487,6 +487,15 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   image-rendering: pixelated;
 }
 
+.overlay .screen .armory-grid .armory-weapon-lore {
+  margin: 8px 0 0;
+  padding-top: 8px;
+  border-top: 1px solid #73583f;
+  color: var(--tavern-bone);
+  font-size: .86rem;
+  line-height: 1.45;
+}
+
 @media (hover: none) and (pointer: coarse) {
   .hud .hud-top, .hud .abilities, .hud .keyboard-hint { display: none; }
   .run-loadout {

@@ -17,6 +17,7 @@
   grid-template-columns: 1fr 1fr;
 }
 
+.bus-start-content .menu-grid > :last-child { grid-column: 1 / -1; }
 .overlay .screen .section-nav {
   display: flex;
   flex-wrap: wrap;
@@ -168,6 +169,14 @@
   image-rendering: pixelated;
 }
 
+.bus-stop-chronicles {
+  width: max(42px, 8cqw);
+  height: max(42px, 8cqw);
+  border: 1px solid transparent;
+}
+.bus-stop-chronicles:hover,
+.bus-stop-chronicles:focus-visible,
+.bus-stop-chronicles[data-nearby="true"] { border-color: #e4c992; }
 .bus-stop .bus-actor {
   position: absolute;
   left: 50%;
@@ -184,14 +193,6 @@
 
 .bus-stop:hover .bus-actor, .bus-stop[data-nearby="true"] .bus-actor {
   filter: drop-shadow(0 0 1px #f5dda5);
-}
-
-.bus-silhouette {
-  display: inline-block;
-  width: clamp(34px, 11vh, 74px);
-  aspect-ratio: .8;
-  background: #13191e;
-  clip-path: polygon(30% 2%, 70% 2%, 82% 16%, 82% 44%, 72% 54%, 91% 67%, 100% 85%, 100% 100%, 0 100%, 0 85%, 9% 67%, 28% 54%, 18% 44%, 18% 16%);
 }
 
 .bus-player {

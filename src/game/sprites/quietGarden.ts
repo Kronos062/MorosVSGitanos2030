@@ -1,5 +1,7 @@
 import { gardenPedestals, GARDEN_ORDER, type GardenSeal } from '../quietGarden';
 import type { RoomBounds } from '../types';
+import { GARDEN_PET_ID, getPet } from '../../content/pets';
+import { drawPetSprite } from './petSprites';
 
 function drawSeal(ctx: CanvasRenderingContext2D, seal: GardenSeal, x: number, y: number) {
   for (let row = -3; row <= 3; row++) {
@@ -74,4 +76,28 @@ export function drawGardenDoor(ctx: CanvasRenderingContext2D, x: number, y: numb
   for (let bar = -15; bar <= 17; bar += 8) ctx.fillRect(x + bar, y - 19, 3, 38);
   ctx.fillStyle = '#c5dfb3';
   ctx.fillRect(x - 5, y - 3, 12, 4);
+}
+
+export function drawGardenDiplomaCase(ctx: CanvasRenderingContext2D, x: number, y: number, unsealed: boolean, time: number) {
+  ctx.fillStyle = '#263436';
+  ctx.fillRect(x - 29, y + 16, 58, 8);
+  ctx.fillStyle = '#382e37';
+  ctx.fillRect(x - 26, y - 15, 52, 34);
+  ctx.fillStyle = '#46625b';
+  ctx.fillRect(x - 21, y - 12, 42, 24);
+  const pet = getPet(GARDEN_PET_ID);
+  if (pet) drawPetSprite(ctx, pet, x, y, time);
+  ctx.fillStyle = '#80684e';
+  ctx.fillRect(x - 24, y + 12, 48, 5);
+  ctx.fillStyle = unsealed ? '#d2b37c' : '#987b55';
+  ctx.fillRect(x - 23, y - 13, 46, 2);
+  ctx.fillRect(x - 23, y - 11, 2, 23);
+  ctx.fillRect(x + 21, y - 11, 2, 23);
+  if (!unsealed) {
+    ctx.fillStyle = '#85a99b';
+    ctx.fillRect(x - 20, y - 10, 7, 2);
+    ctx.fillRect(x - 20, y - 8, 2, 3);
+    ctx.fillStyle = '#f6c784';
+    ctx.fillRect(x - 3, y + 13, 6, 4);
+  }
 }

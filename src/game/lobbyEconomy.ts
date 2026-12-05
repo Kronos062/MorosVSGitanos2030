@@ -25,7 +25,8 @@ export const PET_ODDS = [
 ] as const satisfies ReadonlyArray<readonly [PetRarity, number]>;
 
 export const PET_GACHA_POOL = PET_ODDS.map(([rarity, odds]) => ({
-  rarity, label: PET_RARITY_NAMES[rarity], odds, pets: PET_DEFS.filter(pet => pet.rarity === rarity),
+  rarity, label: PET_RARITY_NAMES[rarity], odds,
+  pets: PET_DEFS.filter(pet => pet.rarity === rarity && pet.source !== 'exploration'),
 })).filter(group => group.pets.length > 0);
 export const PET_GACHA_TOTAL = PET_GACHA_POOL.reduce((sum, group) => sum + group.odds, 0);
 

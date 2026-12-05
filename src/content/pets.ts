@@ -54,6 +54,7 @@ export interface PetDef {
   icon: string;
   color: string;
   cost: number;
+  source?: 'exploration';
   stats: PetStats;
   effects: PetEffect[];
 }
@@ -65,6 +66,9 @@ export const PET_RARITY_COLORS: Record<PetRarity, string> = {
 export const PET_RARITY_NAMES: Record<PetRarity, string> = {
   common: 'Común', uncommon: 'Poco común', rare: 'Rara', epic: 'Épica', legendary: 'Legendaria', secret: 'Secreta',
 };
+
+// Existing saves use this ID for the Invernadero reward.
+export const GARDEN_PET_ID = 'pet_lantern_moth';
 
 export const PET_DEFS: PetDef[] = [
   /* ─────────────── COMMON ─────────────── */
@@ -243,6 +247,14 @@ export const PET_DEFS: PetDef[] = [
       { kind: 'slow_aura', radius: 180, interval: 0.7 },
       { kind: 'xp_boost', value: 0.30 },
     ],
+  },
+  {
+    id: GARDEN_PET_ID, name: 'Título de la ESO', rarity: 'secret', icon: '', color: '#f4c989', cost: 0,
+    source: 'exploration',
+    description: 'Un diploma sellado que flota a tu lado.',
+    ability: 'Orientación académica · Revela salas contiguas en el mapa y aumenta un 8 % tu velocidad de movimiento.',
+    stats: { followDistance: 31, size: 12 },
+    effects: [{ kind: 'reveal_map', value: 1 }, { kind: 'stat_boost', key: 'speedMult', op: 'mult', value: .08 }],
   },
 ];
 

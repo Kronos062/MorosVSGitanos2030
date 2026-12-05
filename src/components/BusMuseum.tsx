@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { getBossPhases } from '../content/bosses';
-import { ALTERNATE_BOSSES, BOSSES } from '../content/enemies';
-import { ARCHIVE_RELIC, CHANGED_RELICS, DIMENSION_RELICS, GARDEN_RELIC, getLegacyRelic, HOLLOW_SUN_RELIC, ITEMS, LEGACY_RELICS, MINUTE_RELIC, VOID_RELIC } from '../content/items';
+import { ALTERNATE_BOSSES, BOSSES, SUNKEN_WARDEN } from '../content/enemies';
+import { ARCHIVE_RELIC, CHANGED_RELICS, DIMENSION_RELICS, ECHO_RELIC, FORGE_RELIC, GARDEN_RELIC, getLegacyRelic, HOLLOW_SUN_RELIC, ITEMS, LEGACY_RELICS, MINUTE_RELIC, SUNKEN_RELIC, VOID_RELIC } from '../content/items';
+import { getRelicFamily, RELIC_FAMILIES } from '../content/relicFamilies';
 import { PET_DEFS, PET_RARITY_COLORS, PET_RARITY_NAMES } from '../content/pets';
 import { getWeaponLegacyKind, WEAPON_LEGACIES, type WeaponLegacyKind } from '../content/weaponLegacies';
 import { RARITY_COLORS, WEAPON_BASES } from '../content/weapons';
@@ -23,6 +24,7 @@ const LEGACY_GROUPS = (Object.keys(WEAPON_LEGACIES) as WeaponLegacyKind[]).map(k
   kind, ...WEAPON_LEGACIES[kind], weapons: WEAPON_BASES.filter(weapon => getWeaponLegacyKind(weapon.id) === kind),
 }));
 const objectSprite = (id: string) => `${import.meta.env.BASE_URL}assets/sprites/objects/${id}.png`;
+const relicSprites = new Set([...LEGACY_RELICS, ECHO_RELIC, SUNKEN_RELIC].map(relic => relic.id));
 const eventPercent = new Intl.NumberFormat('es-ES', { style: 'percent', maximumFractionDigits: 2 });
 const eventDate = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium' });
 const DISCOVERIES = [
@@ -35,6 +37,15 @@ const DISCOVERIES = [
   { relic: GARDEN_RELIC, name: 'Invernadero Sellado',
     detail: 'Cruza dos mapas consecutivos sin perder vida por daño. Busca una celosía en la entrada del mapa siguiente.',
     reward: 'Semilla de Vidrio.' },
+  { relic: FORGE_RELIC, name: 'Fragua de los Seis',
+    detail: 'Reúne cinco armas distintas del mismo legado en una partida y supera las dos oleadas de la fragua.',
+    reward: 'Broche del Temple y la reliquia de ese legado si aún te falta.' },
+  { relic: ECHO_RELIC, name: 'Cámara de los Tres Ecos',
+    detail: 'Recoge tres reliquias distintas de una misma familia en una partida y derrota a los guardianes de la cámara.',
+    reward: 'Sigilo del Eco.' },
+  { relic: SUNKEN_RELIC, name: 'Cripta de Bajamar',
+    detail: 'Busca el umbral inundado en una sala despejada entre los mapas 5 y 9. Dentro te espera el Campanero Hundido.',
+    reward: 'Brújula de Bajamar.' },
 ];
 
 export function BusMuseum({ save, onArmory, onClose }: {
@@ -47,7 +58,7 @@ export function BusMuseum({ save, onArmory, onClose }: {
   const secretRelics = [VOID_RELIC, ...DIMENSION_RELICS, ...CHANGED_RELICS, HOLLOW_SUN_RELIC, ...DISCOVERIES.map(entry => entry.relic)]
     .filter(relic => save.relics[relic.id]);
   const discoveries = DISCOVERIES.filter(entry => save.relics[entry.relic.id]);
-  const bosses = [...BOSSES, ...ALTERNATE_BOSSES.filter(boss => save.bestiary[boss.id])];
+  const bosses = [...BOSSES, ...[...ALTERNATE_BOSSES, SUNKEN_WARDEN].filter(boss => save.bestiary[boss.id])];
 
   return (
     <div className="screen">
@@ -75,11 +86,13 @@ export function BusMuseum({ save, onArmory, onClose }: {
                   {entries.map(relic => {
                     const discovered = !!save.relics[relic.id];
                     const legacy = getLegacyRelic(relic.id)?.legacy;
+                    const family = getRelicFamily(relic);
                     return <article className="museum-entry" key={relic.id}>
-                      <img className="museum-exhibit" src={objectSprite(legacy ? relic.id : 'pickup_relic')} alt="" loading="lazy" />
+                      <img className="museum-exhibit" src={objectSprite(relicSprites.has(relic.id) ? relic.id : 'pickup_relic')} alt="" loading="lazy" />
                       <div>
                         <h4 style={{ color: legacy ? WEAPON_LEGACIES[legacy].color : RARITY_COLORS[relic.rarity] }}>{relic.name}</h4>
                         <p>{relic.description}</p>
+                        {family && <small style={{ color: RELIC_FAMILIES[family].color }}>{RELIC_FAMILIES[family].name} · </small>}
                         <small className="museum-state" data-found={discovered}>{discovered ? 'Registrada' : 'Por encontrar'}</small>
                       </div>
                     </article>;

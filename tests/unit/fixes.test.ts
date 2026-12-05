@@ -9,10 +9,16 @@ let quotaFull = false;
   removeItem: (k: string) => { store.delete(k); },
 };
 import { runRandom } from '../../src/game/random';
+import { MONUMENTS } from '../../src/content/monuments';
+import { placeMemoryMonuments } from '../../src/game/memoryRooms';
+import { APPROVED_NPC_ART } from '../../src/game/sprites/approvedNpcArt';
+import { NARRATIVE_ACHIEVEMENTS } from '../../src/content/narrativeAchievements';
+import { ABYSS_DIALOGUE, ABYSS_REVEAL_LINE } from '../../src/content/abyss';
 import { MYTHIC_MIN_MAP, MYTHIC_WEAPONS } from '../../src/content/mythicWeapons';
 import { generateWeapon, getWeapon } from '../../src/content/weapons';
 import { advanceGardenSeal, GARDEN_ORDER, updateCleanMapStreak } from '../../src/game/quietGarden';
 import { planVoidCorruption } from '../../src/game/voidCorruption';
+import { planSunkenPortal } from '../../src/game/sunkenPortal';
 import type { PlayerState, RoomNode } from '../../src/game/types';
 import { RunDirector } from '../../src/game/runDirector';
 import { pickWorldEvent, WORLD_EVENTS } from '../../src/content/worldEvents';
@@ -20,26 +26,81 @@ import { EnemyDirector, EncounterMemory, type DirectorContext } from '../../src/
 import { EventDirector, EVENT_DEFS } from '../../src/game/eventDirector';
 import { CHESTS, getChest } from '../../src/content/chests';
 import { CHARACTERS } from '../../src/content/characters';
-import { BOSSES, ENEMIES, getEnemy } from '../../src/content/enemies';
+import { BOSSES, ENEMIES, getEnemy, SUNKEN_WARDEN } from '../../src/content/enemies';
 import { getBossPhases } from '../../src/content/bosses';
 import { beginGroundSlam, groundSlamContains } from '../../src/game/groundSlam';
 import { beginTentacleStrike } from '../../src/game/tentacleStrike';
 import { beginEyeSweep, eyeSweepAngle, eyeSweepHits } from '../../src/game/eyeSweep';
 import { advanceEnemyEvade, EVADE_MOVE, EVADE_TELL, planEnemyEvade } from '../../src/game/enemyEvade';
 import { ACHIEVEMENTS, hasCompleteLegacyBuild, trackFiredLegacy } from '../../src/game/achievements';
-import { getPet } from '../../src/content/pets';
+import { GARDEN_PET_ID, getPet } from '../../src/content/pets';
 import { availableAncestralResonances } from '../../src/content/ancestralResonances';
-import { ARCHIVE_RELIC, CHANGED_RELICS, DIMENSION_RELICS, HOLLOW_SUN_RELIC, LEGACY_RELICS, getItem, getLegacyRelic } from '../../src/content/items';
+import { ARCHIVE_RELIC, CHANGED_RELICS, DIMENSION_RELICS, ECHO_RELIC, FORGE_RELIC, HOLLOW_SUN_RELIC, ITEMS, LEGACY_RELICS, SUNKEN_RELIC, getItem, getLegacyRelic } from '../../src/content/items';
+import { getRelicFamily } from '../../src/content/relicFamilies';
 import { dimensionBiome, DIMENSION_ENEMIES, DIMENSION_WARDEN } from '../../src/content/lostDimension';
 import { changedWorldBiome, HOLLOW_SUN } from '../../src/content/changedWorld';
 import { getLootTable, LootMemory, pickDirectedEquipment, pickDirectedItem, pickDirectedWeapon, rollDirectedQuality, rollLootCategory } from '../../src/game/lootDirector';
 import { pickSkillChoices, skillWeight, SKILLS } from '../../src/content/skills';
-import { buyUpgrade, changeWallet, discoverRelic, discoverWeapon, drawPet, drawPets, equipPet, exportSaveToJson, importSaveFromJson, loadSave, recordRunResult, recordWorldEvent, setBinding, switchFaction, writeSave, recordKills } from '../../src/game/persistence';
+import { buyUpgrade, changeWallet, discoverRelic, discoverWeapon, drawPet, drawPets, equipPet, exportSaveToJson, importSaveFromJson, loadSave, recordAbyssPassage, recordAbyssAudience, recordMonument, recordRunResult, recordWorldEvent, rescuePet, setBinding, switchFaction, writeSave, recordKills } from '../../src/game/persistence';
 import { LEGACY_KINDS, LEGACY_LEVEL_MS, newRunProgress, type RunSnapshot } from '../../src/game/runProgress';
 import { advanceRangedAim, beginRangedAim, bossVolleyAngles, isRangedAimLocked, neonBeatAngles, plasmaFanAngles, rangedStep } from '../../src/game/rangedCombat';
 import { SECRET_PET_ART } from '../../src/game/sprites/secretPets';
 import { blackjackPayout, blackjackResult, finishDealer, handScore, roulettePayout, shuffledDeck } from '../../src/game/casino';
 import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, PET_ROLL_PRICE, UPGRADES, upgradeCost } from '../../src/game/lobbyEconomy';
+
+{
+  const previous = importSaveFromJson('{"gold":45}')!;
+  assert.equal(previous.abyss, 'unseen');
+  assert.equal(recordAbyssAudience(previous), previous);
+  const checkpoint = recordAbyssPassage(previous);
+  assert.equal(loadSave().abyss, 'open');
+  assert.equal(checkpoint.progress.achievements.abyss_open, true);
+  assert.equal(checkpoint.progress.achievements.abyss_revealed, undefined);
+  const complete = recordAbyssAudience(loadSave());
+  assert.equal(recordAbyssAudience(complete), complete);
+  assert.equal(recordAbyssPassage(complete), complete);
+  assert.equal(complete.progress.achievements.abyss_revealed, true);
+  assert.equal(complete.gold, 45);
+  assert.equal(importSaveFromJson(exportSaveToJson(complete))?.abyss, 'revealed');
+  assert.ok(ABYSS_DIALOGUE.slice(0, ABYSS_REVEAL_LINE).every(line => !line.includes('Kronos')));
+  assert.match(ABYSS_DIALOGUE[ABYSS_REVEAL_LINE], /^Soy Kronos/);
+  store.clear();
+}
+
+{
+  assert.equal(new Set(MONUMENTS.map(entry => entry.id)).size, 22);
+  assert.ok(MONUMENTS.every(entry => !/kronos/i.test(entry.inscription)));
+  const sampleRoom = (id: number, kind: RoomNode['kind'], label: string): RoomNode => ({
+    id, kind, label, status: 'locked', discovered: false, bounds: { x: 0, y: 0, w: 900, h: 700 }, connections: [0],
+  });
+  const rooms = [
+    sampleRoom(1, 'combat', 'Calle'), sampleRoom(2, 'portal', 'Sala vacía'), sampleRoom(3, 'portal', 'Sala vacía'),
+  ];
+  placeMemoryMonuments(rooms, 2, new Set(['mon-001']));
+  assert.equal(rooms[0].monumentId, undefined);
+  assert.equal(rooms[1].monumentId, 'mon-002');
+  assert.equal(rooms[2].monumentId, undefined);
+  assert.equal(rooms[1].kind, 'portal');
+  const previous = importSaveFromJson('{"gold":45}')!;
+  assert.deepEqual(previous.monuments, {});
+  const one = recordMonument(previous, 'mon-001');
+  assert.equal(one.progress.achievements.memory_first, true);
+  assert.equal(one.progress.achievements.memory_complete, undefined);
+  assert.equal(recordMonument(one, 'mon-001'), one);
+  const all = MONUMENTS.reduce((save, entry) => recordMonument(save, entry.id), one);
+  const reread = importSaveFromJson(exportSaveToJson(all))!;
+  assert.deepEqual(reread.monuments, all.monuments);
+  assert.equal(reread.progress.achievements.memory_complete, true);
+  assert.equal(reread.gold, 45);
+  store.clear();
+
+  for (const id of ['merchant_bot', 'altar_sangre']) {
+    const { rows, colors } = APPROVED_NPC_ART[id];
+    assert.ok(rows.length > rows[0].length);
+    assert.ok(rows.every(row => row.length === rows[0].length));
+    assert.ok(rows.every(row => [...row].every(pixel => pixel === '.' || colors[pixel])));
+  }
+}
 
 {
   assert.equal(MYTHIC_WEAPONS.length, 10);
@@ -74,6 +135,28 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
   assert.equal(advanceGardenSeal(1, 'cuadrado'), 0);
   assert.equal(GARDEN_ORDER.reduce(advanceGardenSeal, 0), 3);
   assert.equal(advanceGardenSeal(3, 'rombo'), 3);
+}
+
+{
+  const pet = getPet(GARDEN_PET_ID)!;
+  assert.equal(pet.rarity, 'secret');
+  assert.equal(pet.source, 'exploration');
+  assert.equal(PET_GACHA_POOL.some(group => group.pets.includes(pet)), false);
+  const art = SECRET_PET_ART[pet.id];
+  const rows = art.rows.trim().split(/\s+/);
+  assert.equal(new Set(rows.map(row => row.length)).size, 1);
+  assert.ok(rows.every(row => [...row].every(pixel => pixel === '.' || art.palette[pixel])));
+  const original = loadSave();
+  assert.equal(equipPet(original, pet.id), original);
+  assert.equal(rescuePet(original, 'pet_scout_eye'), original);
+  const rescued = rescuePet(original, pet.id);
+  assert.equal(rescued.gold, original.gold);
+  assert.equal(rescued.equippedPet, original.equippedPet);
+  assert.equal(rescuePet(rescued, pet.id), rescued);
+  assert.equal(loadSave().pets[pet.id], true);
+  const equipped = equipPet(rescued, pet.id);
+  assert.equal(importSaveFromJson(exportSaveToJson(equipped))?.equippedPet, pet.id);
+  store.clear();
 }
 
 {
@@ -127,6 +210,70 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
   const discovered = discoverRelic(loadSave(), ARCHIVE_RELIC.id);
   assert.equal(importSaveFromJson(exportSaveToJson(discovered))?.relics[ARCHIVE_RELIC.id], true);
   assert.equal(getItem(ARCHIVE_RELIC.id), ARCHIVE_RELIC);
+  store.clear();
+}
+
+{
+  const director = new EnemyDirector();
+  for (const [legacy, role] of [
+    ['dragon', 'burst'], ['void', 'assassin'], ['hunter', 'ranged'],
+    ['berserker', 'fodder'], ['arcane', 'support'], ['colossus', 'tank'],
+  ] as const) {
+    assert.deepEqual(director.generateForgeWave(1, legacy, 1).map(enemy => enemy.role),
+      [role, role, 'fodder', 'fodder']);
+    assert.deepEqual(director.generateForgeWave(5, legacy, 2).map(enemy => enemy.role),
+      [role, role, role, 'ranged', 'ranged']);
+  }
+  assert.equal(getItem(FORGE_RELIC.id), FORGE_RELIC);
+  const discovered = discoverRelic(loadSave(), FORGE_RELIC.id);
+  assert.equal(importSaveFromJson(exportSaveToJson(discovered))?.relics[FORGE_RELIC.id], true);
+  store.clear();
+}
+
+{
+  const director = new EnemyDirector();
+  for (const [family, itemId, roles] of [
+    ['offense', 'item_power_cell', ['tank', 'tank', 'support', 'ranged']],
+    ['defense', 'item_blood_pact', ['burst', 'burst', 'assassin', 'ranged']],
+    ['technique', 'item_phase_conduit', ['ranged', 'ranged', 'support', 'assassin']],
+  ] as const) {
+    assert.equal(getRelicFamily(getItem(itemId)), family);
+    assert.ok(ITEMS.filter(item => getRelicFamily(item) === family).length >= 3);
+    assert.deepEqual(director.generateEchoWave(4, family).map(enemy => enemy.role), roles);
+  }
+  assert.equal(getItem(ECHO_RELIC.id), ECHO_RELIC);
+  const discovered = discoverRelic(loadSave(), ECHO_RELIC.id);
+  assert.equal(importSaveFromJson(exportSaveToJson(discovered))?.relics[ECHO_RELIC.id], true);
+  store.clear();
+}
+
+{
+  const bounds = { x: 0, y: 0, w: 900, h: 700 };
+  const rooms: RoomNode[] = [
+    { id: 1, kind: 'combat', label: 'Calle', bounds, status: 'locked', connections: [0, 3], discovered: false },
+    { id: 3, kind: 'treasure', label: 'Tesoro', bounds, status: 'locked', connections: [1], discovered: false },
+  ];
+  let occurrences = 0;
+  for (let seed = 1; seed <= 1200; seed++) {
+    runRandom.setSeed(seed);
+    const loot = runRandom.next('loot');
+    runRandom.setSeed(seed);
+    const scheduled = Array.from({ length: 10 }, (_, map) => planSunkenPortal(rooms, 1, map + 1)).filter(Boolean);
+    assert.ok(scheduled.length <= 1);
+    if (scheduled.length) {
+      occurrences++;
+      assert.equal(scheduled[0], rooms[1]);
+    }
+    assert.equal(runRandom.next('loot'), loot);
+    for (let map = 5; map <= 9; map++) assert.equal(planSunkenPortal(rooms, 2, map), undefined);
+  }
+  assert.ok(occurrences > 10 && occurrences < 45);
+  assert.equal(getEnemy(SUNKEN_WARDEN.id), SUNKEN_WARDEN);
+  assert.equal(getBossPhases(SUNKEN_WARDEN.id).length, 2);
+  assert.equal(new EnemyDirector().generateSunkenWave(7)[0].id, SUNKEN_WARDEN.id);
+  assert.equal(getItem(SUNKEN_RELIC.id), SUNKEN_RELIC);
+  const discovered = discoverRelic(loadSave(), SUNKEN_RELIC.id);
+  assert.equal(importSaveFromJson(exportSaveToJson(discovered))?.relics[SUNKEN_RELIC.id], true);
   store.clear();
 }
 
@@ -509,7 +656,10 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
   };
   const all = recordRunResult(save, finalEntry, won);
   assert.equal(all.progress.achievements.quiet_sun, undefined);
-  assert.equal(Object.keys(all.progress.achievements).length, ACHIEVEMENTS.length - 1);
+  const mainRunAchievements = ACHIEVEMENTS.filter(({ id }) =>
+    id !== 'quiet_sun' && !id.startsWith('abyss_') && !NARRATIVE_ACHIEVEMENTS.some(entry => entry.id === id));
+  assert.ok(mainRunAchievements.every(({ id }) => all.progress.achievements[id]));
+  assert.equal(Object.keys(all.progress.achievements).length, mainRunAchievements.length);
   assert.deepEqual(recordRunResult(loadSave(), finalEntry, won), all);
   assert.deepEqual(importSaveFromJson(exportSaveToJson(all))?.progress.achievements, all.progress.achievements);
   const secret = recordRunResult(all, finalEntry, {

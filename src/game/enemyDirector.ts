@@ -2,6 +2,7 @@ import {
   ENEMIES,
   isEliteEnemy,
   MINUTE_WARDEN,
+  SUNKEN_WARDEN,
   VOID_ENEMIES,
   type EnemyDef,
 } from '../content/enemies';
@@ -10,6 +11,8 @@ import type { BiomeDef } from '../content/biomes';
 import { runRandom } from './random';
 import { DIMENSION_ENEMIES } from '../content/lostDimension';
 import { CHANGED_ENEMIES } from '../content/changedWorld';
+import type { WeaponLegacyKind } from '../content/weaponLegacies';
+import type { RelicFamily } from '../content/relicFamilies';
 import type { PlayerState, RoomKind } from './types';
 
 export interface CompositionTemplate {
@@ -403,6 +406,31 @@ export class EnemyDirector {
 
   generateMinuteWave(map: number): EnemyDef[] {
     return [this.scaleEnemy(MINUTE_WARDEN, map), ...this.pickEnemiesForRole('ranged', 1, map)];
+  }
+
+  generateSunkenWave(map: number): EnemyDef[] {
+    return [this.scaleEnemy(SUNKEN_WARDEN, map)];
+  }
+
+  generateEchoWave(map: number, family: RelicFamily): EnemyDef[] {
+    const roles: Record<RelicFamily, readonly EnemyDef['role'][]> = {
+      offense: ['tank', 'support', 'ranged'],
+      defense: ['burst', 'assassin', 'ranged'],
+      technique: ['ranged', 'support', 'assassin'],
+    };
+    const [main, ...escorts] = roles[family];
+    return [...this.pickEnemiesForRole(main, 2, map), ...escorts.flatMap(role => this.pickEnemiesForRole(role, 1, map))];
+  }
+
+  generateForgeWave(map: number, legacy: WeaponLegacyKind, wave: number): EnemyDef[] {
+    const roles: Record<WeaponLegacyKind, EnemyDef['role']> = {
+      dragon: 'burst', void: 'assassin', hunter: 'ranged',
+      berserker: 'fodder', arcane: 'support', colossus: 'tank',
+    };
+    return [
+      ...this.pickEnemiesForRole(roles[legacy], wave === 1 ? 2 : 3, map),
+      ...this.pickEnemiesForRole(wave === 1 ? 'fodder' : 'ranged', 2, map),
+    ];
   }
 
   generateDimensionWave(map: number, wave: number, escort = false): EnemyDef[] {

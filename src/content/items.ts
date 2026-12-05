@@ -304,6 +304,26 @@ export const GARDEN_RELIC: ItemDef = {
   mods: [{ stat: 'shield', op: 'add', value: 1 }, { stat: 'energyRegen', op: 'add', value: .08 }],
 };
 itemsById.set(GARDEN_RELIC.id, GARDEN_RELIC);
+export const FORGE_RELIC: ItemDef = {
+  id: 'relic_forge_clasp', name: 'Broche del Temple', rarity: 'epic', icon: '', color: '#ffc98d',
+  description: '+8 % de daño y +6 puntos porcentuales de probabilidad crítica.',
+  mods: [{ stat: 'damageMult', op: 'mult', value: .08 }, { stat: 'critChance', op: 'add', value: .06 }],
+};
+itemsById.set(FORGE_RELIC.id, FORGE_RELIC);
+
+export const ECHO_RELIC: ItemDef = {
+  id: 'relic_echo_sigil', name: 'Sigilo del Eco', rarity: 'epic', icon: '', color: '#dac5ff',
+  description: '+1 carga máxima de escudo y +10 % de cadencia.',
+  mods: [{ stat: 'shield', op: 'add', value: 1 }, { stat: 'fireRateMult', op: 'mult', value: .1 }],
+};
+itemsById.set(ECHO_RELIC.id, ECHO_RELIC);
+
+export const SUNKEN_RELIC: ItemDef = {
+  id: 'relic_low_tide_compass', name: 'Brújula de Bajamar', rarity: 'legendary', icon: '', color: '#74ead2',
+  description: '+12 % de velocidad y −0,20 s de recarga del dash.',
+  mods: [{ stat: 'speed', op: 'mult', value: .12 }, { stat: 'dashCooldown', op: 'add', value: -.2 }],
+};
+itemsById.set(SUNKEN_RELIC.id, SUNKEN_RELIC);
 
 export function getLegacyRelic(id: string) {
   return legacyRelicsById.get(id);

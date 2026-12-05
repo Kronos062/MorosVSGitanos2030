@@ -1,10 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import type { CharacterDef } from '../content/characters';
 import { codeLabel } from '../game/persistence';
+import { eventNpcPortrait } from '../game/sprites/eventNpcs';
 import type { KeyBindings } from '../game/types';
 import { CharacterPortrait } from './CharacterPortrait';
 import { TouchJoystick } from './TouchJoystick';
-import { BusActor, BusInterior, busPlacement, busWalkable, type BusPoint } from './BusInterior';
+import { BUS_CHRONICLES_ALTAR, BUS_CHRONICLES_STOP, BusActor, BusInterior, busPlacement, busWalkable, type BusPoint } from './BusInterior';
 import '../styles/bus.css';
 
 const SERVICES = {
@@ -16,6 +17,7 @@ const SERVICES = {
   gacha: 'Gacha',
   casino: 'Casino',
   scores: 'Puntuaciones',
+  chronicles: 'Crónicas de Hispania',
 };
 
 export type BusService = keyof typeof SERVICES;
@@ -77,6 +79,7 @@ export function BusLobby({ active, character, roster, bindings, onService, onDep
   stops.push(
     { id: 'door', point: { x: .78, depth: .16 }, label: 'Puerta' },
     { id: 'driver', point: { x: -.52, depth: .16 }, label: 'Conductor' },
+    { id: 'chronicles', point: BUS_CHRONICLES_STOP, label: 'Tomo de las Crónicas de Hispania' },
   );
   const nearest = stops.filter(({ id }) => !approaching || id === approaching)
     .map(stop => ({ stop, distance: Math.hypot((stop.point.x - position.x) * .58, stop.point.depth - position.depth) }))
@@ -151,6 +154,7 @@ export function BusLobby({ active, character, roster, bindings, onService, onDep
     route.current = [];
     setApproaching(null);
     if (nearest.id === 'door') onDepart();
+    else if (nearest.id === 'chronicles') onService('chronicles');
     else setTalking(nearest);
   };
 
@@ -189,8 +193,8 @@ export function BusLobby({ active, character, roster, bindings, onService, onDep
         <div className="bus-stage">
         {active && <BusInterior />}
         {stops.map(stop => (
-          <button type="button" key={stop.id} className={`bus-stop bus-stop-${stop.id === 'door' || stop.id === 'driver' ? stop.id : 'passenger'}`}
-            data-nearby={nearest === stop} style={{ ...busPlacement(stop.point), zIndex: 105 }}
+          <button type="button" key={stop.id} className={`bus-stop bus-stop-${stop.passenger ? 'passenger' : stop.id}`}
+            data-nearby={nearest === stop} style={{ ...busPlacement(stop.id === 'chronicles' ? BUS_CHRONICLES_ALTAR : stop.point), zIndex: 105 }}
             aria-label={stop.passenger ? `${stop.passenger.name}, ${stop.label}` : stop.label}
             onClick={() => chooseStop(stop)}>
             {active && stop.passenger && <BusActor id={stop.passenger.id} point={stop.point} face={{ x: 0, depth: 1 }} />}
@@ -204,7 +208,7 @@ export function BusLobby({ active, character, roster, bindings, onService, onDep
       <footer className="bus-controls">
         <p>Flechas o teclas configuradas para moverte.</p>
         <button type="button" className="bus-interact" disabled={!nearest} onClick={interact}>
-          {nearest?.id === 'door' ? 'Bajar y jugar' : nearest ? 'Hablar' : 'Interactuar'}
+          {nearest?.id === 'door' ? 'Bajar y jugar' : nearest?.id === 'chronicles' ? 'Leer el tomo' : nearest ? 'Hablar' : 'Interactuar'}
           <kbd>{codeLabel(bindings.interact)}</kbd>
         </button>
       </footer>
@@ -223,7 +227,7 @@ export function BusLobby({ active, character, roster, bindings, onService, onDep
         <dialog className="bus-dialog" aria-labelledby="bus-speaker" onCancel={() => setTalking(null)}
           ref={dialog => { if (dialog && !dialog.open) dialog.showModal(); }}>
           {talking.passenger ? <CharacterPortrait id={talking.passenger.id} variant="idle" />
-            : <span className="bus-silhouette" aria-hidden="true" />}
+            : <img className="event-npc-portrait" src={eventNpcPortrait('merchant_bot')} alt="" />}
           <div>
             <h2 id="bus-speaker">{talking.passenger?.name ?? 'Kronos · Conductor'}</h2>
             {!talking.passenger && <p>Soy Kronos, el conductor. Bienvenido a tu última parada.</p>}
