@@ -1028,6 +1028,7 @@ export class GameEngine {
         status: r.status,
         discovered: r.discovered,
         label: r.label,
+        pendingInscription: r.discovered && r.status === 'cleared' && !!r.monumentId && !this.readMonuments.has(r.monumentId),
       })),
       corridors: (currentChamber ? [] : this.corridors).map((c) => {
         const a = this.rooms.find((r) => r.id === c.from);

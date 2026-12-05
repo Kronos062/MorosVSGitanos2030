@@ -100,6 +100,16 @@ function CoinMark() {
   return <span className="coin-mark" aria-hidden="true">M</span>;
 }
 
+function PendingInscriptionMark({ x, y, size }: { x?: number; y?: number; size: number }) {
+  return (
+    <svg x={x} y={y} width={size} height={size} viewBox="0 0 12 12" aria-hidden="true">
+      <path d="M2 0h8v1h1v9h1v2H0v-2h1V1h1z" fill="#291a35" />
+      <path d="M2 2h8v8H2z" fill="#d5b5f0" />
+      <path d="M4 4h4v1H4zm0 2h4v1H4zm0 2h3v1H4z" fill="#532f6a" />
+    </svg>
+  );
+}
+
 function MinimapView({ data, large = false }: { data: MinimapData; large?: boolean }) {
   const pad = 12;
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -120,8 +130,10 @@ function MinimapView({ data, large = false }: { data: MinimapData; large?: boole
   const scale = Math.min((boxW - pad * 2) / bw, (boxH - pad * 2) / bh);
   const tx = (x: number) => pad + (x - minX) * scale;
   const ty = (y: number) => pad + (y - minY) * scale;
+  const pending = data.rooms.filter(room => room.pendingInscription).length;
   return (
-    <svg width={boxW} height={boxH} className={large ? 'minimap-svg large' : 'minimap-svg'} viewBox={`0 0 ${boxW} ${boxH}`}>
+    <svg width={boxW} height={boxH} className={large ? 'minimap-svg large' : 'minimap-svg'} viewBox={`0 0 ${boxW} ${boxH}`}
+      role="img" aria-label={`Mapa de salas. Inscripciones pendientes en salas visitadas: ${pending}`}>
       <rect x={0} y={0} width={boxW} height={boxH} fill="rgba(10,12,16,0.92)" stroke="rgba(255,204,0,0.35)" />
       {data.corridors.map((c, i) => {
         if (!c.discovered) return null;
@@ -135,10 +147,19 @@ function MinimapView({ data, large = false }: { data: MinimapData; large?: boole
         if (r.kind === 'boss') fill = r.status === 'cleared' ? 'rgba(255,43,214,0.45)' : 'rgba(255,43,214,0.3)';
         if (r.kind === 'treasure') fill = 'rgba(255,225,74,0.35)';
         const isCurrent = r.id === data.currentRoomId;
+        const x = tx(r.bounds.x), y = ty(r.bounds.y);
+        const w = Math.max(4, r.bounds.w * scale), h = Math.max(4, r.bounds.h * scale);
+        const markSize = large ? 15 : 8;
         return (
           <g key={r.id}>
-            <rect x={tx(r.bounds.x)} y={ty(r.bounds.y)} width={Math.max(4, r.bounds.w * scale)} height={Math.max(4, r.bounds.h * scale)} fill={fill} stroke={isCurrent ? '#00f0ff' : 'rgba(255,255,255,0.2)'} strokeWidth={isCurrent ? 2 : 1} />
-            {large && <text x={tx(r.bounds.x) + (r.bounds.w * scale) / 2} y={ty(r.bounds.y) + (r.bounds.h * scale) / 2 + 3} textAnchor="middle" fill="#e2e8f0" fontSize={10} fontFamily="monospace">{r.label}</text>}
+            <rect x={x} y={y} width={w} height={h} fill={fill} stroke={isCurrent ? '#00f0ff' : 'rgba(255,255,255,0.2)'} strokeWidth={isCurrent ? 2 : 1} />
+            {r.pendingInscription ? (
+              <>
+                <title>Sala de la Memoria · Inscripción pendiente</title>
+                <PendingInscriptionMark x={Math.round(x + w / 2 - markSize / 2)}
+                  y={Math.round(y + (h >= markSize * 2 ? 3 : (h - markSize) / 2))} size={markSize} />
+              </>
+            ) : large && <text x={x + w / 2} y={y + h / 2 + 3} textAnchor="middle" fill="#e2e8f0" fontSize={10} fontFamily="monospace">{r.label}</text>}
           </g>
         );
       })}
@@ -1777,7 +1798,16 @@ export default function App() {
                 {stats.biomeIcon} {stats.biomeName.toUpperCase()} · MAPA {stats.mapNumber}/{stats.totalMaps}
               </h2>
               <p style={{ color: '#94a3b8', marginBottom: 12, fontSize: '0.85rem' }}>Sala actual, descubiertas y pasillos · {codeLabel(save.bindings.openMap)} / ESC para cerrar</p>
-              {stats.minimap && <MinimapView data={stats.minimap} large />}
+              {stats.minimap && (
+                <>
+                  <MinimapView data={stats.minimap} large />
+                  {stats.minimap.rooms.some(room => room.pendingInscription) && (
+                    <p className="minimap-inscription-legend">
+                      <PendingInscriptionMark size={14} /> Inscripción pendiente
+                    </p>
+                  )}
+                </>
+              )}
               <div className="menu-grid" style={{ marginTop: 16 }}>
                 <button type="button" className="menu-btn primary full-width" onClick={() => { audio.play('button'); if (mapOrigin === 'playing') engineRef.current?.resume(); setScreen(mapOrigin); }}>Cerrar mapa</button>
               </div>

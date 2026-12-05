@@ -190,6 +190,7 @@ export interface MinimapData {
     status: RoomNode['status'];
     discovered: boolean;
     label: string;
+    pendingInscription: boolean;
   }>;
   corridors: Array<{
     from: number;
