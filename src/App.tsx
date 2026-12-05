@@ -828,7 +828,7 @@ export default function App() {
     : ultimateNeedsEnergy ? `EN ${Math.floor(stats.energy ?? 0)}/${ultimateEnergyCost}` : 'Ultimate';
   const dashReady = stats.dashPct >= 1;
   const isKronos = selectedChar === KRONOS_ID && save.abyss === 'revealed';
-  const eventPortrait = eventData ? eventNpcPortrait(eventData.instance.id) : undefined;
+  const eventPortrait = eventData ? eventNpcPortrait(eventData.instance.presentation ?? eventData.instance.id) : undefined;
 
   return (
     <div id="game-root" data-abyss-run={inGame && isKronos ? true : undefined}>

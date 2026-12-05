@@ -504,6 +504,16 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
   discounted.forEach(option => assert.ok(option.actions.some(action => action.kind === 'lose_gold' && action.value === option.costGold)));
   const mystery = eventDirector.generateInstance('mystery_roulette', { ...ctx, merchantPriceMult: .75 }, () => .5);
   assert.ok(mystery.options?.some(option => option.costGold === 60));
+  for (const id of [merchant.id, shrine.id, 'altar_sangre']) {
+    const regular = eventDirector.generateInstance(id, ctx, () => .5);
+    const asKronos = eventDirector.generateInstance(id, { ...ctx, characterId: KRONOS_ID }, () => .5);
+    assert.equal(asKronos.id, regular.id);
+    assert.notEqual(asKronos.description, regular.description);
+    assert.deepEqual(asKronos.options, regular.options);
+    assert.equal(asKronos.presentation, id === merchant.id ? 'kronos-stock' : undefined);
+    assert.deepEqual(eventDirector.generateInstance(id, ctx, () => .5), regular);
+  }
+  assert.deepEqual(eventDirector.generateInstance(mystery.id, { ...ctx, characterId: KRONOS_ID }, () => .5), mystery);
 }
 
 {

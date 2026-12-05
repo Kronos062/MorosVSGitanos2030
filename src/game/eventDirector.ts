@@ -9,7 +9,8 @@
 import type { EventInstance, EventOption } from './types';
 import type { RunDirector } from './runDirector';
 import type { BiomeDef } from '../content/biomes';
-import { EVENT_NPCS } from './sprites/eventNpcs';
+import { KRONOS_ID } from '../content/kronos';
+import { EVENT_NPCS, KRONOS_EVENT_PRESENTATION } from './sprites/eventNpcs';
 
 export type EventType = 'altar' | 'merchant' | 'cursed' | 'shrine' | 'challenge' | 'mystery';
 
@@ -39,6 +40,7 @@ export const EVENT_DEFS: EventDef[] = [
 
 export interface EventGenCtx {
   mapNumber: number;
+  characterId?: string;
   merchantPriceMult?: number;
   directedWeapon: (tableId: string) => any;
   directedEquipment: (tableId: string) => any;
@@ -137,7 +139,8 @@ export class EventDirector {
   }
 
   generateInstance(id: string, ctx: EventGenCtx, rng: () => number): EventInstance {
-    const def = EVENT_DEFS.find(e => e.id === id)!;
+    const base = EVENT_DEFS.find(e => e.id === id)!;
+    const def = ctx.characterId === KRONOS_ID ? { ...base, ...KRONOS_EVENT_PRESENTATION[id] } : base;
     
     if (def.type === 'altar') {
       const opts: EventOption[] = [

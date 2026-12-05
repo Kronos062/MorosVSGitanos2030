@@ -1,6 +1,7 @@
 import { paintKronos, paintLady, paintWifi } from './eventNpcEffects';
 import { EVENT_NPC_COLORS, EVENT_NPC_PIXELS } from './eventNpcArt';
 import { APPROVED_NPC_ART } from './approvedNpcArt';
+import type { EventInstance } from '../types';
 
 export const EVENT_NPCS = {
   merchant_bot: {
@@ -20,6 +21,38 @@ export const EVENT_NPCS = {
   },
 } as const;
 
+export const KRONOS_EVENT_PRESENTATION: Readonly<Record<string, Pick<EventInstance, 'description'> &
+  Partial<Pick<EventInstance, 'name' | 'presentation'>> | undefined>> = {
+  merchant_bot: {
+    name: 'Provisiones del Abismo',
+    description: 'Puedes reponer equipo o curarte antes de seguir.',
+    presentation: 'kronos-stock',
+  },
+  altar_sangre: { description: 'Kronos. Si quieres mi ayuda, ya conoces el trato. Elige con cabeza…' },
+  shrine_light: { description: '¿Kronos? Justo tengo algo que te puede servir. Toma lo que necesites.' },
+};
+
+const KRONOS_STOCK_ART = {
+  rows: [
+    '........................',
+    '...IIIIIIIIIIIIIIIIII...',
+    '..IBBBBBBBBBBBBBBBBBBI..',
+    '.IBLLLLLLLLLLLLLLLLLLBI.',
+    '.IBWWWWWWWWWWWWWWWWWWBI.',
+    '.IBWWWHWWWWWWWWWWHWWWBI.',
+    '.IBWWWHWWWWWWWWWWHWWWBI.',
+    '.IBBBBBBBBBBBBBBBBBBBBI.',
+    '.IILLLLLLIIHHIILLLLLLII.',
+    '.IDDDDDDDIBLBIDDDDDDDDI.',
+    '.IDWDDWDDIBBBIDDWDDWDDI.',
+    '.IDDDWDDDDIIIDDDDDWDDDI.',
+    '.IIBBBBBBBBBBBBBBBBBBII.',
+    '..IIIIIIIIIIIIIIIIIIII..',
+    '.....IIII......IIII.....',
+  ],
+  colors: { I: '#160f23', B: '#633c8e', L: '#aa75cd', W: '#493b58', H: '#d9afed', D: '#30253d' },
+};
+
 type EventNpc = (typeof EVENT_NPCS)[keyof typeof EVENT_NPCS];
 const bitmaps = new Map<string, { canvas: HTMLCanvasElement; portrait?: string }>();
 
@@ -30,10 +63,10 @@ export function getEventNpc(id: string): EventNpc | undefined {
 function getBitmap(id: string) {
   const cached = bitmaps.get(id);
   if (cached) return cached;
-  const approved = APPROVED_NPC_ART[id];
+  const approved = id === 'kronos-stock' ? KRONOS_STOCK_ART : APPROVED_NPC_ART[id];
   const pixels = approved?.rows ?? EVENT_NPC_PIXELS[id];
   if (!pixels) return;
-  const colors = approved?.colors ?? EVENT_NPC_COLORS;
+  const colors: Record<string, string> = approved?.colors ?? EVENT_NPC_COLORS;
   const canvas = document.createElement('canvas');
   canvas.width = pixels[0].length;
   canvas.height = pixels.length;
@@ -55,7 +88,7 @@ function getBitmap(id: string) {
 }
 
 export function eventNpcPortrait(id: string) {
-  if (!getEventNpc(id)) return;
+  if (id !== 'kronos-stock' && !getEventNpc(id)) return;
   const bitmap = getBitmap(id);
   if (bitmap) return bitmap.portrait ??= bitmap.canvas.toDataURL();
 }
