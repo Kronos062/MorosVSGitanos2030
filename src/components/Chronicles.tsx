@@ -89,14 +89,19 @@ export function InscriptionDialog({ monument, unlocked, onClose }: {
   onClose: () => void;
 }) {
   return (
-    <dialog className="inscription-dialog" aria-labelledby="inscription-title"
+    <dialog className="inscription-dialog monument-page" aria-labelledby="inscription-title"
       ref={dialog => { if (dialog && !dialog.open) dialog.showModal(); }}
       onCancel={event => { event.preventDefault(); onClose(); }}>
-      <img src={monumentPortrait(monument)} alt="" />
-      <h2 id="inscription-title">{monument.title}</h2>
-      <p>{monument.inscription}</p>
-      {unlocked.length > 0 && <p className="inscription-unlocks" role="status">Logros desbloqueados · {unlocked.join(' · ')}</p>}
-      <button type="button" className="menu-btn" onClick={onClose}>Continuar</button>
+      <article className="monument-page-paper">
+        <img src={monumentPortrait(monument)} alt="" />
+        <div>
+          <div className="monument-page-category">{CHRONICLE_CATEGORIES[monument.category]}</div>
+          <h2 id="inscription-title">{monument.title}</h2>
+          <p>{monument.inscription}</p>
+          {unlocked.length > 0 && <p className="inscription-unlocks" role="status">Logros desbloqueados · {unlocked.join(' · ')}</p>}
+          <button type="button" className="menu-btn" onClick={onClose}>Continuar</button>
+        </div>
+      </article>
     </dialog>
   );
 }

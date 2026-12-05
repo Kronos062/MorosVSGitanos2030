@@ -79,3 +79,47 @@
 .abyss-audience { background: #171021; border-color: #694988; }
 .abyss-audience h2 { color: #d6a5ff; }
 .abyss-audience[data-revealed="true"] { border-color: #bd8aea; }
+
+.inscription-dialog.monument-page {
+  position: fixed;
+  inset: 0;
+  margin: auto;
+  width: min(94vw, 680px);
+  height: fit-content;
+  max-height: min(88vh, calc(100dvh - 24px));
+  padding: 6px;
+  border-color: #906a4d;
+  background: #472e2c;
+  box-shadow: 0 5px #1c1514;
+  color: #392722;
+  text-align: left;
+}
+.monument-page-paper {
+  display: grid;
+  grid-template-columns: minmax(74px, .75fr) minmax(0, 2fr);
+  align-items: center;
+  padding: clamp(14px, 3.5vw, 32px);
+  gap: clamp(10px, 3vw, 24px);
+  background: linear-gradient(90deg, #d6b88c, #f3dfb8 11% 96%, #e0c599);
+  border: 1px solid #b1916e;
+  box-shadow: inset 0 -3px #a7855f, inset 0 -5px #ceb185, inset 5px 0 #c6a67d;
+}
+.monument-page .monument-page-category { color: #63443b; font: 600 .85rem var(--px-font, monospace); }
+.monument-page img {
+  justify-self: center;
+  width: min(100%, 152px);
+  max-height: 34dvh;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.monument-page h2 {
+  margin: 4px 0 10px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid #ac8d69;
+  color: #4b2929;
+  font-size: clamp(1.15rem, 3.25vw, 1.8rem);
+  line-height: 1.12;
+}
+.monument-page p { margin: 0 0 12px; color: #392722; font-size: clamp(.85rem, 2vw, 1.02rem); line-height: 1.55; }
+.monument-page .inscription-unlocks { color: #62432d; font-size: .82rem; }
+.monument-page .menu-btn { min-height: 36px; }
