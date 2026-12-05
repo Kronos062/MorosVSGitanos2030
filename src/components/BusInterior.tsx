@@ -5,8 +5,8 @@ import { drawSeatedKronos } from '../game/sprites/eventNpcs';
 import { drawChronicleAltar } from '../game/sprites/chronicleAltar';
 
 export type BusPoint = { x: number; depth: number };
-export const BUS_CHRONICLES_STOP: BusPoint = { x: -.32, depth: .9 };
-export const BUS_CHRONICLES_ALTAR: BusPoint = { x: -.66, depth: .9 };
+export const BUS_CHRONICLES_STOP: BusPoint = { x: .32, depth: .95 };
+export const BUS_CHRONICLES_ALTAR: BusPoint = { x: .66, depth: .95 };
 const ROWS = [.30, .52, .74];
 const WIDTH = 320;
 const HEIGHT = 180;
@@ -21,7 +21,7 @@ export function busPlacement(point: BusPoint): CSSProperties {
 }
 
 export function busWalkable({ x, depth }: BusPoint) {
-  if (x < -.51 && Math.abs(depth - BUS_CHRONICLES_ALTAR.depth) < .053) return false;
+  if (x > .51 && Math.abs(depth - BUS_CHRONICLES_ALTAR.depth) < .053) return false;
   return Math.abs(x) <= .93 && depth >= .12 && depth <= .96 &&
     (Math.abs(x) <= .38 || ROWS.every(row => Math.abs(depth - row) > .064));
 }
