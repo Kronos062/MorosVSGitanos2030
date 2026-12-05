@@ -228,6 +228,7 @@ export interface EventInstance {
   icon: string;
   color: string;
   type: string;
+  presentation?: 'kronos-stock';
   options?: EventOption[];
   combatRules?: {
     isCursed: boolean;

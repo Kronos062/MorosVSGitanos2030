@@ -2,7 +2,7 @@ import { CHARACTERS, getCharacter, getCharactersByFaction, type CharacterDef } f
 import { KRONOS_ID } from '../content/kronos';
 import { KRONOS_MONUMENT_NOTES } from '../content/kronosMonumentNotes';
 import { drawPetSprite } from './sprites/petSprites';
-import { drawEventNpc, EVENT_NPC_DEPARTURE_DURATION, getEventNpc } from './sprites/eventNpcs';
+import { drawEventNpc, drawEventNpcFigure, EVENT_NPC_DEPARTURE_DURATION, getEventNpc } from './sprites/eventNpcs';
 import { spriteAtlas } from './sprites/spriteAtlas';
 import { drawHostileShot, drawRoomDoors } from './sprites/roomDoors';
 import { drawEnemyAim, drawSpreadAim } from './sprites/enemyAim';
@@ -2324,6 +2324,7 @@ export class GameEngine {
         evId,
         {
           mapNumber: this.mapNumber,
+          characterId: this.characterId,
           merchantPriceMult: this.runDirector.getWorldEvent()?.mods.merchantPrices,
           directedWeapon: (t) => this.directedWeapon(t),
           directedEquipment: (t) => this.directedEquipment(t),
@@ -4744,7 +4745,7 @@ export class GameEngine {
 
       audio.play('levelup');
       ent.active = false;
-      if (getEventNpc(ent.instance.id)) ent.departedAt = this.worldTime;
+      if (!ent.instance.presentation && getEventNpc(ent.instance.id)) ent.departedAt = this.worldTime;
 
       for (const a of opt.actions) {
         if (a.kind === 'stat_mod') {
@@ -5149,6 +5150,10 @@ export class GameEngine {
 
     for (const ev of this.eventEntities) {
       if (!ev.active && (ev.departedAt === undefined || this.worldTime - ev.departedAt >= EVENT_NPC_DEPARTURE_DURATION)) continue;
+      if (ev.instance.presentation === 'kronos-stock') {
+        drawEventNpcFigure(ctx, ev.instance.presentation, ev.x, ev.y + 10, 29);
+        continue;
+      }
       if (drawEventNpc(ctx, ev.instance.id, ev.x, ev.y, this.worldTime, ev.departedAt)) continue;
       ctx.save();
       ctx.translate(ev.x, ev.y);
