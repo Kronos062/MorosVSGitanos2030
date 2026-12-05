@@ -1,0 +1,91 @@
+.overlay .screen .screen-content.kronos-results {
+  color: #eee1fa;
+  background: linear-gradient(160deg, #281939, #120e1c 76%);
+  border: 1px solid #825ba6;
+  box-shadow: inset 0 2px #4e3467, 0 12px 32px rgb(7 3 12 / 65%);
+}
+
+.kronos-finale {
+  display: grid;
+  grid-template-columns: minmax(74px, .34fr) 1fr;
+  align-items: center;
+  gap: clamp(8px, 3vw, 22px);
+  margin-bottom: 12px;
+  border-bottom: 2px solid #533772;
+  text-align: left;
+}
+
+.overlay .screen .kronos-finale .section-title {
+  margin: 0;
+  padding: 0;
+  color: #f0daff !important;
+  font-size: clamp(1.35rem, 3.8vw, 2.45rem);
+  line-height: 1;
+  background: none;
+  text-shadow: 2px 3px #2c1448;
+}
+
+.kronos-finale-result {
+  display: block;
+  margin-bottom: 5px;
+  color: #c9a8f3;
+  font: .78rem var(--px-font);
+}
+
+.kronos-finale-art {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  height: clamp(74px, 20vh, 132px);
+  place-items: end center;
+  overflow: hidden;
+}
+
+.kronos-finale-rift {
+  position: absolute;
+  inset: 5px 5% 0;
+  z-index: -1;
+  background: linear-gradient(0deg, #9050bf, #452760 46%, #261735);
+  clip-path: polygon(0 100%, 0 68%, 7% 68%, 7% 39%, 17% 39%, 17% 21%, 32% 21%, 32% 9%, 68% 9%, 68% 21%, 83% 21%, 83% 39%, 93% 39%, 93% 68%, 100% 68%, 100% 100%);
+}
+
+.kronos-finale .pixel-portrait {
+  display: block;
+  width: 82%;
+  height: 100%;
+  min-height: 0;
+  image-rendering: pixelated;
+  object-position: center bottom;
+}
+
+.kronos-finale[data-fell] .pixel-portrait {
+  animation: kronos-withdraw .68s steps(6, end) both;
+}
+
+@keyframes kronos-withdraw {
+  from { clip-path: inset(0); transform: translateY(0); opacity: 1; }
+  to { clip-path: inset(44% 0 0); transform: translateY(28%); opacity: .18; }
+}
+
+.kronos-results .detail-box {
+  background: #181020;
+  border-color: #634586;
+}
+
+.kronos-results .stat-value { color: #ead9f6; }
+.kronos-results .stat-value.score { color: #e0bd78; }
+
+.overlay .screen .screen-content.kronos-results > .menu-grid .menu-btn.primary {
+  color: #f4e3ff;
+  background: #422667;
+  border-color: #986bc4;
+  box-shadow: 0 3px #231236;
+}
+
+.overlay .screen .screen-content.kronos-results > .menu-grid .menu-btn.primary:is(:hover, :focus-visible) {
+  background: #603691;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .kronos-finale[data-fell] .pixel-portrait { animation: none; }
+}

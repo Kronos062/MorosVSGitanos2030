@@ -9,6 +9,7 @@ import { BusCasino } from './components/BusCasino';
 import { BusGacha } from './components/BusGacha';
 import { BusMuseum } from './components/BusMuseum';
 import { AbyssAudience, Chronicles, GardenNote, HispaniaHistory, InscriptionDialog } from './components/Chronicles';
+import { KronosFinale } from './components/KronosFinale';
 import { MONUMENTS, type Monument } from './content/monuments';
 import { getAbyssAudience, type AbyssAudienceScript } from './content/abyss';
 import { hasCompleteChronicle } from './content/hispaniaHistory';
@@ -826,10 +827,11 @@ export default function App() {
     ? `${Math.ceil(ultimateCooldown)} s`
     : ultimateNeedsEnergy ? `EN ${Math.floor(stats.energy ?? 0)}/${ultimateEnergyCost}` : 'Ultimate';
   const dashReady = stats.dashPct >= 1;
+  const isKronos = selectedChar === KRONOS_ID && save.abyss === 'revealed';
   const eventPortrait = eventData ? eventNpcPortrait(eventData.instance.id) : undefined;
 
   return (
-    <div id="game-root" data-abyss-run={inGame && selectedChar === KRONOS_ID && save.abyss === 'revealed' ? true : undefined}>
+    <div id="game-root" data-abyss-run={inGame && isKronos ? true : undefined}>
       <canvas ref={canvasRef} className="game-canvas" />
       {arrival && <div className="map-arrival" role="status" data-world-event={!!arrival.worldEvent}>
         <div>
@@ -1797,8 +1799,10 @@ export default function App() {
 
         {(screen === 'gameover' || screen === 'victory') && (
           <div className="screen">
-            <div className="screen-content">
-              <h2 className="section-title" style={{ color: endResult === 'victory' ? '#39ff88' : '#ff2a4b' }}>{endResult === 'victory' ? 'VICTORIA 2030' : 'CAÍDA EN LAS CALLES'}</h2>
+            <div className={isKronos ? 'screen-content kronos-results' : 'screen-content'}>
+              {isKronos
+                ? <KronosFinale won={screen === 'victory'} fell={screen === 'gameover' && stats.hp <= 0} />
+                : <h2 className="section-title" style={{ color: endResult === 'victory' ? '#39ff88' : '#ff2a4b' }}>{endResult === 'victory' ? 'VICTORIA 2030' : 'CAÍDA EN LAS CALLES'}</h2>}
               <div className="detail-box">
                 <div className="stat-row"><span>Puntos</span><span className="stat-value score">{stats.score.toLocaleString()}</span></div>
                 <div className="stat-row"><span>Salas</span><span className="stat-value">{stats.roomsCleared}/{stats.roomsTotal}</span></div>
@@ -1829,8 +1833,8 @@ export default function App() {
                   runUnlocks.newHighScore;
                 if (!hasUnlocks) return null;
                 return (
-                  <div className="detail-box" style={{ borderColor: 'rgba(255,204,0,0.4)' }}>
-                    <div style={{ fontWeight: 800, color: '#ffe14a', letterSpacing: '0.12em', marginBottom: 8 }}>
+                  <div className="detail-box" style={isKronos ? undefined : { borderColor: 'rgba(255,204,0,0.4)' }}>
+                    <div style={{ fontWeight: 800, color: isKronos ? '#e5c4ff' : '#ffe14a', letterSpacing: '0.12em', marginBottom: 8 }}>
                       DESBLOQUEOS DE ESTA PARTIDA
                     </div>
                     {runUnlocks.newHighScore && (
