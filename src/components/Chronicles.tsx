@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { CHRONICLE_CATEGORIES, MONUMENTS, type Monument } from '../content/monuments';
 import { ABYSS_DIALOGUE, ABYSS_REVEAL_LINE, FINAL_CHRONICLE, type AbyssProgress } from '../content/abyss';
 import { eventNpcPortrait } from '../game/sprites/eventNpcs';
@@ -10,44 +11,47 @@ export function Chronicles({ read, abyss, onVisit, onClose }: {
   onVisit: () => void;
   onClose: () => void;
 }) {
-  const count = MONUMENTS.filter(monument => read[monument.id]).length;
+  const [bookPage, setBookPage] = useState(0);
   const revealed = abyss === 'revealed';
+  const pages = MONUMENTS.filter(monument => read[monument.id]).map(monument => ({
+    id: monument.id, title: monument.title, category: CHRONICLE_CATEGORIES[monument.category],
+    text: monument.inscription, monument,
+  }));
+  const pageCount = pages.length + Number(revealed);
+  const index = Math.min(bookPage, Math.max(0, pageCount - 1));
+  const finalPage = revealed && index === pages.length;
+  const page = finalPage
+    ? { title: 'El autor de las Crónicas', category: 'El verdadero Abismo', text: FINAL_CHRONICLE }
+    : pages[index];
+  const portrait = finalPage ? eventNpcPortrait('merchant_bot')
+    : pages[index] ? monumentPortrait(pages[index].monument) : undefined;
   return (
     <div className="screen">
       <div className="screen-content chronicles">
         <h2 className="section-title">Crónicas de Hispania</h2>
-        <p>{count + Number(revealed)}/{MONUMENTS.length + Number(revealed)} entradas descubiertas</p>
-        {count === 0 && !revealed && <p>Aún no has leído ninguna inscripción.</p>}
-        <div className="list-scroll chronicle-categories">
-          {Object.entries(CHRONICLE_CATEGORIES).map(([category, name]) => {
-            const entries = MONUMENTS.filter(monument => monument.category === category);
-            const discovered = entries.filter(monument => read[monument.id]);
-            if (discovered.length === 0) return null;
-            return (
-              <details key={category} className="chronicle-category">
-                <summary>{name} <span>{discovered.length}/{entries.length}</span></summary>
-                {discovered.map(monument => (
-                  <article className="chronicle-entry" key={monument.id}>
-                    <img src={monumentPortrait(monument)} alt="" />
-                    <div><h3>{monument.title}</h3><p>{monument.inscription}</p></div>
-                  </article>
-                ))}
-              </details>
-            );
-          })}
-          {revealed && (
-            <details className="chronicle-category">
-              <summary>El verdadero Abismo <span>1/1</span></summary>
-              <article className="chronicle-entry">
-                <img src={eventNpcPortrait('merchant_bot')} alt="" />
-                <div><h3>El autor de las Crónicas</h3><p>{FINAL_CHRONICLE}</p></div>
-              </article>
-            </details>
-          )}
+        <p className="chronicles-progress">{pageCount}/{MONUMENTS.length + Number(revealed)} entradas descubiertas</p>
+        <div className="chronicle-book">
+          <div className="chronicle-leaf chronicle-plate">
+            {page && <span className="chronicle-section">{page.category}</span>}
+            {portrait && <img src={portrait} alt="" />}
+            {page && <span className="chronicle-folio" aria-live="polite">Página {index + 1} de {pageCount}</span>}
+          </div>
+          <article className="chronicle-leaf chronicle-text" key={finalPage ? 'abyss' : pages[index]?.id ?? 'empty'}>
+            {page ? <><h3>{page.title}</h3><p>{page.text}</p></>
+              : <p>Aún no has leído ninguna inscripción.</p>}
+          </article>
         </div>
+        {pageCount > 1 && <nav aria-label="Páginas del tomo" className="chronicle-navigation">
+          <button type="button" className="menu-btn" disabled={index === 0} onClick={() => setBookPage(index - 1)}>Anterior</button>
+          <select aria-label="Ir a una historia" className="menu-btn" value={index} onChange={event => setBookPage(Number(event.target.value))}>
+            {pages.map((entry, i) => <option value={i} key={entry.id}>{entry.title}</option>)}
+            {revealed && <option value={pages.length}>El autor de las Crónicas</option>}
+          </select>
+          <button type="button" className="menu-btn" disabled={index === pageCount - 1} onClick={() => setBookPage(index + 1)}>Siguiente</button>
+        </nav>}
         <div className="screen-actions">
           {abyss !== 'unseen' && <button type="button" className="menu-btn" onClick={onVisit}>Regresar al Abismo</button>}
-          <button type="button" className="menu-btn" onClick={onClose}>Volver</button>
+          <button type="button" className="menu-btn" onClick={onClose}>Cerrar el tomo</button>
         </div>
       </div>
     </div>

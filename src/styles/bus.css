@@ -17,7 +17,6 @@
   grid-template-columns: 1fr 1fr;
 }
 
-.bus-start-content .menu-grid > :last-child { grid-column: 1 / -1; }
 .overlay .screen .section-nav {
   display: flex;
   flex-wrap: wrap;
