@@ -22,5 +22,6 @@ Revisión del GDD de 204 páginas frente al flujo actual del juego. Las decision
 | Identidad visual de Kronos | Tiene una variante morada del HUD y del mando táctil, y un efecto dimensional en pixel art al entrar en otra sala o cruzar un portal secreto. Su pantalla de resultados distingue la victoria, la caída en combate y la retirada. Al caer, su sprite se desvanece en una grieta. Los efectos respetan la reducción de movimiento. |
 | Encuentros exclusivos de Kronos | Lady69Dark y Wifi lo reconocen con un saludo propio. Su encuentro de comerciante se presenta como un cofre de provisiones, con las mismas compras y precios del puesto. |
 | Efectos de Kronos | La Voluntad del Abismo dispara una onda morada con forma de media luna en pixel art. Kronos deja un sello morado al abrir un cofre. El sello respeta la reducción de movimiento. |
+| Índices de los tomos | Las Crónicas agrupan en el índice las inscripciones leídas por tema y muestran su progreso sobre 22. El capítulo del Abismo tras la revelación tiene su propia entrada. El tomo morado ofrece un índice de sus diez capítulos. |
 
 El cooperativo figura en el capítulo 10.12 como expansión futura. Los cambios recientes del vestíbulo y la partida se siguen en la sección 8 de CONTEXTO_PARA_CONTINUAR.md.
