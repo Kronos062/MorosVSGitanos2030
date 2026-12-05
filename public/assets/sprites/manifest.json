@@ -1630,6 +1630,12 @@
       "muzzle": 34,
       "pixelScale": 1.65
     },
+    "myth_abyss_will": {
+      "image": "weapons/myth_abyss_will.png",
+      "grip": { "x": 13, "y": 17 },
+      "muzzle": 33,
+      "pixelScale": 1.65
+    },
     "myth_metalcoti": {
       "image": "weapons/myth_metalcoti.png",
       "grip": { "x": 12, "y": 13 },

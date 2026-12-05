@@ -22,7 +22,7 @@ export function drawAbyssGate(ctx: CanvasRenderingContext2D, x: number, y: numbe
   }
 }
 
-export function drawTrueAbyss(ctx: CanvasRenderingContext2D, bounds: RoomBounds, time: number, revealed: boolean) {
+export function drawTrueAbyss(ctx: CanvasRenderingContext2D, bounds: RoomBounds, time: number, revealed: boolean, returned = false) {
   const { x, y, w, h } = bounds;
   ctx.fillStyle = '#09060e';
   ctx.fillRect(x - 1800, y - 1000, w + 3600, h + 2000);
@@ -64,9 +64,9 @@ export function drawTrueAbyss(ctx: CanvasRenderingContext2D, bounds: RoomBounds,
   ctx.fillStyle = '#dfaf53';
   ctx.fillRect(tx + 30, ty + 21, 18, 5);
   for (const offset of [30, 37, 45]) ctx.fillRect(tx + offset, ty + 17, 3, 4);
-  if (revealed) {
+  if (revealed && !returned) {
     drawEventNpcFigure(ctx, 'merchant_bot', tx, ty + 9, 60);
-  } else {
+  } else if (!returned) {
     ctx.fillStyle = '#23142e';
     ctx.fillRect(tx - 10, ty - 42, 20, 33);
     ctx.fillRect(tx - 16, ty - 23, 32, 23);

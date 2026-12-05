@@ -8,14 +8,16 @@ import { BusLobby, type BusService } from './components/BusLobby';
 import { BusCasino } from './components/BusCasino';
 import { BusGacha } from './components/BusGacha';
 import { BusMuseum } from './components/BusMuseum';
-import { AbyssAudience, Chronicles, InscriptionDialog } from './components/Chronicles';
+import { AbyssAudience, Chronicles, GardenNote, HispaniaHistory, InscriptionDialog } from './components/Chronicles';
 import type { Monument } from './content/monuments';
 import { ABYSS_DIALOGUE, ABYSS_REVEAL_LINE } from './content/abyss';
+import { hasCompleteChronicle } from './content/hispaniaHistory';
+import { ABYSS_WEAPON, KRONOS_ID } from './content/kronos';
 import { BusRecords } from './components/BusRecords';
 import { getLegacyRelic, LEGACY_RELICS } from './content/items';
 import { DragonMark, LegacyMark, LegacyProgress, LegacyRelic, VoidMark } from './components/DragonLegacy';
 import { DEFAULT_ULTIMATE_ENERGY_COST, getWeaponLegacyKind, WEAPON_LEGACIES } from './content/weaponLegacies';
-import { CHARACTERS, getCharacter, getCharactersByFaction, factionColor, factionName, formatPassiveMod } from './content/characters';
+import { CHARACTERS, getCharacter, getCharactersByFaction, getPlayableCharacters, factionColor, factionName, formatPassiveMod } from './content/characters';
 import type { Faction } from './content/characters';
 import { getBaseWeapon, WEAPON_RARITY_COLORS, WEAPON_BASES } from './content/weapons';
 import { ASCENSION_LEVELS } from './content/ascension';
@@ -424,6 +426,7 @@ export default function App() {
   const [eventData, setEventData] = useState<{ instance: EventInstance; resolve: (idx: number | null) => void } | null>(null);
   const [inscription, setInscription] = useState<{ monument: Monument; previousAchievements: AchievementFlags } | null>(null);
   const [audienceLine, setAudienceLine] = useState(0);
+  const [gardenMessage, setGardenMessage] = useState<{ title: string; text: string } | null>(null);
   const [pauseSection, setPauseSection] = useState<PauseSection>('overview');
   const [mapOrigin, setMapOrigin] = useState<'playing' | 'paused'>('playing');
   const runStartRef = useRef<{ armory: Record<string, boolean>; bestiary: Record<string, number>; highestAscension: number; topScore: number; achievements: AchievementFlags }>({
@@ -441,10 +444,12 @@ export default function App() {
 
   const inGame = screen === 'playing' || screen === 'paused' || screen === 'levelup' || screen === 'build' || screen === 'map';
   const hasFaction = save.faction !== null;
-  const availableChars = useMemo(
+  const historyUnlocked = hasCompleteChronicle(save.monuments, save.abyss);
+  const factionChars = useMemo(
     () => (hasFaction ? getCharactersByFaction(save.faction!) : CHARACTERS),
     [hasFaction, save.faction],
   );
+  const availableChars = useMemo(() => getPlayableCharacters(save.faction, save.abyss), [save.faction, save.abyss]);
   const selected = useMemo(() => getCharacter(selectedChar), [selectedChar]);
 
   useEffect(() => {
@@ -540,6 +545,10 @@ export default function App() {
       setInscription({ monument, previousAchievements: economySave.current.progress.achievements });
       setScreen('monument');
     });
+    const offGardenNote = engine.onGardenMessage(message => {
+      setGardenMessage(message);
+      setScreen('garden-note');
+    });
     const offAbyss = engine.onAbyss(phase => {
       if (phase === 'available') {
         setSave(recordAbyssPassage);
@@ -581,7 +590,7 @@ export default function App() {
     return () => {
       flushKills();
       window.removeEventListener('pagehide', flushKills);
-      offStats(); offLevel(); offEnd(); offWeapon(); offRelic(); offPet(); offMonument(); offAbyss(); offKill(); offItem(); offChoice(); offEvent();
+      offStats(); offLevel(); offEnd(); offWeapon(); offRelic(); offPet(); offMonument(); offGardenNote(); offAbyss(); offKill(); offItem(); offChoice(); offEvent();
       engine.destroy(); engineRef.current = null;
     };
   }, []);
@@ -664,7 +673,7 @@ export default function App() {
       armory: { ...save.armory },
       bestiary: { ...save.bestiary },
       highestAscension: save.highestAscension,
-      topScore: save.highScores[0]?.score ?? 0,
+      topScore: (selectedChar === KRONOS_ID ? save.abyssScores : save.highScores)[0]?.score ?? 0,
       achievements: save.progress.achievements,
     };
     const runDate = new Date().toISOString();
@@ -674,7 +683,7 @@ export default function App() {
       const ownedPets = Object.keys(save.pets).filter(id => save.pets[id]);
       const readMonuments = Object.keys(save.monuments).filter(id => save.monuments[id]);
       engine.start(selectedChar, save.upgrades, save.bindings, save.equippedPet, seedInput.trim() || undefined,
-        save.activeAscension, save.assistMode, ownedPets, readMonuments);
+        save.activeAscension, save.assistMode, ownedPets, readMonuments, save.abyss);
       const { mapNumber, biomeName, worldEvent } = engine.getStats();
       if (worldEvent) setSave(prev => recordWorldEvent(prev, worldEvent.id, runDate));
       mapShown.current = mapNumber;
@@ -684,7 +693,7 @@ export default function App() {
     setSeedInput('');
     setRescuedPet(null);
     setEndResult(null); setSkillChoices([]); setScreen('playing');
-  }, [selectedChar, save.upgrades, save.bindings, save.equippedPet, save.activeAscension, save.assistMode, save.armory, save.bestiary, save.highestAscension, save.highScores, save.progress.achievements, save.pets, save.monuments, seedInput]);
+  }, [selectedChar, save.upgrades, save.bindings, save.equippedPet, save.activeAscension, save.assistMode, save.armory, save.bestiary, save.highestAscension, save.highScores, save.abyssScores, save.progress.achievements, save.pets, save.monuments, save.abyss, seedInput]);
 
   const playFromMenu = () => {
     if (window.matchMedia('(hover: none) and (pointer: coarse)').matches &&
@@ -713,11 +722,16 @@ export default function App() {
     const engine = engineRef.current;
     if (!engine || save.abyss === 'unseen') return;
     setBusService(null);
-    engine.start(selectedChar, save.upgrades, save.bindings);
+    engine.start(selectedChar, save.upgrades, save.bindings, null, undefined, 0, false, [], [], save.abyss);
     engine.resumeAbyssVisit(save.abyss);
   };
   const advanceAudience = () => {
     const engine = engineRef.current;
+    if (selectedChar === KRONOS_ID) {
+      engine?.revealAbyssSpeaker();
+      if (engine?.completeAbyssAudience()) setScreen('playing');
+      return;
+    }
     if (audienceLine === ABYSS_DIALOGUE.length - 1) {
       if (engine?.completeAbyssAudience()) {
         setSave(recordAbyssAudience);
@@ -729,6 +743,7 @@ export default function App() {
     setAudienceLine(audienceLine + 1);
   };
   const openBusService = (service: BusService) => {
+    if (service === 'hispania-history' && !historyUnlocked) return;
     audio.play('button');
     setBusService(service);
     setScreen(service);
@@ -939,7 +954,7 @@ export default function App() {
       )}
 
       {(screen === 'bus' || screen === 'ascension' || screen === 'credits' || (busService !== null && screen === busService)) && (
-        <BusLobby active={screen === 'bus'} character={selected} roster={availableChars}
+        <BusLobby active={screen === 'bus'} character={selected} roster={factionChars} historyUnlocked={historyUnlocked}
           bindings={save.bindings} onService={openBusService} onDepart={startGame}
           onDifficulty={() => setScreen('ascension')} onCredits={() => setScreen('credits')} onMenu={backToMenu} />
       )}
@@ -1007,8 +1022,15 @@ export default function App() {
 
         {screen === 'chronicles' && <Chronicles read={save.monuments} abyss={save.abyss} onVisit={revisitAbyss}
           onClose={returnToBus} />}
+        {screen === 'hispania-history' && <HispaniaHistory read={save.monuments} abyss={save.abyss} onClose={returnToBus} />}
 
-        {screen === 'audience' && <AbyssAudience line={audienceLine} interactKey={save.bindings.interact} onAdvance={advanceAudience} />}
+        {screen === 'audience' && <AbyssAudience line={audienceLine} interactKey={save.bindings.interact} onAdvance={advanceAudience}
+          returningAsKronos={selectedChar === KRONOS_ID} />}
+        {screen === 'garden-note' && gardenMessage && <GardenNote message={gardenMessage} onClose={() => {
+          setGardenMessage(null);
+          engineRef.current?.resume();
+          setScreen('playing');
+        }} />}
 
         {screen === 'monument' && inscription && <InscriptionDialog monument={inscription.monument}
           unlocked={ACHIEVEMENTS.filter(({ id }) => save.progress.achievements[id] && !inscription.previousAchievements[id]).map(entry => entry.name)}
@@ -1053,6 +1075,7 @@ export default function App() {
                         <div><dt>Crítico</dt><dd>{Math.round(selected.stats.critChance * 100)}%</dd></div>
                       </dl>
                       <p className="character-weapon">Arma inicial · {getBaseWeapon(selected.startingWeapon).name}</p>
+                      {selected.id === KRONOS_ID && <p>Estadísticas y habilidades en pruebas de balance.</p>}
                       <div className="character-power">
                         <h3>Pasiva · {selected.passiveName}</h3>
                         <p>{selected.passive.map(formatPassiveMod).join(' · ')}</p>
@@ -1129,7 +1152,7 @@ export default function App() {
             <div className="screen-content">
               <h2 className="section-title" style={{ color: '#ffe14a' }}>ARMERÍA DE ARMAS</h2>
               <div className="list-scroll armory-grid">
-                {WEAPON_BASES.map((w) => {
+                {(save.abyss === 'revealed' ? [...WEAPON_BASES, ABYSS_WEAPON] : WEAPON_BASES).map((w) => {
                   const discovered = !!save.armory[w.id];
                   const legacy = discovered ? getWeaponLegacyKind(w.id) : undefined;
                   return (
@@ -1431,7 +1454,7 @@ export default function App() {
 
                   <button type="button" className="menu-btn" style={{ marginBottom: 10, width: '100%' }} onClick={() => {
                     audio.play('button');
-                    const fresh: SaveData = { faction: null, gold: 0, armory: { pulse_pistol: true }, bestiary: {}, relics: {}, worldEvents: {}, monuments: {}, abyss: 'unseen', upgrades: { permHpLevel: 0, permDamageLevel: 0 }, highScores: [], progress: newRunProgress(), volume: save.volume, sfxVolume: save.sfxVolume, bindings: { ...DEFAULT_BINDINGS }, pets: {}, equippedPet: null, highestAscension: 0, activeAscension: 0, tutorialSeen: false, assistMode: false, menuMusicId: 'menu1' };
+                    const fresh: SaveData = { faction: null, gold: 0, armory: { pulse_pistol: true }, bestiary: {}, relics: {}, worldEvents: {}, monuments: {}, abyss: 'unseen', upgrades: { permHpLevel: 0, permDamageLevel: 0 }, highScores: [], abyssScores: [], progress: newRunProgress(), volume: save.volume, sfxVolume: save.sfxVolume, bindings: { ...DEFAULT_BINDINGS }, pets: {}, equippedPet: null, highestAscension: 0, activeAscension: 0, tutorialSeen: false, assistMode: false, menuMusicId: 'menu1' };
                     writeSave(fresh); setSave(fresh); setRebinding(null); setScreen('menu');
                   }}>Borrar progreso</button>
 
@@ -1819,7 +1842,7 @@ export default function App() {
                         <div style={{ fontSize: '0.72rem', color: '#8891b8', letterSpacing: '0.1em' }}>ARMAS NUEVAS (ARMERÍA)</div>
                         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
                           {runUnlocks.weapons.map((id) => {
-                            const w = WEAPON_BASES.find((b) => b.id === id);
+                            const w = id === ABYSS_WEAPON.id ? ABYSS_WEAPON : WEAPON_BASES.find((b) => b.id === id);
                             return (
                               <span key={id} style={{ fontSize: '0.78rem', padding: '2px 8px', borderRadius: 3, border: `1px solid ${w?.color ?? '#888'}55`, color: w?.color ?? '#e2e8f0' }}>
                                 {w?.name ?? id}

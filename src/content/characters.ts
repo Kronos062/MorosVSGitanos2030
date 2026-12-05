@@ -1,3 +1,6 @@
+import type { AbyssProgress } from './abyss';
+import { KRONOS, KRONOS_ID } from './kronos';
+
 export type Faction = 'bando_moros' | 'bando_gitanos';
 
 /**
@@ -14,7 +17,7 @@ export interface CharacterPassiveMod {
 export interface CharacterDef {
   id: string;
   name: string;
-  faction: Faction;
+  faction: Faction | 'independent';
   stats: { hp: number; speed: number; armor: number; critChance: number };
   energy: number;
   speedPct: number;
@@ -238,6 +241,7 @@ export const CHARACTERS: CharacterDef[] = [
 ];
 
 export function getCharacter(id: string): CharacterDef {
+  if (id === KRONOS_ID) return KRONOS;
   return CHARACTERS.find((c) => c.id === id) ?? CHARACTERS[0];
 }
 
@@ -245,10 +249,17 @@ export function getCharactersByFaction(faction: Faction): CharacterDef[] {
   return CHARACTERS.filter((c) => c.faction === faction);
 }
 
+export function getPlayableCharacters(faction: Faction | null, abyss: AbyssProgress) {
+  const roster = faction ? getCharactersByFaction(faction) : CHARACTERS;
+  return abyss === 'revealed' ? [...roster, KRONOS] : roster;
+}
+
 export function factionColor(faction: Faction): string {
   return faction === 'bando_moros' ? '#00f0ff' : '#ff2bd6';
 }
 
-export function factionName(faction: Faction): string {
+export function factionName(faction: CharacterDef['faction']): string {
+  if (faction === 'independent') return 'Independiente';
   return faction === 'bando_moros' ? 'Moros' : 'Gitanos';
 }
+

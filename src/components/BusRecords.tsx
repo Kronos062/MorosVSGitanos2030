@@ -19,9 +19,11 @@ function playtime(milliseconds: number) {
   return hours ? `${number.format(hours)} h ${minutes} min` : `${minutes} min ${seconds % 60} s`;
 }
 
-export function BusRecords({ save, onClose }: { save: Pick<SaveData, 'highScores' | 'progress'>; onClose: () => void }) {
+export function BusRecords({ save, onClose }: { save: Pick<SaveData, 'highScores' | 'abyssScores' | 'abyss' | 'progress'>; onClose: () => void }) {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>('scores');
-  const { highScores, progress } = save;
+  const [scores, setScores] = useState<'standard' | 'abyss'>('standard');
+  const { progress } = save;
+  const highScores = scores === 'abyss' && save.abyss === 'revealed' ? save.abyssScores : save.highScores;
   const unlocked = ACHIEVEMENTS.filter(({ id }) => progress.achievements[id]).length;
   const characters = CHARACTERS.map(character => ({
     character, runs: progress.characterRuns[character.id] ?? 0,
@@ -50,6 +52,10 @@ export function BusRecords({ save, onClose }: { save: Pick<SaveData, 'highScores
 
         {tab === 'scores' && (
           <section aria-label="Mejores puntuaciones" className="highscores-list">
+            {save.abyss === 'revealed' && <nav className="records-nav" aria-label="Clasificaciones">
+              <button type="button" className="menu-btn" aria-pressed={scores === 'standard'} onClick={() => setScores('standard')}>General</button>
+              <button type="button" className="menu-btn" aria-pressed={scores === 'abyss'} onClick={() => setScores('abyss')}>Kronos</button>
+            </nav>}
             {highScores.length === 0 ? <p>Aún no hay puntuaciones registradas.</p> : highScores.map((score, index) => (
               <div key={`${score.date}-${index}`} className="highscore-row">
                 <span className="highscore-rank">#{index + 1}</span>

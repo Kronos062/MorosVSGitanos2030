@@ -18,6 +18,7 @@ const SOUND_FILES = {
   wave_start: 'wave-start.wav',
   dash: 'dash.wav',
   explosion: 'explosion.wav',
+  secret_reveal: 'secret-reveal.wav',
 } as const;
 
 type SoundId = keyof typeof SOUND_FILES;

@@ -22,6 +22,14 @@ export function drawMythicShot(ctx: CanvasRenderingContext2D, shot: Projectile) 
     ctx.fillStyle = '#ffffff';
     ctx.fillRect(-4, -width + 1, 10, width * 2 - 2);
     ctx.fillRect(-13, -2, 7, 4);
+  } else if (shot.mythicPower === 'abyss') {
+    ctx.fillRect(-10, -width - 3, 10, width * 2 + 6);
+    ctx.fillStyle = '#7b47c9';
+    ctx.fillRect(-6, -width, 10, width * 2);
+    ctx.fillStyle = shot.color;
+    ctx.fillRect(-3, -width + 2, 9, width * 2 - 4);
+    ctx.fillStyle = '#ead6ff';
+    ctx.fillRect(2, -width + 4, 5, width * 2 - 8);
   } else if (shot.mythicPower === 'orbit') {
     ctx.fillRect(-width, -width + 2, width * 2, width * 2 - 4);
     ctx.fillStyle = shot.color;

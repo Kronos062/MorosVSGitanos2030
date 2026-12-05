@@ -10,13 +10,14 @@ let quotaFull = false;
 };
 import { runRandom } from '../../src/game/random';
 import { MONUMENTS } from '../../src/content/monuments';
+import { hasCompleteChronicle, HISPANIA_CHAPTERS } from '../../src/content/hispaniaHistory';
 import { placeMemoryMonuments } from '../../src/game/memoryRooms';
 import { APPROVED_NPC_ART } from '../../src/game/sprites/approvedNpcArt';
 import { NARRATIVE_ACHIEVEMENTS } from '../../src/content/narrativeAchievements';
 import { ABYSS_DIALOGUE, ABYSS_REVEAL_LINE } from '../../src/content/abyss';
 import { MYTHIC_MIN_MAP, MYTHIC_WEAPONS } from '../../src/content/mythicWeapons';
 import { generateWeapon, getWeapon } from '../../src/content/weapons';
-import { advanceGardenSeal, GARDEN_ORDER, updateCleanMapStreak } from '../../src/game/quietGarden';
+import { gardenPedestals, isGardenSequenceCorrect, toggleGardenSeal, updateCleanMapStreak, type GardenSeal } from '../../src/game/quietGarden';
 import { planVoidCorruption } from '../../src/game/voidCorruption';
 import { planSunkenPortal } from '../../src/game/sunkenPortal';
 import type { PlayerState, RoomNode } from '../../src/game/types';
@@ -25,7 +26,8 @@ import { pickWorldEvent, WORLD_EVENTS } from '../../src/content/worldEvents';
 import { EnemyDirector, EncounterMemory, type DirectorContext } from '../../src/game/enemyDirector';
 import { EventDirector, EVENT_DEFS } from '../../src/game/eventDirector';
 import { CHESTS, getChest } from '../../src/content/chests';
-import { CHARACTERS } from '../../src/content/characters';
+import { CHARACTERS, getPlayableCharacters } from '../../src/content/characters';
+import { ABYSS_WEAPON, KRONOS_ID } from '../../src/content/kronos';
 import { BOSSES, ENEMIES, getEnemy, SUNKEN_WARDEN } from '../../src/content/enemies';
 import { getBossPhases } from '../../src/content/bosses';
 import { beginGroundSlam, groundSlamContains } from '../../src/game/groundSlam';
@@ -64,6 +66,22 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
   assert.equal(importSaveFromJson(exportSaveToJson(complete))?.abyss, 'revealed');
   assert.ok(ABYSS_DIALOGUE.slice(0, ABYSS_REVEAL_LINE).every(line => !line.includes('Kronos')));
   assert.match(ABYSS_DIALOGUE[ABYSS_REVEAL_LINE], /^Soy Kronos/);
+  assert.equal(CHARACTERS.length, 10);
+  assert.equal(getPlayableCharacters('bando_moros', 'open').some(character => character.id === KRONOS_ID), false);
+  for (const faction of ['bando_moros', 'bando_gitanos'] as const) {
+    assert.equal(getPlayableCharacters(faction, 'revealed').at(-1)?.id, KRONOS_ID);
+  }
+  assert.equal(getWeapon(ABYSS_WEAPON.id).quality, 'mythic');
+  assert.ok(MYTHIC_WEAPONS.every(weapon => weapon.id !== ABYSS_WEAPON.id));
+  const score = { characterId: KRONOS_ID, date: 'test-abyss-record', score: 300, kills: 12, wave: 5 };
+  const snapshot = { playedMs: 2000, kills: 12, bosses: 0, gold: 12, cycle: 1, won: true, legacyMs: {} };
+  assert.equal(recordRunResult(previous, score, snapshot), previous);
+  const result = recordRunResult(complete, score, snapshot);
+  assert.deepEqual(result.highScores, complete.highScores);
+  assert.deepEqual(result.abyssScores, [score]);
+  assert.equal(result.highestAscension, complete.highestAscension);
+  assert.deepEqual(importSaveFromJson(exportSaveToJson(result))?.abyssScores, [score]);
+  assert.equal(recordRunResult(result, score, snapshot).gold, result.gold);
   store.clear();
 }
 
@@ -103,6 +121,28 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
 }
 
 {
+  const start = importSaveFromJson('{"gold":45}')!;
+  const allRead = MONUMENTS.reduce((save, entry) => recordMonument(save, entry.id), start);
+  const revealed = recordAbyssAudience(recordAbyssPassage(start));
+  assert.equal(hasCompleteChronicle(allRead.monuments, allRead.abyss), false);
+  assert.equal(hasCompleteChronicle(allRead.monuments, 'open'), false);
+  assert.equal(hasCompleteChronicle(revealed.monuments, revealed.abyss), false);
+  const almost = MONUMENTS.slice(0, -1).reduce((save, entry) => recordMonument(save, entry.id), revealed);
+  assert.equal(hasCompleteChronicle(almost.monuments, almost.abyss), false);
+  const readLast = recordMonument(almost, MONUMENTS.at(-1)!.id);
+  const endLast = recordAbyssAudience(recordAbyssPassage(allRead));
+  for (const complete of [readLast, endLast]) {
+    const restored = importSaveFromJson(exportSaveToJson(complete))!;
+    assert.equal(hasCompleteChronicle(restored.monuments, restored.abyss), true);
+    assert.equal(restored.gold, 45);
+  }
+  assert.equal(HISPANIA_CHAPTERS.length, 10);
+  assert.ok(HISPANIA_CHAPTERS.every(chapter =>
+    chapter.paragraphs.length >= 3 && MONUMENTS.some(monument => monument.id === chapter.illustration)));
+  store.clear();
+}
+
+{
   assert.equal(MYTHIC_WEAPONS.length, 10);
   assert.equal(new Set(MYTHIC_WEAPONS.map(weapon => weapon.mythic?.power)).size, 10);
   for (const weapon of MYTHIC_WEAPONS) {
@@ -132,9 +172,15 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
 {
   assert.equal(updateCleanMapStreak(1, 5, 6), 0);
   assert.equal(updateCleanMapStreak(1, 5, 5), 2);
-  assert.equal(advanceGardenSeal(1, 'cuadrado'), 0);
-  assert.equal(GARDEN_ORDER.reduce(advanceGardenSeal, 0), 3);
-  assert.equal(advanceGardenSeal(3, 'rombo'), 3);
+  const seals = gardenPedestals({ x: 0, y: 0, w: 680, h: 480 }).map(entry => entry.seal);
+  const permutations = (items: GardenSeal[]): GardenSeal[][] => items.length
+    ? items.flatMap((seal, index) => permutations(items.filter((_, j) => index !== j)).map(rest => [seal, ...rest]))
+    : [[]];
+  assert.deepEqual(permutations(seals).filter(isGardenSequenceCorrect), [['triángulo', 'círculo', 'rombo', 'luna', 'cuadrado']]);
+  const sequence = toggleGardenSeal(['círculo', 'luna'], 'luna');
+  assert.deepEqual(sequence, ['círculo']);
+  assert.deepEqual(toggleGardenSeal(sequence, 'rombo'), ['círculo', 'rombo']);
+  assert.equal(isGardenSequenceCorrect(['triángulo', 'círculo', 'rombo', 'luna', 'luna']), false);
 }
 
 {

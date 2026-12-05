@@ -1,4 +1,6 @@
 import { DEFAULT_STORED_DIRS, MIRROR, dirFromVector, resolveDirection } from './direction';
+import { KRONOS_ID } from '../../content/kronos';
+import { drawKronosActor } from './kronosActor';
 import type {
   ActorDrawOptions,
   AnimMeta,
@@ -355,7 +357,7 @@ export class SpriteAtlas {
 
   // ───────────────────────── consultas ─────────────────────────
 
-  hasCharacter(id: string) { return this.characters.has(id); }
+  hasCharacter(id: string) { return id === KRONOS_ID || this.characters.has(id); }
   hasEnemy(id: string) { return this.enemies.has(id); }
   getPortraitUrl(id: string): string | null { return this.portraits.get(id)?.portrait ?? null; }
   getIconUrl(id: string): string | null { return this.portraits.get(id)?.icon ?? null; }
@@ -640,6 +642,11 @@ export class SpriteAtlas {
   // ───────────────────────── actores ─────────────────────────
 
   drawCharacter(ctx: CanvasRenderingContext2D, characterId: string, actor: object, x: number, y: number, o: ActorDrawOptions) {
+    if (characterId === KRONOS_ID) {
+      drawKronosActor(ctx, actor, x, y, o);
+      if (o.weaponId && !o.dead) this.drawHeldWeapon(ctx, o.weaponId, x, y, o.aimAngle ?? Math.atan2(o.faceY, o.faceX), o.alpha);
+      return true;
+    }
     const set = this.characters.get(characterId);
     return set ? this.drawActor(ctx, set, actor, x, y, o) : false;
   }

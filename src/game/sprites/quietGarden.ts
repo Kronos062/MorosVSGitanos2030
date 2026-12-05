@@ -1,16 +1,25 @@
-import { gardenPedestals, GARDEN_ORDER, type GardenSeal } from '../quietGarden';
+import { gardenCluePositions, gardenConsolePosition, gardenGuidePosition, gardenPedestals, type GardenSeal } from '../quietGarden';
 import type { RoomBounds } from '../types';
 import { GARDEN_PET_ID, getPet } from '../../content/pets';
 import { drawPetSprite } from './petSprites';
 
 function drawSeal(ctx: CanvasRenderingContext2D, seal: GardenSeal, x: number, y: number) {
+  const tone = ctx.fillStyle;
   for (let row = -3; row <= 3; row++) {
-    const span = seal === 'rombo' ? 3 - Math.abs(row) : seal === 'triángulo' ? Math.floor((row + 3) / 2) : 3;
+    const span = seal === 'rombo' ? 3 - Math.abs(row) : seal === 'triángulo' ? Math.floor((row + 3) / 2)
+      : seal === 'cuadrado' ? 3 : Math.floor(Math.sqrt(12 - row * row));
+    ctx.fillStyle = tone;
     ctx.fillRect(x - span * 3, y + row * 3, (span * 2 + 1) * 3, 3);
+    if (seal === 'luna' && Math.abs(row) < 3) {
+      ctx.fillStyle = '#354c42';
+      ctx.fillRect(x, y + row * 3, (span + 1) * 3, 3);
+    }
   }
+  ctx.fillStyle = tone;
 }
 
-export function drawQuietGarden(ctx: CanvasRenderingContext2D, bounds: RoomBounds, progress: number) {
+export function drawQuietGarden(ctx: CanvasRenderingContext2D, bounds: RoomBounds, sequence: readonly GardenSeal[],
+  readClues: ReadonlySet<number>, completed: boolean, failed: boolean, time: number) {
   const { x, y, w, h } = bounds;
   const cx = x + w / 2, cy = y + h / 2;
   ctx.fillStyle = '#192c2c';
@@ -45,25 +54,69 @@ export function drawQuietGarden(ctx: CanvasRenderingContext2D, bounds: RoomBound
       }
     }
   }
-  ctx.fillStyle = '#223b38';
-  ctx.fillRect(cx - 118, cy - 114, 236, 51);
-  ctx.fillStyle = '#88b099';
-  ctx.fillRect(cx - 118, cy - 114, 236, 3);
-  ctx.fillStyle = '#c9e6ce';
-  ctx.font = '17px Pixelify Sans, monospace';
-  ctx.textAlign = 'center';
-  ctx.fillText('Lee de izquierda a derecha', cx, cy - 118);
-  GARDEN_ORDER.forEach((seal, index) => {
-    ctx.fillStyle = index < progress ? '#eafbc3' : '#9ebea6';
-    drawSeal(ctx, seal, cx + (index - 1) * 63, cy - 91);
+  for (const gx of [cx - 178, cx + 126]) {
+    ctx.fillStyle = '#243a37';
+    ctx.fillRect(gx, y + 22, 52, 33);
+    ctx.fillStyle = '#abc6ac';
+    ctx.fillRect(gx + 4, y + 25, 44, 3);
+    for (let pane = 0; pane < 4; pane++) {
+      ctx.fillStyle = pane % 2 ? '#527a74' : '#739e91';
+      ctx.fillRect(gx + 5 + pane * 11, y + 31, 8, 18);
+      ctx.fillStyle = '#9db7a1';
+      ctx.fillRect(gx + 6 + pane * 11, y + 32, 2, 8);
+    }
+  }
+  ctx.fillStyle = '#243e3f';
+  ctx.fillRect(cx - 211, cy + 56, 422, 6);
+  ctx.fillRect(cx - 214, cy - 13, 6, 73);
+  ctx.fillRect(cx + 208, cy - 13, 6, 73);
+  const desk = gardenConsolePosition(bounds);
+  ctx.fillStyle = '#1e3534';
+  ctx.fillRect(desk.x - 104, desk.y - 12, 208, 38);
+  ctx.fillStyle = completed ? '#b7d98f' : failed ? '#bd8274' : '#779989';
+  ctx.fillRect(desk.x - 104, desk.y - 12, 208, 3);
+  for (let i = 0; i < 5; i++) {
+    const slot = desk.x + (i - 2) * 38;
+    ctx.fillStyle = '#354c42';
+    ctx.fillRect(slot - 14, desk.y - 6, 28, 26);
+    const seal = sequence[i];
+    if (!seal) continue;
+    ctx.fillStyle = '#eafbc3';
+    drawSeal(ctx, seal, slot, desk.y + 5);
+  }
+  gardenCluePositions(bounds).forEach(({ index, x: px, y: py }) => {
+    ctx.fillStyle = '#203b3a';
+    ctx.fillRect(px - 19, py - 10, 38, 23);
+    ctx.fillStyle = readClues.has(index) ? '#d4c598' : '#a9ac8a';
+    ctx.fillRect(px - 14, py - 11, 28, 15);
+    ctx.fillStyle = '#596956';
+    for (let row = 0; row < 3; row++) ctx.fillRect(px - 10, py - 8 + row * 4, 17 + (row % 2) * 3, 1);
   });
   for (const { seal, x: sx, y: sy } of gardenPedestals(bounds)) {
     ctx.fillStyle = '#23343a';
     ctx.fillRect(sx - 23, sy - 15, 49, 37);
-    ctx.fillStyle = '#6e9989';
+    ctx.fillStyle = '#648677';
     ctx.fillRect(sx - 19, sy - 16, 40, 29);
-    ctx.fillStyle = GARDEN_ORDER.indexOf(seal) < progress ? '#f0f9cb' : '#2c4a46';
+    ctx.fillStyle = '#354c42';
+    ctx.fillRect(sx - 13, sy - 11, 27, 24);
+    ctx.fillStyle = sequence.includes(seal) ? '#f0f9cb' : '#a1c4ab';
     drawSeal(ctx, seal, sx, sy - 2);
+  }
+  if (readClues.size && !completed) {
+    const guide = gardenGuidePosition(bounds);
+    const bob = Math.round(Math.sin(time * 2.8) * 2);
+    ctx.fillStyle = '#243b36';
+    ctx.fillRect(guide.x - 15, guide.y + 7, 30, 5);
+    ctx.fillStyle = '#2c2238';
+    ctx.fillRect(guide.x - 13, guide.y - 15 + bob, 26, 19);
+    ctx.fillRect(guide.x - 9, guide.y - 29 + bob, 18, 19);
+    ctx.fillStyle = '#342945';
+    ctx.fillRect(guide.x - 7, guide.y - 31 + bob, 14, 4);
+    ctx.fillRect(guide.x - 10, guide.y - 25 + bob, 3, 12);
+    ctx.fillStyle = '#15141f';
+    ctx.fillRect(guide.x - 5, guide.y - 23 + bob, 10, 9);
+    ctx.fillStyle = '#7d6a80';
+    ctx.fillRect(guide.x - 4, guide.y - 18 + bob, 8, 1);
   }
 }
 
@@ -76,6 +129,12 @@ export function drawGardenDoor(ctx: CanvasRenderingContext2D, x: number, y: numb
   for (let bar = -15; bar <= 17; bar += 8) ctx.fillRect(x + bar, y - 19, 3, 38);
   ctx.fillStyle = '#c5dfb3';
   ctx.fillRect(x - 5, y - 3, 12, 4);
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 7; i++) {
+      ctx.fillStyle = ['#40604b', '#759061', '#a8bb76'][i % 3];
+      ctx.fillRect(x + side * (19 + i % 2 * 4) - 3, y - 20 + i * 6, 7, 3);
+    }
+  }
 }
 
 export function drawGardenDiplomaCase(ctx: CanvasRenderingContext2D, x: number, y: number, unsealed: boolean, time: number) {

@@ -60,6 +60,18 @@
   align-items: stretch;
 }
 .chronicle-navigation select { min-width: 0; text-overflow: ellipsis; }
+.chronicles[data-complete="true"] .chronicle-book {
+  border-color: #9c79a5;
+  background: #422b52;
+  box-shadow: 0 5px #22152d;
+}
+.chronicles[data-complete="true"] .chronicle-text {
+  display: block;
+  max-height: min(45dvh, 430px);
+  scrollbar-color: #896690 #d2b88e;
+}
+.overlay .screen .chronicles[data-complete="true"] .chronicle-text p + p { margin-top: .55em; }
+.chronicles[data-complete="true"] .chronicle-text:focus-visible { outline: 2px solid #82568c; outline-offset: -3px; }
 .inscription-dialog img { width: 58px; height: auto; image-rendering: pixelated; }
 
 .inscription-dialog {
@@ -123,3 +135,4 @@
 .monument-page p { margin: 0 0 12px; color: #392722; font-size: clamp(.85rem, 2vw, 1.02rem); line-height: 1.55; }
 .monument-page .inscription-unlocks { color: #62432d; font-size: .82rem; }
 .monument-page .menu-btn { min-height: 36px; }
+.monument-page-paper.garden-note-paper { grid-template-columns: minmax(0, 1fr); }

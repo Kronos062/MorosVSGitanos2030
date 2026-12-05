@@ -1,6 +1,6 @@
 import type { WeaponBase } from './weapons';
 
-export type MythicPower = 'paralysis' | 'musket' | 'shrapnel' | 'sequence' | 'frost' | 'pulse' | 'orbit' | 'firewall' | 'venom' | 'breaker';
+export type MythicPower = 'paralysis' | 'musket' | 'shrapnel' | 'sequence' | 'frost' | 'pulse' | 'orbit' | 'firewall' | 'venom' | 'breaker' | 'abyss';
 
 export interface MythicAbility {
   power: MythicPower;
