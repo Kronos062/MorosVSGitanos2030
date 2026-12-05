@@ -137,6 +137,7 @@ export interface ChestEntity {
   x: number;
   y: number;
   opened: boolean;
+  abyssSealStartedAt?: number;
   color: string;
   glow: string;
   name: string;

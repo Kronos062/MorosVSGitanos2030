@@ -23,13 +23,27 @@ export function drawMythicShot(ctx: CanvasRenderingContext2D, shot: Projectile) 
     ctx.fillRect(-4, -width + 1, 10, width * 2 - 2);
     ctx.fillRect(-13, -2, 7, 4);
   } else if (shot.mythicPower === 'abyss') {
-    ctx.fillRect(-10, -width - 3, 10, width * 2 + 6);
-    ctx.fillStyle = '#7b47c9';
-    ctx.fillRect(-6, -width, 10, width * 2);
+    const outer = width + 3;
+    const middle = Math.max(2, Math.round(outer * .65));
+    const core = Math.max(1, Math.round(outer * .3));
+    ctx.fillStyle = '#21142f';
+    ctx.fillRect(-15, -outer, 12, outer * 2);
+    ctx.fillRect(-3, -middle, 12, middle * 2);
+    ctx.fillRect(9, -core, 4, core * 2);
+    ctx.fillStyle = '#7642b1';
+    ctx.fillRect(-14, -outer + 1, 11, outer * 2 - 2);
+    ctx.fillRect(-4, -middle + 1, 10, middle * 2 - 2);
+    ctx.fillStyle = '#21142f';
+    ctx.fillRect(-15, -middle, 7, middle * 2);
+    ctx.fillRect(-8, -core, 7, core * 2);
     ctx.fillStyle = shot.color;
-    ctx.fillRect(-3, -width + 2, 9, width * 2 - 4);
+    ctx.fillRect(-12, -outer + 1, 8, 2);
+    ctx.fillRect(-12, outer - 3, 8, 2);
+    ctx.fillRect(3, -middle + 1, 5, middle * 2 - 2);
     ctx.fillStyle = '#ead6ff';
-    ctx.fillRect(2, -width + 4, 5, width * 2 - 8);
+    ctx.fillRect(8, -core + 1, 4, Math.max(1, core * 2 - 2));
+    ctx.fillRect(-4, -middle + 1, 3, 2);
+    ctx.fillRect(-4, middle - 3, 3, 2);
   } else if (shot.mythicPower === 'orbit') {
     ctx.fillRect(-width, -width + 2, width * 2, width * 2 - 4);
     ctx.fillStyle = shot.color;

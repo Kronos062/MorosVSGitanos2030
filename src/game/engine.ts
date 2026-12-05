@@ -119,6 +119,7 @@ import { distanceToMonument, monumentFootprint, monumentPosition, movePastMonume
 import { drawMonument } from './sprites/monuments';
 import { ABYSS_ASCENSION_LEVEL, ABYSS_WEAPON_REMARKS, type AbyssProgress } from '../content/abyss';
 import { abyssThronePosition, drawAbyssGate, drawTrueAbyss } from './sprites/trueAbyss';
+import { drawAbyssChestSeal } from './sprites/abyssChest';
 import { drawSecretDust, drawSecretThreshold, type SecretGateKind } from './sprites/secretThresholds';
 import { MYTHIC_IMPACT_CYCLES, MYTHIC_PARALYSIS_SECONDS, type MythicPower } from '../content/mythicWeapons';
 import { drawMythicShot, drawMythicParalysis } from './sprites/mythicShots';
@@ -4009,6 +4010,9 @@ export class GameEngine {
   private openChest(chest: ChestEntity) {
     if (chest.opened) return;
     chest.opened = true;
+    if (this.characterId === KRONOS_ID && !this.reducedMotion.matches) {
+      chest.abyssSealStartedAt = this.worldTime;
+    }
     this.chestsOpenedThisRun++;
     const def = getChest(chest.defId);
     audio.play('pickup');
@@ -5146,6 +5150,9 @@ export class GameEngine {
 
     for (const c of this.chests) {
       this.drawChest(ctx, c);
+      if (c.abyssSealStartedAt !== undefined && !this.reducedMotion.matches) {
+        drawAbyssChestSeal(ctx, c.x, c.y, this.worldTime - c.abyssSealStartedAt);
+      }
     }
 
     for (const ev of this.eventEntities) {
