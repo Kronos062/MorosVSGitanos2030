@@ -25,6 +25,7 @@ export function RunResults({
   stats, snapshot, character, newHighScore, discoveries, onEndless, onRetry, onMenu, children,
 }: RunResultsProps) {
   const won = snapshot.won;
+  const practice = snapshot.origin !== undefined && snapshot.origin !== 'public';
   const fell = !won && stats.hp <= 0;
   const kronos = character.id === KRONOS_ID;
   const groups = discoveries.filter(group => group.entries.length > 0);
@@ -51,6 +52,7 @@ export function RunResults({
 
           <p className="run-results-location">
             {stats.biomeName} · Mapa {stats.mapNumber}/{stats.totalMaps} · Ciclo {snapshot.cycle}
+            {practice && ' · Partida de prueba sin progreso guardado'}
           </p>
 
           <div className="run-results-body" data-discoveries={groups.length > 0 || undefined}>
@@ -59,10 +61,10 @@ export function RunResults({
                 <div>
                   <dt>Puntuación</dt>
                   <dd>{number.format(stats.score)}</dd>
-                  {newHighScore && <dd className="run-results-record">Nuevo récord</dd>}
+                  {!practice && newHighScore && <dd className="run-results-record">Nuevo récord</dd>}
                 </div>
                 <div>
-                  <dt>Monedas ganadas para el perfil</dt>
+                  <dt>{practice ? 'Monedas de prueba' : 'Monedas ganadas para el perfil'}</dt>
                   <dd><span className="coin-mark" aria-hidden="true">M</span> {number.format(snapshot.gold)}</dd>
                   {!!stats.victoryGoldBonus && <dd className="run-results-bonus">
                     Incluye {number.format(stats.victoryGoldBonus)} del bono de La Gran Cacería

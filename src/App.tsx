@@ -371,7 +371,7 @@ function RunLoadout({ build }: { build: BuildStats }) {
   );
 }
 
-export default function App() {
+export default function App({ debugTools = false }: { debugTools?: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<GameEngine | null>(null);
   const [screen, setScreen] = useState<GameScreen>('menu');
@@ -475,7 +475,7 @@ export default function App() {
     const engine = new GameEngine(canvas);
     engine.setBindings(loadSave().bindings);
     engineRef.current = engine;
-    if (new URLSearchParams(location.search).has('spritedebug')) (window as unknown as { __engine: GameEngine }).__engine = engine;
+    if (debugTools) (window as unknown as { __engine?: GameEngine }).__engine = engine;
 
     // Las bajas se acumulan y se guardan por lotes: antes cada baja escribía en localStorage y re-renderizaba toda la app.
     let killBuffer: Record<string, number> = {};
@@ -509,14 +509,18 @@ export default function App() {
       const entry = { score: s.score, wave: s.wave, kills: s.kills, characterId: selectedCharRef.current, date };
       setSave(prev => recordRunResult(prev, entry, snapshot));
     });
-    const offWeapon = engine.onWeaponDiscover((id) => { setSave((prev) => discoverWeapon(prev, id)); });
-    const offRelic = engine.onRelicDiscover((id) => { setSave((prev) => discoverRelic(prev, id)); });
+    const offWeapon = engine.onWeaponDiscover(id => {
+      if (engine.canSaveRunProgress()) setSave(prev => discoverWeapon(prev, id));
+    });
+    const offRelic = engine.onRelicDiscover(id => {
+      if (engine.canSaveRunProgress()) setSave(prev => discoverRelic(prev, id));
+    });
     const offPet = engine.onPetRescue(id => {
-      setSave(prev => rescuePet(prev, id));
+      if (engine.canSaveRunProgress()) setSave(prev => rescuePet(prev, id));
       setRescuedPet(getPet(id) ?? null);
     });
     const offMonument = engine.onMonumentRead((monument, comment) => {
-      setSave(previous => recordMonument(previous, monument.id));
+      if (engine.canSaveRunProgress()) setSave(previous => recordMonument(previous, monument.id));
       setInscription({ monument, comment, previousAchievements: economySave.current.progress.achievements });
       setScreen('monument');
     });
@@ -526,9 +530,9 @@ export default function App() {
     });
     const offAbyss = engine.onAbyss(phase => {
       if (phase === 'available') {
-        setSave(recordAbyssPassage);
+        if (engine.canSaveRunProgress()) setSave(recordAbyssPassage);
       } else if (phase === 'entered') {
-        if (selectedCharRef.current === KRONOS_ID) setSave(recordAbyssHomecoming);
+        if (engine.canSaveRunProgress() && selectedCharRef.current === KRONOS_ID) setSave(recordAbyssHomecoming);
         setScreen('playing');
         setArrival({ name: 'El verdadero Abismo', skills: false });
       } else if (phase === 'audience') {
@@ -547,6 +551,7 @@ export default function App() {
       }
     });
     const offKill = engine.onKillRecord((id, characterId) => {
+      if (!engine.canSaveRunProgress()) return;
       killBuffer[id] = (killBuffer[id] ?? 0) + 1;
       if (characterId) {
         const key = rivalRecordKey(characterId);
@@ -575,8 +580,9 @@ export default function App() {
       window.removeEventListener('pagehide', flushKills);
       offStats(); offLevel(); offEnd(); offWeapon(); offRelic(); offPet(); offMonument(); offGardenNote(); offAbyss(); offKill(); offItem(); offChoice(); offEvent();
       engine.destroy(); engineRef.current = null;
+      if (debugTools) delete (window as unknown as { __engine?: GameEngine }).__engine;
     };
-  }, []);
+  }, [debugTools]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -667,10 +673,11 @@ export default function App() {
     if (engine) {
       const ownedPets = Object.keys(save.pets).filter(id => save.pets[id]);
       const readMonuments = Object.keys(save.monuments).filter(id => save.monuments[id]);
-      engine.start(selectedChar, save.upgrades, save.bindings, save.equippedPet, seedInput.trim() || undefined,
-        save.activeAscension, save.assistMode, ownedPets, readMonuments, save.abyss);
+      const manualSeed = import.meta.env.DEV ? seedInput.trim() || undefined : undefined;
+      engine.start(selectedChar, save.upgrades, save.bindings, save.equippedPet, manualSeed,
+        save.activeAscension, save.assistMode, ownedPets, readMonuments, save.abyss, debugTools);
       const { mapNumber, biomeName, worldEvent } = engine.getStats();
-      if (worldEvent) setSave(prev => recordWorldEvent(prev, worldEvent.id, runDate));
+      if (worldEvent && engine.canSaveRunProgress()) setSave(prev => recordWorldEvent(prev, worldEvent.id, runDate));
       mapShown.current = mapNumber;
       engine.pause();
       setArrival({ name: biomeName, skills: false, worldEvent });
@@ -678,7 +685,7 @@ export default function App() {
     setSeedInput('');
     setRescuedPet(null);
     setEndSnapshot(null); setSkillChoices([]); setScreen('playing');
-  }, [selectedChar, save.upgrades, save.bindings, save.equippedPet, save.activeAscension, save.assistMode, save.armory, save.bestiary, save.highestAscension, save.highScores, save.abyssScores, save.progress.achievements, save.pets, save.relics, save.monuments, save.abyss, seedInput]);
+  }, [selectedChar, save.upgrades, save.bindings, save.equippedPet, save.activeAscension, save.assistMode, save.armory, save.bestiary, save.highestAscension, save.highScores, save.abyssScores, save.progress.achievements, save.pets, save.relics, save.monuments, save.abyss, seedInput, debugTools]);
 
   const playFromMenu = () => {
     if (window.matchMedia('(hover: none) and (pointer: coarse)').matches &&
@@ -707,7 +714,7 @@ export default function App() {
     const engine = engineRef.current;
     if (!engine || save.abyss === 'unseen') return;
     setBusService(null);
-    engine.start(selectedChar, save.upgrades, save.bindings, null, undefined, 0, false, [], [], save.abyss);
+    engine.start(selectedChar, save.upgrades, save.bindings, null, undefined, 0, false, [], [], save.abyss, debugTools);
     engine.resumeAbyssVisit(save.abyss);
   };
   const advanceAudience = () => {
@@ -716,7 +723,7 @@ export default function App() {
     const { script, line } = audience;
     if (line === script.lines.length - 1) {
       if (engine?.completeAbyssAudience()) {
-        if (script.kind === 'revelation') setSave(recordAbyssAudience);
+        if (script.kind === 'revelation' && engine.canSaveRunProgress()) setSave(recordAbyssAudience);
         setAudience(null);
         setScreen('playing');
       }
@@ -1127,11 +1134,17 @@ export default function App() {
                 {difficulty.modifiers.length > 0 && (
                   <ul className="difficulty-modifiers">{difficulty.modifiers.map(modifier => <li key={modifier.id}>{modifier.label}</li>)}</ul>
                 )}
-                <details className="difficulty-seed">
-                  <summary>Semilla de partida</summary>
-                  <input type="text" aria-label="Semilla de partida" placeholder="Semilla (opcional)"
-                    value={seedInput} onChange={(event) => setSeedInput(event.target.value)} />
-                </details>
+                {import.meta.env.DEV && (
+                  <details className="difficulty-seed">
+                    <summary>Semilla manual de prueba</summary>
+                    <label>
+                      Semilla de partida
+                      <input type="text" placeholder="Semilla (opcional)"
+                        value={seedInput} onChange={(event) => setSeedInput(event.target.value)} />
+                    </label>
+                    <p>Las partidas con semilla manual no guardan progreso.</p>
+                  </details>
+                )}
                 <div className="screen-actions">
                   <button type="button" className="menu-btn primary" onClick={returnToBus}>Volver al autobús</button>
                 </div>
@@ -1549,7 +1562,9 @@ export default function App() {
                   <div className="screen-content">
                     <h2 className="section-title" style={{ color: '#ff2a4b' }}>¿SALIR AL MENÚ?</h2>
                     <p style={{ color: '#94a3b8', fontSize: '0.85rem', marginBottom: 16 }}>
-                      Se guardará el oro y el progreso ganados hasta ahora en esta partida.
+                      {engineRef.current?.canSaveRunProgress()
+                        ? 'Se guardará el oro y el progreso ganados hasta ahora en esta partida.'
+                        : 'El progreso de esta partida de prueba se descarta al salir.'}
                     </p>
                     <div className="menu-grid">
                       <button

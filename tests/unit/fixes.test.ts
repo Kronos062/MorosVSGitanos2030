@@ -775,7 +775,12 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
   const victory: RunSnapshot = {
     cycle: 1, won: true, playedMs: 380_000, kills: 16, bosses: 2, gold: 180, legacyMs: { dragon: LEGACY_LEVEL_MS },
   };
-  const afterVictory = recordRunResult(original, entry, victory);
+  for (const origin of ['manual-seed', 'debug'] as const) {
+    const before = loadSave();
+    assert.equal(recordRunResult(original, entry, { ...victory, origin }), original);
+    assert.deepEqual(loadSave(), before);
+  }
+  const afterVictory = recordRunResult(original, entry, { ...victory, origin: 'public' });
   assert.equal(afterVictory.highestAscension, 1);
   assert.equal(afterVictory.gold, 680);
   assert.equal(afterVictory.progress.runs, 1);

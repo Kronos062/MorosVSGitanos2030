@@ -1,5 +1,5 @@
 """E2E de las correcciones de jugabilidad (Playwright). Ejecutar: python3 tests/e2e/gameplay_fixes_e2e.py
-Arranca `vite preview` si no hay servidor en :4173 (haz `npm run build` antes)."""
+Arranca Vite en desarrollo si no hay servidor en :4173."""
 import os, subprocess, sys, time, urllib.request
 from playwright.sync_api import sync_playwright
 
@@ -12,13 +12,13 @@ def check(name, ok, detail=''):
 def ensure_server():
     try: urllib.request.urlopen('http://localhost:4173/', timeout=1); return None
     except Exception: pass
-    proc = subprocess.Popen(['npx', 'vite', 'preview', '--port', '4173', '--strictPort'], cwd=ROOT,
+    proc = subprocess.Popen(['npx', 'vite', '--port', '4173', '--strictPort'], cwd=ROOT,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     for _ in range(40):
         time.sleep(0.5)
         try: urllib.request.urlopen('http://localhost:4173/', timeout=1); return proc
         except Exception: pass
-    raise RuntimeError('no arranca vite preview')
+    raise RuntimeError('no arranca el servidor de desarrollo de Vite')
 
 def main():
     proc = ensure_server()

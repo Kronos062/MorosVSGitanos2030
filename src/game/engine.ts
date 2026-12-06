@@ -97,7 +97,7 @@ import { beginTentacleStrike, TENTACLE_LINGER, type TentaclePattern } from './te
 import { beginEyeSweep, eyeSweepHits, type EyeSweepPattern } from './eyeSweep';
 import { advanceEnemyEvade, EVADE_TOTAL, planEnemyEvade } from './enemyEvade';
 import { hasCompleteLegacyBuild, trackFiredLegacy } from './achievements';
-import { LEGACY_KINDS, type RunSnapshot } from './runProgress';
+import { LEGACY_KINDS, type RunOrigin, type RunSnapshot } from './runProgress';
 import { pickBiomeForMap, type BiomeDef } from '../content/biomes';
 import { getBossPhases } from '../content/bosses';
 import { getAlternateWorld, pickWorldEvent } from '../content/worldEvents';
@@ -427,6 +427,7 @@ export class GameEngine {
   /** Puntuación ya multiplicada por Ascensión/Endless en finales anteriores (el multiplicador solo afecta a lo ganado después). */
   private scoreMultBaseline = 0;
   private runSeed = 0;
+  private runOrigin: RunOrigin = 'public';
   private portal: PortalEntity | null = null;
   private secretGate: SecretGate | null = null;
   private minuteGate: SecretGate | null = null;
@@ -701,6 +702,7 @@ export class GameEngine {
     ownedPetIds: readonly string[] = [],
     readMonuments: readonly string[] = [],
     abyssProgress: AbyssProgress = 'unseen',
+    debugTools = false,
   ) {
     this.characterId = characterId === KRONOS_ID && abyssProgress !== 'revealed' ? CHARACTERS[0].id : characterId;
     this.upgrades = upgrades;
@@ -711,6 +713,7 @@ export class GameEngine {
     this.readMonuments = new Set(readMonuments);
     if (this.equippedPetId) this.ownedPetIds.add(this.equippedPetId);
     this.ascensionLevel = ascensionLevel;
+    this.runOrigin = debugTools ? 'debug' : seed === undefined ? 'public' : 'manual-seed';
     this.runSeed = runRandom.setSeed(seed ?? createRunSeed());
     this.resetRun();
     this.abyssRevealed = abyssProgress === 'revealed';
@@ -745,6 +748,7 @@ export class GameEngine {
   isRunning() { return this.running; }
   hasPendingSkillChoice(): boolean { return this.pendingSkills !== null; }
   getRunSeed(): number { return this.runSeed; }
+  canSaveRunProgress(): boolean { return this.runOrigin === 'public'; }
 
   applySkill(skillId: string) {
     const skill = SKILLS.find((s) => s.id === skillId);
@@ -2892,7 +2896,7 @@ export class GameEngine {
         active: true,
         kind: isFinal ? 'final' : 'descent',
       };
-      if (isFinal && this.cycle === 1 && this.ascensionLevel === ABYSS_ASCENSION_LEVEL) {
+      if (isFinal && this.cycle === 1 && this.ascensionLevel === ABYSS_ASCENSION_LEVEL && this.canSaveRunProgress()) {
         this.abyssGate = { kind: 'abyss', origin: room };
         for (const cb of this.onAbyssCbs) cb('available');
       }
@@ -5155,6 +5159,7 @@ export class GameEngine {
     if (!silent) audio.play(result === 'victory' ? 'levelup' : 'death');
     const stats = this.getStats();
     const snapshot: RunSnapshot = {
+      origin: this.runOrigin,
       playedMs: Math.round(this.playedSeconds * 1000),
       kills: this.kills,
       bosses: this.bossesDefeated,
