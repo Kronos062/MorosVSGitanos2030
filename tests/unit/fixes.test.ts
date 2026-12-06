@@ -10,6 +10,7 @@ let quotaFull = false;
 };
 import { runRandom } from '../../src/game/random';
 import { MONUMENTS } from '../../src/content/monuments';
+import { SECRET_DISCOVERIES } from '../../src/content/secretDiscoveries';
 import { hasCompleteChronicle, HISPANIA_CHAPTERS } from '../../src/content/hispaniaHistory';
 import { distanceToMonument, monumentFootprint, movePastMonument, placeMemoryMonuments } from '../../src/game/memoryRooms';
 import { getRoomDoors, mergeRoomDoor } from '../../src/game/sprites/roomDoors';
@@ -50,6 +51,22 @@ import { advanceRangedAim, beginRangedAim, bossVolleyAngles, isRangedAimLocked, 
 import { SECRET_PET_ART } from '../../src/game/sprites/secretPets';
 import { blackjackPayout, blackjackResult, finishDealer, handScore, roulettePayout, shuffledDeck } from '../../src/game/casino';
 import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, PET_ROLL_PRICE, UPGRADES, upgradeCost } from '../../src/game/lobbyEconomy';
+
+{
+  const start = importSaveFromJson('{"gold":45}')!;
+  const ordinary = discoverRelic(start, 'item_vital_amplifier');
+  assert.equal(ordinary.progress.achievements.secret_first_find, undefined);
+  const first = discoverRelic(ordinary, SECRET_DISCOVERIES[0].relic.id);
+  assert.equal(first.progress.achievements.secret_first_find, true);
+  assert.equal(first.progress.achievements.secret_collection, undefined);
+  assert.equal(discoverRelic(first, SECRET_DISCOVERIES[0].relic.id), first);
+  const full = SECRET_DISCOVERIES.reduce((save, { relic }) => discoverRelic(save, relic.id), first);
+  assert.equal(full.progress.achievements.secret_collection, true);
+  const older = importSaveFromJson(JSON.stringify({ gold: 45, relics: full.relics }))!;
+  assert.equal(older.progress.achievements.secret_first_find, true);
+  assert.equal(older.progress.achievements.secret_collection, true);
+  store.clear();
+}
 
 {
   const room = { x: 100, y: 200, w: 400, h: 300 };
