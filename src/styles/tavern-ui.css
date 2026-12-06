@@ -438,14 +438,6 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   *, *::before, *::after { scroll-behavior: auto !important; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
 
-.equipment-comparison {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
-  margin-bottom: 16px;
-}
-.equipment-comparison > div { min-width: 0; overflow-wrap: anywhere; }
-
 .run-loadout {
   position: absolute;
   right: max(12px, env(safe-area-inset-right));
@@ -543,10 +535,6 @@ button:focus-visible, input:focus-visible, select:focus-visible {
     width: min(38vw, 200px);
     height: min(54dvh, 160px);
   }
-}
-
-@media (max-width: 540px) {
-  .equipment-comparison { grid-template-columns: minmax(0, 1fr); }
 }
 
 /* Pausa a pantalla completa. Solo la sección seleccionada se desplaza. */

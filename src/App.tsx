@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { CharacterPortrait } from './components/CharacterPortrait';
 import { EquipIcon } from './components/EquipIcon';
+import { EquipmentPickup } from './components/EquipmentPickup';
 import { eventNpcPortrait } from './game/sprites/eventNpcs';
 import { PetPortrait } from './components/PetPortrait';
 import { TouchJoystick } from './components/TouchJoystick';
@@ -1727,69 +1728,16 @@ export default function App() {
           </div>
         )}
 
-        {screen === 'itempickup' && itemPickup && (() => {
-          const curEq = itemPickup.equipped.find((e) => e.slot === itemPickup.item.slot);
-          return (
-            <div className="screen">
-              <div className="screen-content">
-                <h2 className="section-title" style={{ color: itemPickup.item.color }}>
-                  <EquipIcon setId={itemPickup.item.setId} slot={itemPickup.item.slot} frame={EQ_COLORS[itemPickup.item.rarity as keyof typeof EQ_COLORS]} fallback={itemPickup.item.icon} /> OBJETO ENCONTRADO · {EQUIP_SLOT_LABELS[itemPickup.item.slot].toUpperCase()}
-                </h2>
-
-                <div className="equipment-comparison">
-                  <div style={{ padding: 10, background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.12)', borderRadius: 4, textAlign: 'left' }}>
-                    <div style={{ fontSize: '0.7rem', color: '#8891b8', marginBottom: 6 }}>EQUIPADO</div>
-                    {curEq ? (
-                      <>
-                        <div style={{ fontWeight: 800, color: curEq.color, marginBottom: 4 }}><EquipIcon setId={curEq.setId} slot={curEq.slot} frame={EQ_COLORS[curEq.rarity as keyof typeof EQ_COLORS]} fallback={curEq.icon} /> {curEq.name}</div>
-                        <div style={{ fontSize: '0.7rem', color: EQ_COLORS[curEq.rarity as keyof typeof EQ_COLORS] ?? '#888', marginBottom: 4 }}>{curEq.rarity.toUpperCase()}</div>
-                        <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>{curEq.description}</div>
-                        <div style={{ fontSize: '0.7rem', color: '#8891b8', marginTop: 6 }}>
-                          {curEq.mods.map((m, j) => <span key={j} style={{ marginRight: 8 }}>{m.label}</span>)}
-                        </div>
-                      </>
-                    ) : (
-                      <div style={{ color: '#555', fontSize: '0.8rem' }}>(Vacío)</div>
-                    )}
-                  </div>
-                  <div style={{ padding: 10, background: 'rgba(0,0,0,0.3)', border: `2px solid ${itemPickup.item.color}66`, borderRadius: 4, textAlign: 'left' }}>
-                    <div style={{ fontSize: '0.7rem', color: '#39ff88', marginBottom: 6 }}>ENCONTRADO</div>
-                    <div style={{ fontWeight: 800, color: itemPickup.item.color, marginBottom: 4 }}><EquipIcon setId={itemPickup.item.setId} slot={itemPickup.item.slot} frame={EQ_COLORS[itemPickup.item.rarity as keyof typeof EQ_COLORS]} fallback={itemPickup.item.icon} /> {itemPickup.item.name}</div>
-                    <div style={{ fontSize: '0.7rem', color: EQ_COLORS[itemPickup.item.rarity as keyof typeof EQ_COLORS] ?? '#888', marginBottom: 4 }}>{itemPickup.item.rarity.toUpperCase()}</div>
-                    <div style={{ fontSize: '0.72rem', color: '#94a3b8' }}>{itemPickup.item.description}</div>
-                    <div style={{ fontSize: '0.7rem', color: '#8891b8', marginTop: 6 }}>
-                      {itemPickup.item.mods.map((m, j) => <span key={j} style={{ marginRight: 8 }}>{m.label}</span>)}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="menu-grid">
-                  <button type="button" className="menu-btn primary" onClick={() => {
-                    itemPickup.resolve(itemPickup.item.slot);
-                    setItemPickup(null);
-                    engineRef.current?.resume();
-                    setScreen('playing');
-                  }}>
-                    Equipar
-                  </button>
-                  <button type="button" className="menu-btn" onClick={() => {
-                    itemPickup.resolve(null);
-                    setItemPickup(null);
-                    engineRef.current?.resume();
-                    setScreen('playing');
-                  }}>
-                    Mantener {curEq ? 'actual' : 'vacío'}
-                  </button>
-                </div>
-                {itemPickup.item.setId && (
-                  <div style={{ marginTop: 12, fontSize: '0.75rem', color: '#b04dff' }}>
-                    Pertenece al conjunto: <strong>{itemPickup.item.setId.replace('set_','')}</strong>
-                  </div>
-                )}
-              </div>
-            </div>
-          );
-        })()}
+        {screen === 'itempickup' && itemPickup && (
+          <EquipmentPickup item={itemPickup.item}
+            current={itemPickup.equipped.find(piece => piece.slot === itemPickup.item.slot)}
+            onChoose={equip => {
+              itemPickup.resolve(equip ? itemPickup.item.slot : null);
+              setItemPickup(null);
+              engineRef.current?.resume();
+              setScreen('playing');
+            }} />
+        )}
 
         {screen === 'map' && (
           <div className="screen">
