@@ -28,9 +28,11 @@ Node 22 recomendado. En Netlify/Vercel: comando `npm run build`, carpeta de sali
 ## Comprobaciones antes de publicar
 ```
 npm run test:unit
-python3 tests/e2e/sprites_e2e.py                       # requiere playwright, numpy, pillow
+npm run test:e2e                                      # requiere playwright, numpy, pillow y Chromium
 python3 tests/e2e/prod_smoke.py https://tu-dominio/    # smoke test contra el sitio publicado
 ```
+
+Las suites de navegador arrancan Vite en desarrollo en el puerto 4173. Para preparar Chromium, ejecuta `python3 -m playwright install chromium`. Si quieres usar un Chromium o Microsoft Edge instalado, indica la ruta de su ejecutable en `MVG_E2E_BROWSER`.
 
 ## Notas
 - El juego guarda el progreso en el navegador del jugador (localStorage). No hay backend.
