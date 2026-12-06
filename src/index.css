@@ -728,30 +728,6 @@ canvas.game-canvas {
   min-width: auto;
 }
 
-.minimap-svg {
-  display: block;
-  border-radius: 2px;
-}
-
-.minimap-svg.large {
-  margin: 0 auto;
-  max-width: 100%;
-}
-
-.minimap-legend {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
-  gap: 6px 12px;
-  margin: 8px auto 0;
-  font-size: .82rem;
-}
-
-.minimap-legend:empty { display: none; }
-.minimap-legend span { display: inline-flex; align-items: center; gap: 6px; }
-.minimap-legend svg { flex: none; }
-
 .bindings-list {
   display: flex;
   flex-direction: column;

@@ -5,6 +5,7 @@ import { EquipmentPickup } from './components/EquipmentPickup';
 import { eventNpcPortrait } from './game/sprites/eventNpcs';
 import { PetPortrait } from './components/PetPortrait';
 import { TouchJoystick } from './components/TouchJoystick';
+import { MinimapLegend, MinimapView } from './components/Minimap';
 import { BusLobby, type BusService } from './components/BusLobby';
 import { BusCasino } from './components/BusCasino';
 import { BusGacha } from './components/BusGacha';
@@ -30,7 +31,7 @@ import { UPGRADES, upgradeCost, type PetDrawCount, type UpgradeKind } from './ga
 import { GameEngine } from './game/engine';
 import { audio } from './game/audio';
 import { music, MENU_TRACKS } from './game/music';
-import type { EventInstance, GameStats, GameScreen, SkillChoice, InputAction, MinimapData, BuildStats, ItemPickupData, NearbyPickupEntry, BuildItemEntry, EquipSlot } from './game/types';
+import type { EventInstance, GameStats, GameScreen, SkillChoice, InputAction, BuildStats, ItemPickupData, NearbyPickupEntry, BuildItemEntry, EquipSlot } from './game/types';
 import { EQUIP_SLOT_LABELS, EQUIP_SLOT_ICONS, RARITY_COLORS as EQ_COLORS, SET_DEFS } from './content/equipment';
 
 import {
@@ -99,87 +100,6 @@ const BINDING_ROWS: Array<{ action: InputAction; label: string }> = [
 
 function CoinMark() {
   return <span className="coin-mark" aria-hidden="true">M</span>;
-}
-
-function PendingInscriptionMark({ x, y, size }: { x?: number; y?: number; size: number }) {
-  return (
-    <svg x={x} y={y} width={size} height={size} viewBox="0 0 12 12" aria-hidden="true">
-      <path d="M2 0h8v1h1v9h1v2H0v-2h1V1h1z" fill="#291a35" />
-      <path d="M2 2h8v8H2z" fill="#d5b5f0" />
-      <path d="M4 4h4v1H4zm0 2h4v1H4zm0 2h3v1H4z" fill="#532f6a" />
-    </svg>
-  );
-}
-
-function SecretEntranceMark({ x, y, size }: { x?: number; y?: number; size: number }) {
-  return (
-    <svg x={x} y={y} width={size} height={size} viewBox="0 0 12 12" aria-hidden="true">
-      <path d="M3 0h6v1h2v3h1v8H0V4h1V1h2z" fill="#16292a" />
-      <path d="M4 1h4v1h2v8H8V4H7V3H5v1H4v6H2V2h2z" fill="#a5efca" />
-      <path d="M5 5h2v5H5z" fill="#518f83" />
-      <path d="M1 10h10v1H1z" fill="#c6f5dd" />
-    </svg>
-  );
-}
-
-function MinimapView({ data, large = false }: { data: MinimapData; large?: boolean }) {
-  const pad = 12;
-  let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
-  for (const r of data.rooms) {
-    if (!r.discovered && r.id !== data.currentRoomId) continue;
-    minX = Math.min(minX, r.bounds.x); minY = Math.min(minY, r.bounds.y);
-    maxX = Math.max(maxX, r.bounds.x + r.bounds.w); maxY = Math.max(maxY, r.bounds.y + r.bounds.h);
-  }
-  for (const c of data.corridors) {
-    if (!c.discovered) continue;
-    minX = Math.min(minX, c.bounds.x); minY = Math.min(minY, c.bounds.y);
-    maxX = Math.max(maxX, c.bounds.x + c.bounds.w); maxY = Math.max(maxY, c.bounds.y + c.bounds.h);
-  }
-  if (!Number.isFinite(minX)) { minX = 0; minY = 0; maxX = 100; maxY = 100; }
-  const bw = maxX - minX || 1; const bh = maxY - minY || 1;
-  const boxW = large ? Math.min(720, window.innerWidth * 0.86) : 170;
-  const boxH = large ? Math.min(360, window.innerHeight * 0.5) : 78;
-  const scale = Math.min((boxW - pad * 2) / bw, (boxH - pad * 2) / bh);
-  const tx = (x: number) => pad + (x - minX) * scale;
-  const ty = (y: number) => pad + (y - minY) * scale;
-  const pending = data.rooms.filter(room => room.pendingInscription).length;
-  const revealed = data.rooms.filter(room => room.revealedSecretEntrance).length;
-  return (
-    <svg width={boxW} height={boxH} className={large ? 'minimap-svg large' : 'minimap-svg'} viewBox={`0 0 ${boxW} ${boxH}`}
-      role="img" aria-label={`Mapa de salas. Inscripciones pendientes en salas visitadas: ${pending}. Salas con acceso secreto descubierto: ${revealed}`}>
-      <rect x={0} y={0} width={boxW} height={boxH} fill="rgba(10,12,16,0.92)" stroke="rgba(255,204,0,0.35)" />
-      {data.corridors.map((c, i) => {
-        if (!c.discovered) return null;
-        return <rect key={`c-${i}`} x={tx(c.bounds.x)} y={ty(c.bounds.y)} width={Math.max(2, c.bounds.w * scale)} height={Math.max(2, c.bounds.h * scale)} fill="rgba(255,204,0,0.25)" />;
-      })}
-      {data.rooms.map((r) => {
-        if (!r.discovered && r.id !== data.currentRoomId) return null;
-        let fill = 'rgba(80,90,110,0.7)';
-        if (r.status === 'cleared') fill = 'rgba(57,255,136,0.45)';
-        if (r.status === 'active') fill = 'rgba(255,85,0,0.55)';
-        if (r.kind === 'boss') fill = r.status === 'cleared' ? 'rgba(255,43,214,0.45)' : 'rgba(255,43,214,0.3)';
-        if (r.kind === 'treasure') fill = 'rgba(255,225,74,0.35)';
-        const isCurrent = r.id === data.currentRoomId;
-        const x = tx(r.bounds.x), y = ty(r.bounds.y);
-        const w = Math.max(4, r.bounds.w * scale), h = Math.max(4, r.bounds.h * scale);
-        const bothMarks = r.pendingInscription && r.revealedSecretEntrance;
-        const markSize = Math.min(large ? 15 : 8, Math.max(5, Math.floor(w / (bothMarks ? 2 : 1))));
-        const markX = x + w / 2 - markSize / 2;
-        const markY = Math.round(y + (h >= markSize * 2 ? 3 : (h - markSize) / 2));
-        const marks = [r.pendingInscription ? 'Inscripción pendiente' : '', r.revealedSecretEntrance ? 'Acceso secreto descubierto' : ''].filter(Boolean);
-        return (
-          <g key={r.id}>
-            <rect x={x} y={y} width={w} height={h} fill={fill} stroke={isCurrent ? '#00f0ff' : 'rgba(255,255,255,0.2)'} strokeWidth={isCurrent ? 2 : 1} />
-            {marks.length > 0 && <title>{[r.label, ...marks].join(' · ')}</title>}
-            {r.pendingInscription && <PendingInscriptionMark x={Math.round(markX - (bothMarks ? markSize / 2 : 0))} y={markY} size={markSize} />}
-            {r.revealedSecretEntrance && <SecretEntranceMark x={Math.round(markX + (bothMarks ? markSize / 2 : 0))} y={markY} size={markSize} />}
-            {large && !marks.length && <text x={x + w / 2} y={y + h / 2 + 3} textAnchor="middle" fill="#e2e8f0" fontSize={10} fontFamily="monospace">{r.label}</text>}
-          </g>
-        );
-      })}
-      <circle cx={tx(data.player.x)} cy={ty(data.player.y)} r={large ? 5 : 3} fill="#00f0ff" stroke="#fff" strokeWidth={1} />
-    </svg>
-  );
 }
 
 const PAUSE_SECTIONS = [
@@ -1784,26 +1704,25 @@ export default function App() {
         )}
 
         {screen === 'map' && (
-          <div className="screen">
-            <div className="screen-content" style={{ maxWidth: 820 }}>
-              <h2 className="section-title" style={{ color: stats.biomeColor }}>
-                {stats.biomeIcon} {stats.biomeName.toUpperCase()} · MAPA {stats.mapNumber}/{stats.totalMaps}
-              </h2>
-              <p style={{ color: '#94a3b8', marginBottom: 12, fontSize: '0.85rem' }}>Sala actual, descubiertas y pasillos · {codeLabel(save.bindings.openMap)} / ESC para cerrar</p>
+          <div className="screen" role="dialog" aria-modal="true" aria-labelledby="run-map-title">
+            <div className="screen-content run-map">
+              <header className="run-map-header">
+                <div>
+                  <span className="run-map-floor">Mapa {stats.mapNumber}/{stats.totalMaps}</span>
+                  <h2 id="run-map-title" style={{ color: stats.biomeColor }}>{stats.biomeName}</h2>
+                </div>
+                <button type="button" className="menu-btn" autoFocus onClick={() => {
+                  audio.play('button');
+                  if (mapOrigin === 'playing') engineRef.current?.resume();
+                  setScreen(mapOrigin);
+                }}>Cerrar mapa</button>
+              </header>
               {stats.minimap && (
-                <>
-                  <MinimapView data={stats.minimap} large />
-                  <div className="minimap-legend">
-                    {stats.minimap.rooms.some(room => room.pendingInscription) &&
-                      <span><PendingInscriptionMark size={14} /> Inscripción pendiente</span>}
-                    {stats.minimap.rooms.some(room => room.revealedSecretEntrance) &&
-                      <span><SecretEntranceMark size={14} /> Acceso secreto descubierto</span>}
-                  </div>
-                </>
+                <div className="run-map-body">
+                  <div className="run-map-chart"><MinimapView data={stats.minimap} large /></div>
+                  <MinimapLegend data={stats.minimap} />
+                </div>
               )}
-              <div className="menu-grid" style={{ marginTop: 16 }}>
-                <button type="button" className="menu-btn primary full-width" onClick={() => { audio.play('button'); if (mapOrigin === 'playing') engineRef.current?.resume(); setScreen(mapOrigin); }}>Cerrar mapa</button>
-              </div>
             </div>
           </div>
         )}
