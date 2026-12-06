@@ -1,6 +1,8 @@
-# Despliegue a producción
+# Despliegue de Crónicas del Abismo
 
 ## GitHub Pages
+
+El repositorio y la URL pública conservan su identificador histórico para que los enlaces existentes y el origen de los guardados sigan funcionando. [Abrir Crónicas del Abismo](https://kronos062.github.io/MorosVSGitanos2030/).
 
 Las pull requests a `main` ejecutan la comprobación de tipos, las pruebas unitarias y el build con Node 22. Un push a `main` compila y publica `dist/` mediante el entorno `github-pages`.
 
@@ -9,7 +11,7 @@ Después de publicar, el workflow compara el HTML y el manifiesto públicos con 
 En la configuración de Pages del repositorio, selecciona **GitHub Actions** como origen de publicación. Para repetir el despliegue, ejecuta el workflow **Build and deploy GitHub Pages** sobre `main`.
 
 ## Opción A · Subir el sitio ya construido (recomendada)
-`MorosVSGitanos2030-produccion.zip` contiene el sitio listo: descomprímelo y sube **todo su contenido** (`index.html` + carpeta `assets/`) a cualquier hosting estático (Netlify, Vercel, GitHub Pages, Cloudflare Pages, itch.io HTML5, un Nginx/Apache…). Funciona tanto en la raíz del dominio como en una subcarpeta (las rutas son relativas).
+Descomprime el ZIP de producción de Crónicas del Abismo y sube **todo su contenido** (`index.html` + carpeta `assets/`, manifiesto web y demás archivos generados) a cualquier hosting estático (Netlify, Vercel, GitHub Pages, Cloudflare Pages, itch.io HTML5, un Nginx/Apache…). Funciona tanto en la raíz del dominio como en una subcarpeta (las rutas son relativas).
 
 Requisitos: servirlo por HTTP(S). Abrir `index.html` con doble clic (`file://`) arranca el juego, pero el navegador bloquea la carga de música, sonidos y sprites.
 

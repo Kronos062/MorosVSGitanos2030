@@ -25,6 +25,8 @@ Revisión del GDD de 204 páginas frente al flujo actual del juego. Las decision
 | Índices de los tomos | Las Crónicas agrupan en el índice las inscripciones leídas por tema y muestran su progreso sobre 22. El capítulo del Abismo tras la revelación tiene su propia entrada. El tomo morado ofrece un índice de sus diez capítulos. |
 | Mapa de inscripciones | El mapa marca las salas visitadas con una inscripción pendiente. El marcador se retira al leerla. Cada mapa de la ruta normal ofrece al menos una lectura pendiente si queda alguna de ese mapa. Cuando no hay una sala vacía accesible, el monumento aparece en un lateral de la entrada. |
 
+El nombre comercial vigente es **Crónicas del Abismo**. El GDD original de 204 páginas conserva el título histórico y su contenido. La copia anotada de la Fase C sigue siendo un documento separado.
+
 ## Registro histórico del apartado 10.12
 
 El apartado 10.12 «Eventos Cooperativos», en la página 201 del GDD original de 204 páginas, se conserva íntegro como referencia histórica. Su encabezado original «Expansión futura» refleja el estado de aquel borrador. **El cooperativo está descartado del desarrollo actual y fuera de la versión 1.0 y del backlog activo. La referencia histórica no supone un compromiso de lanzamiento para ninguna versión.** [Alcance vigente y cierre de la Fase C](ROADMAP.md)
