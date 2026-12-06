@@ -17,7 +17,7 @@ export const HISPANIA_CHAPTERS = [
   ] },
   { number: 'II', title: "La Corona de Hispania", illustration: 'mon-001', paragraphs: [
     "Oski contrajo matrimonio con Vilsia, una mujer de extraordinario poder.",
-    "Vilsia tenía un hijo llamado Tripablosker.",
+    "Vilsia tenía un hijo llamado Tripabloski.",
     "Oski y Vilsia construyeron una vida juntos y permanecen vivos y felices.",
     "Mientras tanto, el heredero de Oski sentía una atracción inexplicable hacia las profundidades de Hispania.",
     "Algo lo llamaba desde el Abismo.",

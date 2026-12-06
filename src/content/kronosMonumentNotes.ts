@@ -6,6 +6,7 @@ export const KRONOS_MONUMENT_NOTES: Readonly<Record<string, string>> = {
   'mon-012': 'Mi reina.',
   'mon-013': 'No está mal la estatua. Podría ser más alta.',
   'mon-cdencha': 'Hay finales que ni siquiera yo habría sido capaz de imaginar.',
+  'mon-tripabloski': 'Siempre fabricando algo nuevo.',
   'mon-kyenz': 'Todavía no sé dónde guarda tanto oro.',
   'mon-orsolete': 'Sigo pensando que el mapache tuvo mucho que ver.',
   'mon-frank': 'Su arma sigue siendo impresionante.',
