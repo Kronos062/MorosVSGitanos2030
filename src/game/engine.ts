@@ -303,9 +303,14 @@ export class GameEngine {
     return this.arcaneWeapons.size >= 4 ? ARCANE_EFFECT_DURATION_MULT : 1;
   }
 
+  private ultimatePositionBlock(): GameStats['ultimatePositionBlock'] {
+    if (this.player.isDashing) return 'dash';
+    if (this.inCorridor || this.isPlayerInCorridor()) return 'corridor';
+  }
+
   private activateUltimate() {
     const p = this.player;
-    if (this.ultimateCooldown > 0 || p.isDashing || this.inCorridor || this.isPlayerInCorridor()) return;
+    if (this.ultimateCooldown > 0 || this.ultimatePositionBlock()) return;
     const id = this.characterId;
     const energyCost = this.ultimateEnergyCost();
     if (this.energy < energyCost) return;
@@ -781,8 +786,9 @@ export class GameEngine {
       xp: this.player.xp,
       xpToNext: this.player.xpToNext,
       ultimateCooldown: this.ultimateCooldown, ultimateEnergyCost: this.ultimateEnergyCost(),
+      ultimatePositionBlock: this.ultimatePositionBlock(),
       energy: this.energy, maxEnergy: getCharacter(this.characterId).energy, ultimateShield: this.ultimateShield,
-      dashPct: 1 - this.player.dashCooldown / this.player.dashCooldownMax,
+      dashPct: Math.min(1, 1 - this.player.dashCooldown / this.player.dashCooldownMax),
       score: this.score,
       wave: this.roomCombatActive ? this.roomWave : this.wave,
       kills: this.kills,
@@ -2078,10 +2084,10 @@ export class GameEngine {
     const dashJustPressed = this.isPressed('dash') || this.tripleDash > 0;
     if (dashJustPressed && (p.dashCooldown <= 0 || this.tripleDash > 0) && !p.isDashing) {
       p.isDashing = true;
-      // Si no hay dirección de movimiento, el dash sale hacia donde mira el personaje.
-      const fl = Math.hypot(p.facingX, p.facingY) || 1;
-      this.dashDirX = p.facingX / fl;
-      this.dashDirY = p.facingY / fl;
+      const moveLength = Math.hypot(input.moveX, input.moveY);
+      const facingLength = Math.hypot(p.facingX, p.facingY) || 1;
+      this.dashDirX = moveLength ? input.moveX / moveLength : p.facingX / facingLength;
+      this.dashDirY = moveLength ? input.moveY / moveLength : p.facingY / facingLength;
       p.dashTime = 0.18;
       p.dashCooldown = p.dashCooldownMax;
       p.invuln = Math.max(p.invuln, 0.2);
@@ -2111,9 +2117,10 @@ export class GameEngine {
 
     let mx = input.moveX;
     let my = input.moveY;
-    if (p.isDashing && mx === 0 && my === 0) {
-      mx = this.dashDirX;
-      my = this.dashDirY;
+    if (p.isDashing) {
+      const length = Math.hypot(mx, my);
+      mx = length ? mx / length : this.dashDirX;
+      my = length ? my / length : this.dashDirY;
     }
     if (mx !== 0 || my !== 0) {
       const nx = p.x + mx * speed * dt;

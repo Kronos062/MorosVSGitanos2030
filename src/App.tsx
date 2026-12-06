@@ -826,16 +826,6 @@ export default function App() {
     audio.play('button');
   };
 
-  const onTouchActionPointerDown = (action: 'dash' | 'ultimate') => (e: React.PointerEvent<HTMLButtonElement>) => {
-    if (e.pointerType === 'mouse') return;
-    e.preventDefault();
-    engineRef.current?.pressTouchAction(action);
-  };
-  const onTouchActionClick = (action: 'dash' | 'ultimate') => (e: React.MouseEvent<HTMLButtonElement>) => {
-    // The pointer path fires on touch/pen. Keep keyboard activation accessible.
-    if (e.detail === 0) engineRef.current?.pressTouchAction(action);
-  };
-
   const nearbyPrompt = stats.portalPrompt
     ? { name: stats.portalPrompt.kind, color: '#ffe14a' }
     : stats.eventPrompt ?? stats.chestPrompt ?? (stats.stackedPickupCount >= 2
@@ -844,10 +834,12 @@ export default function App() {
   const ultimateCooldown = stats.ultimateCooldown ?? 0;
   const ultimateEnergyCost = stats.ultimateEnergyCost ?? (selectedChar === 'patriarca' ? 0 : DEFAULT_ULTIMATE_ENERGY_COST);
   const ultimateNeedsEnergy = (stats.energy ?? 0) < ultimateEnergyCost;
-  const ultimateReady = ultimateCooldown <= 0 && !ultimateNeedsEnergy;
+  const ultimateReady = ultimateCooldown <= 0 && !ultimateNeedsEnergy && !stats.ultimatePositionBlock;
   const ultimateTouchLabel = ultimateCooldown > 0
     ? `${Math.ceil(ultimateCooldown)} s`
-    : ultimateNeedsEnergy ? `EN ${Math.floor(stats.energy ?? 0)}/${ultimateEnergyCost}` : 'Ultimate';
+    : ultimateNeedsEnergy ? `EN ${Math.floor(stats.energy ?? 0)}/${ultimateEnergyCost}`
+      : stats.ultimatePositionBlock === 'corridor' ? 'En pasillo'
+      : stats.ultimatePositionBlock === 'dash' ? 'En dash' : 'Ultimate';
   const dashReady = stats.dashPct >= 1;
   const isKronos = selectedChar === KRONOS_ID && save.abyss === 'revealed';
   const eventPortrait = eventData ? eventNpcPortrait(eventData.instance.presentation ?? eventData.instance.id) : undefined;
@@ -967,15 +959,13 @@ export default function App() {
           <TouchJoystick onMove={(x, y) => engineRef.current?.setTouchMove(x, y, x !== 0 || y !== 0)} />
           <div className="touch-buttons">
             <button type="button" className="touch-btn" disabled={!nearbyPrompt} onClick={() => engineRef.current?.pressTouchAction('interact')}>Acción</button>
-            {!stats.inAbyss && <button type="button" className="touch-btn touch-ultimate" aria-label="Ultimate"
-              disabled={!ultimateReady}
-              onPointerDown={onTouchActionPointerDown('ultimate')} onClick={onTouchActionClick('ultimate')}>
+            {!stats.inAbyss && <button type="button" className="touch-btn touch-ultimate" aria-label={ultimateReady ? 'Ultimate' : `Ultimate · ${ultimateTouchLabel}`}
+              aria-disabled={!ultimateReady} onClick={() => engineRef.current?.pressTouchAction('ultimate')}>
               {ultimateTouchLabel}
             </button>}
-            <button type="button" className="touch-btn dash" aria-label="Dash"
-              disabled={!dashReady}
-              onPointerDown={onTouchActionPointerDown('dash')} onClick={onTouchActionClick('dash')}>
-              {dashReady ? 'Dash' : `Dash ${Math.round(stats.dashPct * 100)}%`}
+            <button type="button" className="touch-btn dash"
+              aria-disabled={!dashReady} onClick={() => engineRef.current?.pressTouchAction('dash')}>
+              {dashReady ? 'Dash' : `Dash ${Math.floor(stats.dashPct * 100)}%`}
             </button>
             {!stats.inAbyss && <button type="button" className="touch-btn touch-fire"
               onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); engineRef.current?.setTouchShoot(true); }}
