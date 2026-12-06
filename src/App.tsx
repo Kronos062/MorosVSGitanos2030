@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type PointerEvent } from 'react';
 import { CharacterPortrait } from './components/CharacterPortrait';
 import { EquipIcon } from './components/EquipIcon';
 import { EquipmentPickup } from './components/EquipmentPickup';
@@ -375,6 +375,7 @@ export default function App({ debugTools = false }: { debugTools?: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<GameEngine | null>(null);
   const [screen, setScreen] = useState<GameScreen>('menu');
+  const firePointer = useRef<number | null>(null);
   const [busService, setBusService] = useState<BusService | null>(null);
   const [optionsOrigin, setOptionsOrigin] = useState<'menu' | 'paused'>('menu');
   const [optionSection, setOptionSection] = useState('audio');
@@ -466,6 +467,16 @@ export default function App({ debugTools = false }: { debugTools?: boolean }) {
       window.removeEventListener('keydown', unlockMusic);
     };
   }, []);
+
+  useEffect(() => {
+    if (screen !== 'playing') return;
+    const resetFirePointer = () => { firePointer.current = null; };
+    window.addEventListener('blur', resetFirePointer);
+    return () => {
+      window.removeEventListener('blur', resetFirePointer);
+      resetFirePointer();
+    };
+  }, [screen]);
 
   useEffect(() => { engineRef.current?.setBindings(save.bindings); }, [save.bindings]);
 
@@ -799,6 +810,11 @@ export default function App({ debugTools = false }: { debugTools?: boolean }) {
       : stats.ultimatePositionBlock === 'corridor' ? 'En pasillo'
       : stats.ultimatePositionBlock === 'dash' ? 'En dash' : 'Ultimate';
   const dashReady = stats.dashPct >= 1;
+  const releaseTouchFire = (event: PointerEvent<HTMLButtonElement>) => {
+    if (event.pointerId !== firePointer.current) return;
+    firePointer.current = null;
+    engineRef.current?.setTouchShoot(false);
+  };
   const isKronos = selectedChar === KRONOS_ID && save.abyss === 'revealed';
   const eventPortrait = eventData ? eventNpcPortrait(eventData.instance.presentation ?? eventData.instance.id) : undefined;
 
@@ -893,7 +909,15 @@ export default function App({ debugTools = false }: { debugTools?: boolean }) {
               <div className="health-bar-container">
                 <div className="health-bar-bg"><div className="health-bar-fill" style={{ width: `${Math.max(0, (stats.hp / stats.maxHp) * 100)}%` }} /></div>
                 <div className="xp-bar-bg"><div className="xp-bar-fill" style={{ width: `${Math.max(0, (stats.xp / stats.xpToNext) * 100)}%` }} /></div>
-                <div className="health-text">HP {Math.ceil(stats.hp)}/{stats.maxHp}{stats.shield > 0 ? ` · ESCUDO ${stats.shield}` : ''}</div>
+                <div className="health-text">HP {Math.ceil(stats.hp)}/{stats.maxHp}
+                  {stats.shield > 0 && <span className="hud-shield-desktop"> · ESCUDO {stats.shield}</span>}
+                </div>
+                <div className="hud-shield-mobile">
+                  <div className="health-text">ESCUDO {Math.ceil(stats.shield)}/{stats.maxShield}</div>
+                  <div className="health-bar-bg" aria-hidden="true">
+                    <div className="health-bar-fill" style={{ width: `${stats.maxShield > 0 ? Math.max(0, Math.min(100, stats.shield / stats.maxShield * 100)) : 0}%` }} />
+                  </div>
+                </div>
               </div>
               <div className="abilities">
                 <div className="ability" title={`Energía ${Math.floor(stats.energy ?? 0)}/${stats.maxEnergy ?? 0}`}><span className="ability-glyph">ULT</span><span className="ability-key">{codeLabel(save.bindings.ultimate)}</span></div>
@@ -932,15 +956,31 @@ export default function App({ debugTools = false }: { debugTools?: boolean }) {
             </button>}
             <button type="button" className="touch-btn dash"
               aria-label={dashReady ? 'Dash' : `Dash · ${Math.floor(stats.dashPct * 100)}%`}
-              aria-disabled={!dashReady} onClick={() => engineRef.current?.pressTouchAction('dash')}>
+              aria-disabled={!dashReady}
+              onPointerDown={(event) => {
+                if (event.button !== 0) return;
+                event.preventDefault();
+                // Un contacto secundario puede no generar click. El motor decide si el dash está listo.
+                engineRef.current?.pressTouchAction('dash');
+              }}
+              onClick={(event) => {
+                // Activación por teclado o tecnología de asistencia.
+                if (event.detail === 0) engineRef.current?.pressTouchAction('dash');
+              }}>
               <span className="touch-symbol" aria-hidden="true" />
               {!dashReady && <small aria-hidden="true">{Math.floor(stats.dashPct * 100)}%</small>}
             </button>
             {!stats.inAbyss && <button type="button" className="touch-btn touch-fire" aria-label="Disparar"
-              onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); engineRef.current?.setTouchShoot(true); }}
-              onPointerUp={() => engineRef.current?.setTouchShoot(false)}
-              onPointerCancel={() => engineRef.current?.setTouchShoot(false)}
-              onLostPointerCapture={() => engineRef.current?.setTouchShoot(false)}>
+              onPointerDown={(event) => {
+                if (event.button !== 0 || firePointer.current !== null) return;
+                event.preventDefault();
+                firePointer.current = event.pointerId;
+                event.currentTarget.setPointerCapture(event.pointerId);
+                engineRef.current?.setTouchShoot(true);
+              }}
+              onPointerUp={releaseTouchFire}
+              onPointerCancel={releaseTouchFire}
+              onLostPointerCapture={releaseTouchFire}>
               <span className="touch-symbol" aria-hidden="true" />
             </button>}
             {!stats.inAbyss && stats.build?.reserveWeaponBaseId && (

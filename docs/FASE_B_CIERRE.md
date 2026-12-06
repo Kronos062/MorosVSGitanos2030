@@ -22,9 +22,22 @@ Para repetirlo, ejecuta `npm run test:e2e` con las dependencias de navegador de 
 
 TypeScript, las dos suites unitarias y el build de producción pasaron. Edge pasó las 96 comprobaciones de sprites. La suite de jugabilidad pasó 50 de 50 comprobaciones obligatorias y registró cuatro casos conocidos de recolocación casi nula en esquinas. También pasó la regresión de anomalías anidadas. El bloque de medición se comprobó con intervalos simulados de 60 FPS, dos pausas artificiales y un cambio de visibilidad de la pestaña.
 
+## Primera prueba en Android físico
+
+Kronos informó que durante la primera prueba física solo consiguió activar el dash una vez. También pidió colocar las barras de vida y escudo arriba a la izquierda, quitar el acceso rápido a Build en móvil y simplificar los marcos del autobús. Todavía no ha comunicado FPS, tiempos de frame ni un resultado de la comprobación bajo carga.
+
+La prueba dirigida en Edge reprodujo el fallo al intentar hacer dash con movimiento y disparo activos. El botón dependía de `click`, que puede faltar cuando el contacto es secundario. El botón pasa la pulsación al motor en `pointerdown` y conserva la activación por teclado o asistencia. Cada pulsación se sigue evaluando con el tiempo de reutilización vigente. El disparo mantenido solo se suelta al terminar o cancelarse el contacto que lo inició.
+
+En móvil, las barras de vida y escudo pasan a la esquina superior izquierda, con espacio reservado para los avisos de jefe y los controles de la derecha. Se oculta el acceso rápido de la partida. Las secciones de Build y Mapa siguen en Pausa. El autobús aprovecha más espacio al retirar el marco exterior y reducir los márgenes de la escena. El cambio de arma de escritorio conserva R de serie y respeta las teclas personalizadas.
+
+En Edge con entrada táctil emulada, la regresión pasa a 568 × 320, 740 × 360 y 844 × 390. Prueba el dash repetido con movimiento y disparo simultáneos, el respeto del enfriamiento, la ausencia de repeticiones al mantener pulsado y la liberación de cada dedo por separado. También comprueba la posición de las barras con el aviso de jefe presente, el acceso a Build desde Pausa y el autobús. En escritorio se verificó el cambio con R y después con X al reasignarlo desde Ajustes. La prueba usa datos preparados para comprobar el escudo, el aviso de jefe y el arma en reserva. [Regresión móvil y de escritorio](../tests/e2e/mobile_controls_e2e.py).
+
+La repetición de la prueba debe hacerse en la nueva versión pública. Apunta cuántos intentos con el dash cargado funcionan con dos dedos y cuántos con tres, y registra si al soltar dash se mantiene el disparo o el movimiento. [Protocolo de Android físico](FASE_B_PRUEBA_ANDROID.md).
+
+
 ## Pendiente
 
-- Ejecutar la [prueba en Android físico](FASE_B_PRUEBA_ANDROID.md) y recibir los resultados. Quedan por validar el disparo simultáneo con movimiento, el dash, la definitiva, el cambio de arma, la interacción y la visibilidad de los controles bajo carga real. La guía incluye una muestra en reposo y dos de combate, con FPS estimados y tiempos entre frames cuando esté disponible la medición.
+- Repetir la [prueba en Android físico](FASE_B_PRUEBA_ANDROID.md) con la corrección publicada y recibir los resultados. Quedan por validar el disparo simultáneo con movimiento, el dash, la definitiva, el cambio de arma, la interacción y la visibilidad de los controles bajo carga real. La guía incluye una muestra en reposo y dos de combate, con FPS estimados y tiempos entre frames cuando esté disponible la medición.
 - Completar una partida automatizada de los mapas 1 a 10 con controles normales. Sigue en el backlog y por ahora permite avanzar el resto de la consolidación. La cobertura dirigida de la IA prueba dos perfiles y una geometría de puerta, y la validación del recorrido completo procede de la partida manual.
 
 ## Riesgos para la 1.0 y decisión
@@ -32,5 +45,5 @@ TypeScript, las dos suites unitarias y el build de producción pasaron. Edge pas
 - **Android con carga y multitáctil.** Un solo ensayo emulado en la entrada no cubre escenas con muchos efectos, diferencias entre teléfonos ni cancelaciones de toques. Una congelación reproducible, pérdida sostenida del control o botones inaccesibles durante el combate requiere resolver la incidencia antes de cerrar esta comprobación.
 - **Tiradores en las esquinas.** La recolocación casi nula es reproducible en una posición concreta. Los enemigos mantienen su capacidad de disparar y retroceden cuando el objetivo se sitúa entre ellos y la esquina. En ese escenario no se observó un bloqueo de partida. Queda por saber con qué frecuencia ocurre jugando con normalidad.
 
-El cierre de la Fase B queda provisional hasta incorporar la prueba del Android físico. Si no revela incidencias importantes, la propuesta para iniciar la Fase C es retirar del backlog activo la propuesta de cooperativo y conservar su referencia histórica en el apartado 10.12 del GDD. La revisión del GDD la sitúa como una expansión futura. [Revisión del GDD](REVISION_GDD.md).
+La Fase B sigue abierta hasta incorporar el resultado de la nueva prueba en Android físico. Si no revela incidencias importantes, la propuesta para iniciar la Fase C es retirar del backlog activo la propuesta de cooperativo y conservar su referencia histórica en el apartado 10.12 del GDD. La revisión del GDD la sitúa como una expansión futura. [Revisión del GDD](REVISION_GDD.md).
 
