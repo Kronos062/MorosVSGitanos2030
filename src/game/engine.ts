@@ -1,4 +1,5 @@
 import { CHARACTERS, getCharacter, getCharactersByFaction, type CharacterDef } from '../content/characters';
+import { getWorldPresentation } from '../content/worldPresentations';
 import { KRONOS_ID } from '../content/kronos';
 import { KRONOS_MONUMENT_NOTES } from '../content/kronosMonumentNotes';
 import { drawPetSprite } from './sprites/petSprites';
@@ -160,24 +161,6 @@ const ALTERNATE_LAYOUTS = {
   world_changed: { w: 840, h: 660, entrance: 'Andén de la Deriva', hall: 'Terraza', stash: 'Arca de la ruta',
     arena: 'Plataforma del Faro', chest: 'chest_changed', bossChest: 'chest_changed_boss' },
 } as const;
-
-const WORLD_PRESENTATIONS = [
-  { id: 'ceuta', name: 'Ceuta', icon: '🌊' },
-  { id: 'alhambra', name: 'Alhambra', icon: '🏰' },
-  { id: 'mercadillo', name: 'Mercadillo', icon: '📦' },
-  { id: 'tetuan', name: 'Tetuán', icon: '🏛️' },
-  { id: 'zaragoza', name: 'Zaragoza', icon: '🏰' },
-  { id: 'meknes', name: 'Meknes', icon: '🏰' },
-  { id: 'sacromonte', name: 'Sacromonte', icon: '🌅' },
-  { id: 'jerez', name: 'Jerez de la Frontera', icon: '🏚️' },
-  { id: 'chefchaouen', name: 'Chefchaouen', icon: '🌊' },
-  { id: 'ait_ben_haddou', name: 'Aït Ben Haddou', icon: '🌋' },
-] as const;
-
-function getWorldPresentation(mapNumber: number) {
-  const idx = Math.min(WORLD_PRESENTATIONS.length, Math.max(1, Math.floor(mapNumber) || 1)) - 1;
-  return WORLD_PRESENTATIONS[idx];
-}
 
 function rectsOverlap(a: RoomBounds, b: RoomBounds, pad = 0): boolean {
   return !(

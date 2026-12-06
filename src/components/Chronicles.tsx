@@ -1,7 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { CHRONICLE_CATEGORIES, getMonument, MONUMENTS, type Monument } from '../content/monuments';
 import { FINAL_CHRONICLE, type AbyssAudienceScript, type AbyssProgress } from '../content/abyss';
 import { hasCompleteChronicle, HISPANIA_CHAPTERS } from '../content/hispaniaHistory';
+import { getWorldPresentation } from '../content/worldPresentations';
 import { eventNpcPortrait } from '../game/sprites/eventNpcs';
 import { monumentPortrait } from '../game/sprites/monuments';
 import '../styles/chronicles.css';
@@ -24,7 +25,34 @@ export function Chronicles({ read, abyss, onVisit, onClose }: {
   });
   return <ChronicleBook title="Crónicas de Hispania" pages={pages}
     summary={`${inscriptionCount}/${MONUMENTS.length} inscripciones leídas`}
+    appendix={<ChronicleMapProgress read={read} />}
     onVisit={abyss !== 'unseen' ? onVisit : undefined} onClose={onClose} />;
+}
+
+function ChronicleMapProgress({ read }: { read: Readonly<Record<string, boolean>> }) {
+  const counts = new Map<number, { total: number; read: number }>();
+  for (const monument of MONUMENTS) {
+    const count = counts.get(monument.map) ?? { total: 0, read: 0 };
+    count.total++;
+    if (read[monument.id] === true) count.read++;
+    counts.set(monument.map, count);
+  }
+  return (
+    <details className="chronicle-map-progress">
+      <summary>Progreso por mapa</summary>
+      <p>Inscripciones leídas en la ruta normal.</p>
+      <dl>
+        {[...counts].sort(([a], [b]) => a - b).map(([map, count]) => {
+          return (
+            <div key={map} data-complete={count.read === count.total}>
+              <dt>{getWorldPresentation(map).name}</dt>
+              <dd>{count.read} de {count.total}</dd>
+            </div>
+          );
+        })}
+      </dl>
+    </details>
+  );
 }
 
 export function HispaniaHistory({ read, abyss, onClose }: {
@@ -55,10 +83,11 @@ type BookPage = {
   portrait?: () => string | undefined;
 };
 
-function ChronicleBook({ title, summary, pages, onVisit, onClose, complete = false }: {
+function ChronicleBook({ title, summary, pages, appendix, onVisit, onClose, complete = false }: {
   title: string;
   summary: string;
   pages: readonly BookPage[];
+  appendix?: ReactNode;
   onVisit?: () => void;
   onClose: () => void;
   complete?: boolean;
@@ -144,6 +173,7 @@ function ChronicleBook({ title, summary, pages, onVisit, onClose, complete = fal
           </button>
           <button type="button" className="menu-btn" disabled={showIndex || index === pageCount - 1} onClick={() => setBookPage(index + 1)}>Siguiente</button>
         </nav>}
+        {appendix}
         <div className="screen-actions">
           {onVisit && <button type="button" className="menu-btn" onClick={onVisit}>Regresar al Abismo</button>}
           <button type="button" className="menu-btn" onClick={onClose}>Cerrar el tomo</button>
