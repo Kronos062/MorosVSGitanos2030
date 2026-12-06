@@ -2,6 +2,11 @@
 
 > Pega este documento (o súbelo con el ZIP) al inicio de la nueva conversación. Idioma de trabajo: **español**.
 
+## Estado vigente de la consolidación
+
+El [roadmap activo](ROADMAP.md) recoge el alcance de la versión 1.0 y los criterios de cierre de la Fase C. El cooperativo se conserva únicamente como referencia histórica en el apartado 10.12 del GDD. La Fase B solo espera la medición de rendimiento bajo carga en Android físico. La P1 está cerrada y la partida automatizada de los diez mapas sigue en el backlog sin bloquear el avance. La Fase D requiere autorización expresa antes de ejecutar el cambio de identidad comercial.
+
+
 ## 0. Protocolo acordado con el usuario
 - Cuando el usuario diga **«continúa»**: si la fase en curso está terminada → pasar a la siguiente; si no → seguir con lo pendiente de esa fase.
 - Al cerrar cada fase se entrega: ZIP de producción (`dist`) + ZIP del proyecto, capturas dentro del juego, resultado de pruebas, y un resumen honesto con las limitaciones.
