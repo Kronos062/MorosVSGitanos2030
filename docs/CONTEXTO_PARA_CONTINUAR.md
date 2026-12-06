@@ -1,10 +1,10 @@
-# Moros VS Gitanos 2030 · Contexto para continuar en otro chat
+# Crónicas del Abismo · Contexto para continuar en otro chat
 
 > Pega este documento (o súbelo con el ZIP) al inicio de la nueva conversación. Idioma de trabajo: **español**.
 
 ## Estado vigente de la consolidación
 
-El [roadmap activo](ROADMAP.md) recoge el alcance de la versión 1.0 y los criterios de cierre de la Fase C. El cooperativo se conserva únicamente como referencia histórica en el apartado 10.12 del GDD. La Fase B solo espera la medición de rendimiento bajo carga en Android físico. La P1 está cerrada y la partida automatizada de los diez mapas sigue en el backlog sin bloquear el avance. La Fase D requiere autorización expresa antes de ejecutar el cambio de identidad comercial.
+El [roadmap activo](ROADMAP.md) recoge el alcance de la versión 1.0 y los criterios de cierre de la Fase C. El cooperativo se conserva únicamente como referencia histórica en el apartado 10.12 del GDD. La Fase B solo espera la medición de rendimiento bajo carga en Android físico. La P1 está cerrada y la partida automatizada de los diez mapas sigue en el backlog sin bloquear el avance. La Fase C está cerrada y la Fase D establece Crónicas del Abismo como nombre comercial. El repositorio, la URL pública y las claves de guardado conservan sus identificadores originales.
 
 
 ## 0. Protocolo acordado con el usuario

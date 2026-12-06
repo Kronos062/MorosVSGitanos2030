@@ -1,4 +1,6 @@
-# Roadmap activo · Moros VS Gitanos 2030
+# Roadmap activo · Crónicas del Abismo
+
+Crónicas del Abismo es el nombre comercial vigente. Moros VS Gitanos 2030 queda como referencia histórica y se conserva en el identificador público del repositorio y su URL.
 
 ## Alcance de la 1.0
 
@@ -9,8 +11,8 @@ El juego base se desarrolla como una experiencia individual. La versión 1.0 con
 | Fase o tarea | Estado | Evidencia y siguiente paso |
 | --- | --- | --- |
 | Fase B · consolidación y validación | Abierta únicamente por rendimiento bajo carga en Android físico | La P1 está cerrada tras la validación manual 4/4 registrada en la PR #118. Falta medir el rendimiento en combate en el dispositivo físico. [Balance de la Fase B](FASE_B_CIERRE.md) |
-| Fase C · consolidación del desarrollo individual | Criterios documentales cumplidos | Se retira la propuesta de cooperativo del alcance vigente y se conserva la referencia histórica del GDD. |
-| Fase D · identidad comercial | Pendiente de autorización expresa | La propuesta de identidad se revisará antes de tocar el nombre visible, los metadatos o los materiales de publicación. |
+| Fase C · consolidación del desarrollo individual | Cerrada | Se retira la propuesta de cooperativo del alcance vigente y se conserva la referencia histórica del GDD. |
+| Fase D · identidad comercial | Implementada y validada | El nombre público es Crónicas del Abismo. Las facciones y los guardados conservan su identidad interna. [Validación de la Fase D](FASE_D_VALIDACION.md) |
 | Partida automatizada de los mapas 1 a 10 | Backlog de pruebas | La partida pública completa ya cuenta con validación manual. Su automatización puede avanzar por separado y no bloquea el proyecto. |
 
 ## Criterios de cierre de la Fase C

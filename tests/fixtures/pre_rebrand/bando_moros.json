@@ -1,0 +1,88 @@
+{
+  "faction": "bando_moros",
+  "gold": 173,
+  "armory": {
+    "pulse_pistol": true,
+    "iron_python": true
+  },
+  "bestiary": {
+    "shooter": 7
+  },
+  "relics": {
+    "relic_void_shard": true
+  },
+  "worldEvents": {
+    "blood_moon": {
+      "count": 2,
+      "firstSeen": "2026-10-12T19:00:00.000Z",
+      "lastSeen": "2026-10-12T19:00:00.000Z"
+    }
+  },
+  "monuments": {
+    "mon-001": true
+  },
+  "abyss": "open",
+  "upgrades": {
+    "permHpLevel": 2,
+    "permDamageLevel": 1,
+    "permArmorLevel": 0,
+    "permDashLevel": 0,
+    "permCritLevel": 0,
+    "permEnergyLevel": 0
+  },
+  "highScores": [
+    {
+      "score": 17300,
+      "wave": 10,
+      "kills": 47,
+      "characterId": "tariq",
+      "date": "2026-10-12T19:00:00.000Z"
+    }
+  ],
+  "abyssScores": [],
+  "progress": {
+    "playedMs": 793127,
+    "kills": 92,
+    "bosses": 13,
+    "gold": 346,
+    "runs": 8,
+    "wins": 2,
+    "bestCycle": 2,
+    "legacyMs": {
+      "void": 100000
+    },
+    "characterRuns": {
+      "tariq": 8
+    },
+    "achievements": {
+      "first_victory": true,
+      "endless_cycle": true
+    },
+    "latest": null
+  },
+  "volume": 0.4,
+  "sfxVolume": 0.3,
+  "bindings": {
+    "moveUp": "KeyW",
+    "moveDown": "KeyS",
+    "moveLeft": "KeyA",
+    "moveRight": "KeyD",
+    "attack": "Mouse0",
+    "dash": "ControlLeft",
+    "ultimate": "KeyQ",
+    "interact": "KeyE",
+    "swapWeapon": "KeyX",
+    "pause": "KeyP",
+    "openBuild": "KeyB",
+    "openMap": "Tab"
+  },
+  "pets": {
+    "pet_coin_sprite": true
+  },
+  "equippedPet": "pet_coin_sprite",
+  "highestAscension": 3,
+  "activeAscension": 2,
+  "tutorialSeen": true,
+  "assistMode": true,
+  "menuMusicId": "menu1"
+}

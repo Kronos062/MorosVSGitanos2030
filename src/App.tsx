@@ -1006,8 +1006,8 @@ export default function App({ debugTools = false }: { debugTools?: boolean }) {
         {screen === 'faction' && (
           <div className="screen">
             <div className="screen-content">
-              <h1 className="game-title">MOROS VS GITANOS</h1>
-              <p className="game-subtitle">2 0 3 0</p>
+              <h1 className="game-title">CRÓNICAS DEL ABISMO</h1>
+              <p className="game-subtitle">Año 2030</p>
               <h2 className="section-title" style={{ color: '#ffe14a' }}>ELIGE TU BANDO</h2>
               <p style={{ color: '#94a3b8', marginBottom: 20 }}>Esta decisión es permanente. Solo podrás jugar personajes del bando elegido.</p>
               <div className="faction-choices">
@@ -1053,8 +1053,8 @@ export default function App({ debugTools = false }: { debugTools?: boolean }) {
         {screen === 'menu' && (
           <div className="screen bus-start">
             <div className="screen-content bus-start-content">
-                <h1 className="game-title">MOROS VS GITANOS</h1>
-                <h2 className="game-subtitle">2 0 3 0</h2>
+                <h1 className="game-title">CRÓNICAS DEL ABISMO</h1>
+                <p className="game-subtitle">Año 2030</p>
                 <div className="menu-grid">
                 <button type="button" className="menu-btn primary" onClick={playFromMenu}>Jugar</button>
                 <button type="button" className="menu-btn" onClick={() => { audio.play('button'); setOptionsOrigin('menu'); setScreen('options'); }}>Ajustes</button>
@@ -1484,7 +1484,7 @@ export default function App({ debugTools = false }: { debugTools?: boolean }) {
                     const url = URL.createObjectURL(blob);
                     const a = document.createElement('a');
                     a.href = url;
-                    a.download = `moros-vs-gitanos-2030-save-${Date.now()}.json`;
+                    a.download = `cronicas-del-abismo-save-${Date.now()}.json`;
                     a.click();
                     URL.revokeObjectURL(url);
                   }}>Exportar partida</button>
