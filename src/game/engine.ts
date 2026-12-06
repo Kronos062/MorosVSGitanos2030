@@ -1009,7 +1009,9 @@ export class GameEngine {
   }
 
   private buildMinimap(): MinimapData {
-    const chambers = this.secretGates().flatMap(gate => gate.chamber ? [gate.chamber] : []);
+    const gates = this.secretGates();
+    const chambers = gates.flatMap(gate => gate.chamber ? [gate.chamber] : []);
+    const revealedEntrances = new Set(gates.flatMap(gate => gate.revealedAt === undefined ? [] : [gate.origin.id]));
     const currentChamber = chambers.find(room => room.id === this.currentRoomId);
     return {
       rooms: this.rooms.filter(r => currentChamber ? r === currentChamber : !chambers.includes(r)).map((r) => ({
@@ -1020,6 +1022,7 @@ export class GameEngine {
         discovered: r.discovered,
         label: r.label,
         pendingInscription: r.discovered && r.status === 'cleared' && !!r.monumentId && !this.readMonuments.has(r.monumentId),
+        revealedSecretEntrance: r.discovered && revealedEntrances.has(r.id),
       })),
       corridors: (currentChamber ? [] : this.corridors).map((c) => {
         const a = this.rooms.find((r) => r.id === c.from);
