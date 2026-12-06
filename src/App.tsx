@@ -1294,7 +1294,9 @@ export default function App() {
                 const cost = upgradeCost(kind, level);
                 return <div className="shop-row" key={kind}>
                   <div><strong>{upgrade.name}</strong><div>{upgrade.effect}</div>
-                    <small>{level > upgrade.cap ? `Nivel ${level} · mejora conservada` : `Nivel ${level} de ${upgrade.cap}`}</small></div>
+                    <small>{level > upgrade.cap ? `Nivel ${level} · mejora conservada` : `Nivel ${level} de ${upgrade.cap}`}
+                      {!maxed && save.gold < cost && ` · Faltan ${(cost - save.gold).toLocaleString()} monedas`}
+                    </small></div>
                   <button className="menu-btn primary" type="button" disabled={maxed || save.gold < cost} onClick={() => onBuy(kind)}>
                     {maxed ? 'Límite alcanzado' : <><CoinMark /> {cost.toLocaleString()}</>}
                   </button>

@@ -1,6 +1,7 @@
 import { CHARACTERS, getCharacter, getCharactersByFaction, type CharacterDef } from '../content/characters';
 import { getWorldPresentation } from '../content/worldPresentations';
 import { KRONOS_ID } from '../content/kronos';
+import { UPGRADE_CRIT_PER_LEVEL, UPGRADE_ENERGY_PER_LEVEL } from './lobbyEconomy';
 import { KRONOS_MONUMENT_NOTES } from '../content/kronosMonumentNotes';
 import { drawPetSprite } from './sprites/petSprites';
 import { drawEventNpc, drawEventNpcFigure, EVENT_NPC_DEPARTURE_DURATION, getEventNpc } from './sprites/eventNpcs';
@@ -2539,7 +2540,7 @@ export class GameEngine {
     this.player.maxHp = char.stats.hp + hpPerUpgrade;
     this.player.speed = char.stats.speed;
     this.player.armor = char.stats.armor + (this.upgrades.permArmorLevel ?? 0);
-    this.player.critChance = char.stats.critChance;
+    this.player.critChance = char.stats.critChance + (this.upgrades.permCritLevel ?? 0) * UPGRADE_CRIT_PER_LEVEL;
     this.player.critDamageMult = 2;
     this.player.damageMult = permDmg;
     this.player.speedMult = 1;
@@ -2554,7 +2555,7 @@ export class GameEngine {
     this.player.explosionBonus = 0;
     this.player.maxShield = 0;
     this.player.dashCooldownMax = 1.2 - (this.upgrades.permDashLevel ?? 0) * 0.06;
-    this.player.energyRegenBonus = 0;
+    this.player.energyRegenBonus = (this.upgrades.permEnergyLevel ?? 0) * UPGRADE_ENERGY_PER_LEVEL;
     this.player.burnDpsMult = 1;
     this.player.poisonDpsMult = 1;
 
