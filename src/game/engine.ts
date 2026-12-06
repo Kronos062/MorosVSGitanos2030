@@ -1,6 +1,7 @@
 import { CHARACTERS, getCharacter, getCharactersByFaction, type CharacterDef } from '../content/characters';
 import { getWorldPresentation } from '../content/worldPresentations';
-import { KRONOS_ID } from '../content/kronos';
+import { DIVINE_AUTHORITY, KRONOS_ID } from '../content/kronos';
+import { drawAuthorityGesture, drawAuthorityShackles, drawDivineAuthority } from './sprites/divineAuthority';
 import { UPGRADE_CRIT_PER_LEVEL, UPGRADE_ENERGY_PER_LEVEL } from './lobbyEconomy';
 import { KRONOS_MONUMENT_NOTES } from '../content/kronosMonumentNotes';
 import { drawPetSprite } from './sprites/petSprites';
@@ -268,6 +269,9 @@ export class GameEngine {
   private ultimateRoom = -1;
   private tripleDash = 0;
   private stunUntil = new Map<number, number>();
+  private divineAuthority: {
+    x: number; y: number; started: number; roomId: number; damage: number; released: boolean; suspended: Set<number>;
+  } | null = null;
   private mythicImpacts = new Map<MythicPower, number>();
   private dragonWeapons = new Set<string>();
   private dragonTrailUntil = 0;
@@ -336,7 +340,7 @@ export class GameEngine {
       case 'benghazi': for (const e of this.enemies) if (!e.dead && Math.hypot(e.x-p.x,e.y-p.y)<=220) this.stunUntil.set(e.id,this.worldTime+5 * durationMult); break;
       case 'ziryab': p.hp = Math.min(p.maxHp,p.hp+p.maxHp*0.25); break;
       case 'alhambra': for (const e of this.enemies) if (!e.dead && !(e.phaseInvuln && e.phaseInvuln>0) && Math.hypot(e.x-p.x,e.y-p.y)<=180) { e.hp *= 0.5; e.hitFlash=0.15; } break;
-      case KRONOS_ID: this.explodeAt(p.x, p.y, 145, 105 * this.attackDamageMult(), '#b67aff', true); break;
+      case KRONOS_ID: this.beginDivineAuthority(); break;
     }
     this.burst(p.x, p.y, extended ? BERSERKER_COLOR : p.color, 24);
     this.markHunterTargets(durationMult);
@@ -1560,6 +1564,7 @@ export class GameEngine {
   }
 
   private newMapLayout() {
+    this.divineAuthority = null;
     this.ultimateRoom = -1;
     this.berserkerRoomCarry = false;
     this.berserkerFrenzyUntil = 0;
@@ -2057,6 +2062,7 @@ export class GameEngine {
     if (inAbyss) input.shoot = false;
     this.enemyDirector.tick(dt);
     this.updatePlayer(dt, input);
+    this.updateDivineAuthority();
     this.voidRift = this.updateVoidRift(this.voidRift, dt);
     this.voidDashRift = this.updateVoidRift(this.voidDashRift, dt);
     if (this.voidWave && this.worldTime - this.voidWave.time >= .4) this.voidWave = null;
@@ -3240,6 +3246,63 @@ export class GameEngine {
     }
   }
 
+  private beginDivineAuthority() {
+    const { x, y } = this.player;
+    const room = this.rooms.find(candidate => candidate.id === this.currentRoomId);
+    if (!room) return;
+    const suspended = new Set<number>();
+    const until = this.worldTime + DIVINE_AUTHORITY.suspension;
+    for (const enemy of this.enemies) {
+      if (enemy.dead || enemy.hp <= 0 || enemy.isBoss || (enemy.phaseInvuln ?? 0) > 0 ||
+          !rectsOverlapPoint(room.bounds, enemy.x, enemy.y) ||
+          Math.hypot(enemy.x - x, enemy.y - y) >= DIVINE_AUTHORITY.radius + enemy.size) continue;
+      suspended.add(enemy.id);
+      this.stunUntil.set(enemy.id, Math.max(until, this.stunUntil.get(enemy.id) ?? 0));
+    }
+    this.divineAuthority = {
+      x, y, started: this.worldTime, roomId: room.id, damage: DIVINE_AUTHORITY.damage * this.attackDamageMult(),
+      released: false, suspended,
+    };
+  }
+
+  private updateDivineAuthority() {
+    const cast = this.divineAuthority;
+    if (!cast) return;
+    const elapsed = this.worldTime - cast.started;
+    if (cast.roomId !== this.currentRoomId || elapsed >= DIVINE_AUTHORITY.suspension + DIVINE_AUTHORITY.fade) {
+      this.divineAuthority = null;
+      return;
+    }
+    if (cast.released || elapsed < DIVINE_AUTHORITY.suspension) return;
+    const room = this.rooms.find(candidate => candidate.id === cast.roomId);
+    if (!room) return;
+    cast.released = true;
+    audio.play('explosion');
+    if (!this.reducedMotion.matches) this.camera.shake = Math.max(this.camera.shake, .23);
+    const { x, y, damage } = cast;
+    for (const enemy of this.enemies) {
+      if (enemy.dead || enemy.hp <= 0 || (enemy.phaseInvuln ?? 0) > 0 ||
+          !rectsOverlapPoint(room.bounds, enemy.x, enemy.y)) continue;
+      const dx = enemy.x - x, dy = enemy.y - y;
+      const distance = Math.hypot(dx, dy);
+      if (distance >= DIVINE_AUTHORITY.radius + enemy.size) continue;
+      enemy.hp -= damage;
+      enemy.hitFlash = .15;
+      if (enemy.hp <= 0) {
+        this.killEnemy(enemy);
+      } else if (enemy.isBoss) {
+        if (!enemy.groundSlam && !enemy.tentacleStrike && !enemy.eyeSweep && !enemy.rangedAim && !enemy.evade) {
+          this.stunUntil.set(enemy.id, Math.max(this.worldTime + DIVINE_AUTHORITY.stagger, this.stunUntil.get(enemy.id) ?? 0));
+        }
+      } else {
+        const push = DIVINE_AUTHORITY.knockback / (distance || 1);
+        const b = room.bounds;
+        enemy.x = Math.max(b.x + enemy.size, Math.min(b.x + b.w - enemy.size, enemy.x + dx * push));
+        enemy.y = Math.max(b.y + enemy.size, Math.min(b.y + b.h - enemy.size, enemy.y + dy * push));
+      }
+    }
+  }
+
   private checkBossPhase(e: EnemyEntity): void {
     const phases = getBossPhases(e.defId);
     const hpPct = e.hp / e.maxHp;
@@ -4249,6 +4312,7 @@ export class GameEngine {
     this.ultimateRoom = -1;
     this.projectiles = [];
     this.currentRoomId = destination.id;
+    this.divineAuthority = null;
     this.markKronosEntrance();
     this.camera = { x: p.x, y: p.y, shake: 0 };
     if (this.pet) {
@@ -5041,6 +5105,7 @@ export class GameEngine {
   private endRun(result: 'victory' | 'defeat', silent = false) {
     if (this.ended) return;
     this.ended = result;
+    this.divineAuthority = null;
     this.running = false;
     const scoreMult = this.runDirector.getAscensionState()?.scoreMult ?? 1;
     // El multiplicador se aplica solo a lo ganado desde el último final (Endless: no se compone ni se pierde).
@@ -5143,6 +5208,9 @@ export class GameEngine {
       ctx.restore();
     }
     this.drawGroundAttacks(ctx);
+    const authority = this.divineAuthority;
+    const authorityAge = authority ? this.worldTime - authority.started : 0;
+    if (authority) drawDivineAuthority(ctx, authority.x, authority.y, authorityAge, this.reducedMotion.matches);
     if (this.voidRift) drawVoidRift(ctx, this.voidRift.x, this.voidRift.y, this.worldTime, this.voidRift.pullSpeed > 0);
     if (this.voidDashRift) drawVoidRift(ctx, this.voidDashRift.x, this.voidDashRift.y, this.worldTime, true, true);
     if (this.voidWave) drawVoidWave(ctx, this.voidWave.x, this.voidWave.y, this.worldTime - this.voidWave.time);
@@ -5212,7 +5280,10 @@ export class GameEngine {
       const scale = e.spawnAnim > 0 ? 1 - e.spawnAnim * 1.5 : 1;
       const actorScale = e.isBoss ? 1.65 : e.champion ? CHAMPION_MUTATION.size : 1;
       ctx.save();
-      ctx.translate(e.x, e.y);
+      const suspended = authority && !authority.released && authority.suspended.has(e.id);
+      if (suspended) drawAuthorityShackles(ctx, e.x, e.y, e.size);
+      const lift = suspended && !this.reducedMotion.matches ? Math.min(15, Math.floor(authorityAge * 70)) : 0;
+      ctx.translate(e.x, e.y - lift);
       ctx.scale(Math.max(0.2, scale), Math.max(0.2, scale));
       ctx.save();
       ctx.scale(actorScale, actorScale);
@@ -5417,6 +5488,7 @@ export class GameEngine {
       ctx.restore();
       spriteAtlas.drawHeldWeapon(ctx, this.visWeaponBase, p.x, p.y, Math.atan2(p.facingY, p.facingX), blink ? 0.4 : 1);
     }
+    if (authority && !authority.released && !p.isDashing && p.hp > 0) drawAuthorityGesture(ctx, p.x, p.y, p.facingX);
     if (dragonForm) drawDragonHorns(ctx, p.x, p.y, ancestral);
     if (this.ancestralResonance?.evolution.hunter && p.hp > 0 && !blink) {
       drawHunterCrest(ctx, p.x, p.y, this.worldTime);
