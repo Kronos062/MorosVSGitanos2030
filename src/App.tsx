@@ -111,6 +111,17 @@ function PendingInscriptionMark({ x, y, size }: { x?: number; y?: number; size: 
   );
 }
 
+function SecretEntranceMark({ x, y, size }: { x?: number; y?: number; size: number }) {
+  return (
+    <svg x={x} y={y} width={size} height={size} viewBox="0 0 12 12" aria-hidden="true">
+      <path d="M3 0h6v1h2v3h1v8H0V4h1V1h2z" fill="#16292a" />
+      <path d="M4 1h4v1h2v8H8V4H7V3H5v1H4v6H2V2h2z" fill="#a5efca" />
+      <path d="M5 5h2v5H5z" fill="#518f83" />
+      <path d="M1 10h10v1H1z" fill="#c6f5dd" />
+    </svg>
+  );
+}
+
 function MinimapView({ data, large = false }: { data: MinimapData; large?: boolean }) {
   const pad = 12;
   let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
@@ -132,9 +143,10 @@ function MinimapView({ data, large = false }: { data: MinimapData; large?: boole
   const tx = (x: number) => pad + (x - minX) * scale;
   const ty = (y: number) => pad + (y - minY) * scale;
   const pending = data.rooms.filter(room => room.pendingInscription).length;
+  const revealed = data.rooms.filter(room => room.revealedSecretEntrance).length;
   return (
     <svg width={boxW} height={boxH} className={large ? 'minimap-svg large' : 'minimap-svg'} viewBox={`0 0 ${boxW} ${boxH}`}
-      role="img" aria-label={`Mapa de salas. Inscripciones pendientes en salas visitadas: ${pending}`}>
+      role="img" aria-label={`Mapa de salas. Inscripciones pendientes en salas visitadas: ${pending}. Salas con acceso secreto descubierto: ${revealed}`}>
       <rect x={0} y={0} width={boxW} height={boxH} fill="rgba(10,12,16,0.92)" stroke="rgba(255,204,0,0.35)" />
       {data.corridors.map((c, i) => {
         if (!c.discovered) return null;
@@ -150,17 +162,18 @@ function MinimapView({ data, large = false }: { data: MinimapData; large?: boole
         const isCurrent = r.id === data.currentRoomId;
         const x = tx(r.bounds.x), y = ty(r.bounds.y);
         const w = Math.max(4, r.bounds.w * scale), h = Math.max(4, r.bounds.h * scale);
-        const markSize = large ? 15 : 8;
+        const bothMarks = r.pendingInscription && r.revealedSecretEntrance;
+        const markSize = Math.min(large ? 15 : 8, Math.max(5, Math.floor(w / (bothMarks ? 2 : 1))));
+        const markX = x + w / 2 - markSize / 2;
+        const markY = Math.round(y + (h >= markSize * 2 ? 3 : (h - markSize) / 2));
+        const marks = [r.pendingInscription ? 'Inscripción pendiente' : '', r.revealedSecretEntrance ? 'Acceso secreto descubierto' : ''].filter(Boolean);
         return (
           <g key={r.id}>
             <rect x={x} y={y} width={w} height={h} fill={fill} stroke={isCurrent ? '#00f0ff' : 'rgba(255,255,255,0.2)'} strokeWidth={isCurrent ? 2 : 1} />
-            {r.pendingInscription ? (
-              <>
-                <title>{r.label} · Inscripción pendiente</title>
-                <PendingInscriptionMark x={Math.round(x + w / 2 - markSize / 2)}
-                  y={Math.round(y + (h >= markSize * 2 ? 3 : (h - markSize) / 2))} size={markSize} />
-              </>
-            ) : large && <text x={x + w / 2} y={y + h / 2 + 3} textAnchor="middle" fill="#e2e8f0" fontSize={10} fontFamily="monospace">{r.label}</text>}
+            {marks.length > 0 && <title>{[r.label, ...marks].join(' · ')}</title>}
+            {r.pendingInscription && <PendingInscriptionMark x={Math.round(markX - (bothMarks ? markSize / 2 : 0))} y={markY} size={markSize} />}
+            {r.revealedSecretEntrance && <SecretEntranceMark x={Math.round(markX + (bothMarks ? markSize / 2 : 0))} y={markY} size={markSize} />}
+            {large && !marks.length && <text x={x + w / 2} y={y + h / 2 + 3} textAnchor="middle" fill="#e2e8f0" fontSize={10} fontFamily="monospace">{r.label}</text>}
           </g>
         );
       })}
@@ -1754,11 +1767,12 @@ export default function App() {
               {stats.minimap && (
                 <>
                   <MinimapView data={stats.minimap} large />
-                  {stats.minimap.rooms.some(room => room.pendingInscription) && (
-                    <p className="minimap-inscription-legend">
-                      <PendingInscriptionMark size={14} /> Inscripción pendiente
-                    </p>
-                  )}
+                  <div className="minimap-legend">
+                    {stats.minimap.rooms.some(room => room.pendingInscription) &&
+                      <span><PendingInscriptionMark size={14} /> Inscripción pendiente</span>}
+                    {stats.minimap.rooms.some(room => room.revealedSecretEntrance) &&
+                      <span><SecretEntranceMark size={14} /> Acceso secreto descubierto</span>}
+                  </div>
                 </>
               )}
               <div className="menu-grid" style={{ marginTop: 16 }}>

@@ -191,6 +191,7 @@ export interface MinimapData {
     discovered: boolean;
     label: string;
     pendingInscription: boolean;
+    revealedSecretEntrance: boolean;
   }>;
   corridors: Array<{
     from: number;
