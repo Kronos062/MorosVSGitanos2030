@@ -337,7 +337,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .touch-controls .touch-buttons .touch-ultimate { color: #e7d5a8; border-color: rgb(207 171 107 / 82%); background-color: rgb(67 47 30 / 70%); }
 .touch-controls .touch-buttons .dash { color: #b8d8bc; border-color: rgb(118 166 131 / 78%); background-color: rgb(29 54 43 / 68%); }
 .touch-controls .touch-buttons .touch-fire { color: #e8b099; border-color: rgb(191 112 81 / 80%); background-color: rgb(71 38 29 / 70%); }
-.touch-controls .touch-buttons .touch-btn:disabled { color: rgb(218 211 192 / 58%); opacity: .62; }
+.touch-controls .touch-buttons .touch-btn:is(:disabled, [aria-disabled="true"]) { color: rgb(218 211 192 / 58%); opacity: .62; }
 .touch-controls .touch-buttons .touch-btn:active { transform: translateY(2px); }
 
 [data-abyss-run] .hud {
@@ -365,13 +365,13 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 }
 [data-abyss-run] .ability-key { color: #eadbfa; background: #402951; border-color: #9067b9; }
 [data-abyss-run] .touch-controls .touch-toolbar .touch-btn,
-[data-abyss-run] .touch-controls .touch-buttons .touch-btn:not(:disabled) {
+[data-abyss-run] .touch-controls .touch-buttons .touch-btn:not(:disabled, [aria-disabled="true"]) {
   color: #f0dcff;
   background: rgb(28 16 43 / 76%);
   border-color: #ac82d4;
   border-bottom-color: #1c1027;
 }
-[data-abyss-run] .touch-controls .touch-buttons .touch-ultimate:not(:disabled) {
+[data-abyss-run] .touch-controls .touch-buttons .touch-ultimate:not(:disabled, [aria-disabled="true"]) {
   background: rgb(65 33 97 / 80%);
   border-color: #d3a6ff;
   border-bottom-color: #392053;

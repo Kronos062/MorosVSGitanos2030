@@ -346,6 +346,7 @@ export interface GameStats {
   dashPct: number;
   ultimateCooldown?: number;
   ultimateEnergyCost?: number;
+  ultimatePositionBlock?: 'dash' | 'corridor';
   energy?: number;
   maxEnergy?: number;
   ultimateShield?: number;
