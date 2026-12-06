@@ -1,6 +1,6 @@
 import { CHARACTERS, getCharacter, getCharactersByFaction, type CharacterDef } from '../content/characters';
 import { getWorldPresentation } from '../content/worldPresentations';
-import { DIVINE_AUTHORITY, KRONOS_ID } from '../content/kronos';
+import { ABYSS_WEAPON, DIVINE_AUTHORITY, KRONOS_ID } from '../content/kronos';
 import { drawAuthorityGesture, drawAuthorityShackles, drawDivineAuthority } from './sprites/divineAuthority';
 import { UPGRADE_CRIT_PER_LEVEL, UPGRADE_ENERGY_PER_LEVEL } from './lobbyEconomy';
 import { KRONOS_MONUMENT_NOTES } from '../content/kronosMonumentNotes';
@@ -120,6 +120,7 @@ import { drawSunkenPortal, drawSunkenVault, drawSunkenWarden } from './sprites/s
 import { getMonument, type Monument } from '../content/monuments';
 import { distanceToMonument, monumentFootprint, monumentPosition, movePastMonument, placeMemoryMonuments } from './memoryRooms';
 import { drawMonument } from './sprites/monuments';
+import { divineHandOrigin } from './sprites/divineHand';
 import { ABYSS_ASCENSION_LEVEL, ABYSS_WEAPON_REMARKS, type AbyssProgress } from '../content/abyss';
 import { abyssThronePosition, drawAbyssGate, drawTrueAbyss } from './sprites/trueAbyss';
 import { drawAbyssChestSeal } from './sprites/abyssChest';
@@ -944,6 +945,7 @@ export class GameEngine {
   private getBuildStats() {
     const p = this.player;
     const w = getWeapon(p.weaponId);
+    const reserve = p.reserveWeaponId ? getWeapon(p.reserveWeaponId) : null;
     const nw = this.nearestWeapon;
     return {
       name: p.name, color: p.color,
@@ -958,7 +960,9 @@ export class GameEngine {
       level: p.level, xp: p.xp, xpToNext: p.xpToNext,
       weaponId: p.weaponId, weaponName: w.name, weaponColor: w.color,
       weaponRarity: w.quality,
-      reserveWeaponName: p.reserveWeaponId ? getWeapon(p.reserveWeaponId).name : null,
+      reserveWeaponName: reserve?.name ?? null,
+      reserveWeaponBaseId: reserve?.baseId ?? null,
+      canRestoreDivineHand: this.canRestoreDivineHand(),
       weaponAffixName: w.mythic?.name ?? w.affixName,
       weaponAffixColor: w.mythic ? w.color : w.affixColor,
       weaponAffixDescription: w.mythic?.description ?? w.affixDescription,
@@ -2992,8 +2996,13 @@ export class GameEngine {
     for (let b = 1; b < burstN; b++) {
       this.pendingVolleys.push({ delay: b * BURST_INTERVAL, angle: baseAngle, spread: effectiveSpread, weaponId: p.weaponId });
     }
-    this.muzzleFlash(p.x, p.y, baseAngle, w.color);
-    spriteAtlas.spawnEffect(`muzzle_${w.element ?? 'phys'}`, p.x + Math.cos(baseAngle) * 14, p.y + Math.sin(baseAngle) * 14, this.worldTime, baseAngle);
+    if (w.baseId === ABYSS_WEAPON.id) {
+      const hand = divineHandOrigin(p.x, p.y, baseAngle);
+      this.muzzleFlash(hand.x, hand.y, baseAngle, w.projectileColor ?? w.color);
+    } else {
+      this.muzzleFlash(p.x, p.y, baseAngle, w.color);
+      spriteAtlas.spawnEffect(`muzzle_${w.element ?? 'phys'}`, p.x + Math.cos(baseAngle) * 14, p.y + Math.sin(baseAngle) * 14, this.worldTime, baseAngle);
+    }
     audio.play(w.sound);
   }
 
@@ -3022,8 +3031,11 @@ export class GameEngine {
     const arcaneBonus = isArcaneWeapon(w.baseId) ? this.runDirector.getWorldEvent()?.mods.arcaneDamage ?? 1 : 1;
     const damageMult = this.attackDamageMult() * echoDamage * arcaneBonus;
     const offset = arcaneEcho ? 8 : 0;
-    const originX = p.x - Math.sin(baseAngle) * offset;
-    const originY = p.y + Math.cos(baseAngle) * offset;
+    const fromHand = w.baseId === ABYSS_WEAPON.id;
+    const origin = fromHand ? divineHandOrigin(p.x, p.y, baseAngle) : p;
+    const originX = origin.x - Math.sin(baseAngle) * offset;
+    const originY = origin.y + Math.cos(baseAngle) * offset;
+    const muzzleDistance = fromHand ? 0 : 18;
     const half = (count - 1) / 2;
     const dragonBurn = !w.element && this.dragonWeapons.size >= 3 && isDragonWeapon(w.baseId);
     const voidRange = this.voidWeapons.size >= 2 && w.projectileSpeed > 0 && !w.tags.includes('melee') ? 1.2 : 1;
@@ -3039,8 +3051,8 @@ export class GameEngine {
       const size = (w.projectileSize + p.projectileSizeBonus + (crit ? 2 : 0)) * (w.sizeMult ?? 1);
       this.projectiles.push({
         id: this.nextId++,
-        x: originX + Math.cos(ang) * 18,
-        y: originY + Math.sin(ang) * 18,
+        x: originX + Math.cos(ang) * muzzleDistance,
+        y: originY + Math.sin(ang) * muzzleDistance,
         vx: Math.cos(ang) * w.projectileSpeed,
         vy: Math.sin(ang) * w.projectileSpeed,
         damage: dmg,
@@ -4714,10 +4726,7 @@ export class GameEngine {
       p.weaponId = genId;
       this.pendingVolleys = [];
       if (!p.reserveWeaponId) p.reserveWeaponId = old;
-      else {
-        const dropPos = clampToWalkable(p.x - 20, p.y, 14, this.getAccessibleWalkables());
-        this.spawnPickup(dropPos.x, dropPos.y, 'weapon', getWeapon(old).color, 0, old);
-      }
+      else this.dropHeldWeapon(old);
       pk.life = 0;
       this.pickups = this.pickups.filter((x) => x.life > 0);
       this.nearestWeapon = null;
@@ -4738,6 +4747,32 @@ export class GameEngine {
       }
       for (const cb of this.onWeaponDiscoverCbs) cb(baseId);
     }
+  }
+
+  private dropHeldWeapon(weaponId: string) {
+    const weapon = getWeapon(weaponId);
+    if (weapon.baseId === ABYSS_WEAPON.id) return;
+    const { x, y } = this.player;
+    const position = clampToWalkable(x - 20, y, 14, this.getAccessibleWalkables());
+    this.spawnPickup(position.x, position.y, 'weapon', weapon.color, 0, weaponId);
+  }
+
+  private canRestoreDivineHand() {
+    const { weaponId, reserveWeaponId } = this.player;
+    return this.characterId === KRONOS_ID && !!reserveWeaponId &&
+      getWeapon(weaponId).baseId !== ABYSS_WEAPON.id &&
+      getWeapon(reserveWeaponId).baseId !== ABYSS_WEAPON.id;
+  }
+
+  restoreDivineHand() {
+    if (!this.running || this.ended || this.abyssRoom() || !this.canRestoreDivineHand()) return false;
+    this.dropHeldWeapon(this.player.weaponId);
+    this.player.weaponId = ABYSS_WEAPON.id;
+    this.pendingVolleys = [];
+    this.recalcStats();
+    audio.play('button');
+    this.pushStats();
+    return true;
   }
 
   private swapWeapon() {

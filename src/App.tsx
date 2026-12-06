@@ -975,29 +975,55 @@ export default function App() {
       )}
 
       {screen === 'playing' && !stats.inAbyss && stats.build && <RunLoadout build={stats.build} />}
+      {screen === 'playing' && !stats.inAbyss && stats.build?.canRestoreDivineHand && (
+        <button type="button" className="run-recover-hand"
+          title={`Soltar ${stats.build.weaponName}`} onClick={() => engineRef.current?.restoreDivineHand()}>
+          Soltar arma y recuperar la mano
+        </button>
+      )}
       {screen === 'playing' && (
         <div className="touch-controls">
           <div className="touch-toolbar">
-            {!stats.inAbyss && stats.build?.reserveWeaponName && <button type="button" className="touch-btn" onClick={() => engineRef.current?.pressTouchAction('swapWeapon')}>Cambiar arma</button>}
             {!stats.inAbyss && <button type="button" className="touch-btn" onClick={() => { engineRef.current?.pause(); setMapOrigin('playing'); setScreen('map'); }}>Mapa</button>}
             <button type="button" className="touch-btn" onClick={() => { engineRef.current?.pause(); setPauseSection('overview'); setScreen('paused'); }}>Pausa</button>
           </div>
           <TouchJoystick onMove={(x, y) => engineRef.current?.setTouchMove(x, y, x !== 0 || y !== 0)} />
           <div className="touch-buttons">
-            <button type="button" className="touch-btn" disabled={!nearbyPrompt} onClick={() => engineRef.current?.pressTouchAction('interact')}>Acción</button>
+            <button type="button" className="touch-btn touch-interact" aria-label="Interactuar" disabled={!nearbyPrompt}
+              onClick={() => engineRef.current?.pressTouchAction('interact')}>
+              <span className="touch-symbol" aria-hidden="true" />
+            </button>
             {!stats.inAbyss && <button type="button" className="touch-btn touch-ultimate" aria-label={ultimateReady ? 'Ultimate' : `Ultimate · ${ultimateTouchLabel}`}
               aria-disabled={!ultimateReady} onClick={() => engineRef.current?.pressTouchAction('ultimate')}>
-              {ultimateTouchLabel}
+              <span className="touch-symbol" aria-hidden="true" />
+              {!ultimateReady && <small aria-hidden="true">{ultimateTouchLabel}</small>}
             </button>}
             <button type="button" className="touch-btn dash"
+              aria-label={dashReady ? 'Dash' : `Dash · ${Math.floor(stats.dashPct * 100)}%`}
               aria-disabled={!dashReady} onClick={() => engineRef.current?.pressTouchAction('dash')}>
-              {dashReady ? 'Dash' : `Dash ${Math.floor(stats.dashPct * 100)}%`}
+              <span className="touch-symbol" aria-hidden="true" />
+              {!dashReady && <small aria-hidden="true">{Math.floor(stats.dashPct * 100)}%</small>}
             </button>
-            {!stats.inAbyss && <button type="button" className="touch-btn touch-fire"
+            {!stats.inAbyss && <button type="button" className="touch-btn touch-fire" aria-label="Disparar"
               onPointerDown={(e) => { e.preventDefault(); e.currentTarget.setPointerCapture(e.pointerId); engineRef.current?.setTouchShoot(true); }}
               onPointerUp={() => engineRef.current?.setTouchShoot(false)}
               onPointerCancel={() => engineRef.current?.setTouchShoot(false)}
-              onLostPointerCapture={() => engineRef.current?.setTouchShoot(false)}>Disparar</button>}
+              onLostPointerCapture={() => engineRef.current?.setTouchShoot(false)}>
+              <span className="touch-symbol" aria-hidden="true" />
+            </button>}
+            {!stats.inAbyss && stats.build?.reserveWeaponBaseId && (
+              <button type="button" className="touch-btn touch-swap"
+                aria-label={`Cambiar a ${stats.build.reserveWeaponName}`}
+                onClick={() => engineRef.current?.pressTouchAction('swapWeapon')}>
+                <img alt="" src={`${import.meta.env.BASE_URL}assets/sprites/weapons/${stats.build.reserveWeaponBaseId}.png`}
+                  onError={(event) => {
+                    event.currentTarget.hidden = true;
+                  }} onLoad={(event) => {
+                    event.currentTarget.hidden = false;
+                  }} />
+                <span aria-hidden="true">Cambiar</span>
+              </button>
+            )}
           </div>
         </div>
       )}
