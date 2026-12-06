@@ -2,6 +2,14 @@ import type { CharacterDef } from './characters';
 import type { WeaponBase } from './weapons';
 
 export const KRONOS_ID = 'kronos';
+export const DIVINE_AUTHORITY = {
+  radius: 145,
+  damage: 105,
+  suspension: .55,
+  stagger: .22,
+  knockback: 46,
+  fade: .34,
+} as const;
 
 // Provisional values for playtesting the unlock and the initial loadout.
 export const ABYSS_WEAPON: WeaponBase = {
@@ -20,8 +28,8 @@ export const KRONOS: CharacterDef = {
   id: KRONOS_ID, name: 'Kronos', faction: 'independent',
   stats: { hp: 260, speed: 300, armor: 7, critChance: .20 },
   energy: 160, speedPct: 120,
-  ultimateName: 'Oleada del Abismo',
-  ultimateDescription: 'Libera una onda de energía que golpea a los enemigos cercanos.',
+  ultimateName: 'Autoridad divina',
+  ultimateDescription: 'Abre una grieta que suspende a los enemigos cercanos durante 0,55 s. La Oleada del Abismo los golpea y empuja. Los jefes vulnerables sufren un breve tambaleo cuando su ataque permite interrumpirlos.',
   startingWeapon: ABYSS_WEAPON.id,
   sprite: { color: '#ad6fe8', glow: '#8f49cb', shape: 'diamond' },
   description: 'El Dios entre mortales. Rey del Abismo. Ya has demostrado que puedes sobrevivir en mi mundo. Ahora descubre lo que significa gobernarlo.',
