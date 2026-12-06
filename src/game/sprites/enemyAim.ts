@@ -1,6 +1,6 @@
 import { isRangedAimLocked, type RangedAim } from '../rangedCombat';
 
-export function drawEnemyAim(ctx: CanvasRenderingContext2D, aim: RangedAim, size: number, color: string) {
+export function drawEnemyAim(ctx: CanvasRenderingContext2D, aim: RangedAim, size: number, range: number, color: string) {
   const nx = Math.cos(aim.angle);
   const ny = Math.sin(aim.angle);
   const locked = isRangedAimLocked(aim);
@@ -13,6 +13,13 @@ export function drawEnemyAim(ctx: CanvasRenderingContext2D, aim: RangedAim, size
     ctx.fillStyle = locked ? '#ffe4a8' : color;
     ctx.fillRect(x - 2, y - 2, 4, 4);
   }
+  const alpha = ctx.globalAlpha;
+  ctx.globalAlpha = alpha * (locked ? .8 : .45);
+  const stride = Math.max(22, Math.ceil(range / 13));
+  for (let distance = size + 58; distance <= range; distance += stride) {
+    ctx.fillRect(Math.round(nx * distance) - 1, Math.round(ny * distance) - 1, 3, 3);
+  }
+  ctx.globalAlpha = alpha;
 }
 
 export function drawSpreadAim(ctx: CanvasRenderingContext2D, aim: RangedAim, size: number, range: number, angles: number[], radial: boolean) {

@@ -68,7 +68,13 @@ export function rangedStep(
     x: enemy.x + x * step * speed,
     y: enemy.y + y * step * speed,
   });
-  if (distance > enemy.attackRange * .94) return advance(direction.x, direction.y, 1);
+  if (distance > enemy.attackRange) {
+    const approach = Math.min(step, distance - enemy.attackRange + 1);
+    return {
+      x: enemy.x + direction.x * approach,
+      y: enemy.y + direction.y * approach,
+    };
+  }
   if (distance < enemy.attackRange * .55) {
     const retreat = advance(-direction.x, -direction.y, 1);
     if (!bounds || isWithinRoom(retreat, enemy.size, bounds)) return retreat;

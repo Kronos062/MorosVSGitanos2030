@@ -3347,7 +3347,7 @@ export class GameEngine {
         if (targetInRoom) e.detectionDelay = Math.max(0, e.detectionDelay - Math.max(0, dt - spawnTime));
         if (e.detectionDelay > 0) continue;
       }
-      if (e.evadePattern && room && targetInRoom && e.spawnAnim <= 0 && slowFactor === 1 &&
+      if (e.evadePattern && !e.rangedAim && room && targetInRoom && e.spawnAnim <= 0 && slowFactor === 1 &&
           rectsOverlapPoint(room.bounds, e.x, e.y, -e.size)) {
         if (this.updateEnemyEvade(e, room.bounds, dt)) continue;
       } else {
@@ -5238,19 +5238,19 @@ export class GameEngine {
         ctx.shadowBlur = 0;
       }
       if (e.rangedAim && e.projectile) {
-        if (e.plasmaFan || e.neonBeat) {
-          const room = this.rooms.find(room => room.id === this.activeCombatRoomId);
-          if (room) {
-            const { x, y, w, h } = room.bounds;
-            ctx.save();
-            ctx.beginPath();
-            ctx.rect(x - e.x, y - e.y, w, h);
-            ctx.clip();
+        const room = this.rooms.find(room => room.id === this.activeCombatRoomId);
+        if (room) {
+          const { x, y, w, h } = room.bounds;
+          ctx.save();
+          ctx.beginPath();
+          ctx.rect(x - e.x, y - e.y, w, h);
+          ctx.clip();
+          if (e.plasmaFan || e.neonBeat) {
             drawSpreadAim(ctx, e.rangedAim, e.size, e.attackRange, bossVolleyAngles(e, e.rangedAim.angle), !!e.neonBeat);
-            ctx.restore();
+          } else {
+            drawEnemyAim(ctx, e.rangedAim, e.size, e.attackRange, e.projectile.color);
           }
-        } else {
-          drawEnemyAim(ctx, e.rangedAim, e.size, e.projectile.color);
+          ctx.restore();
         }
       }
       if (e.evade) drawEnemyEvade(ctx, e.evade, e.color);

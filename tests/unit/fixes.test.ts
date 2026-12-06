@@ -699,6 +699,10 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
   const enemy = { x: 16, y: 120, size: 16, attackRange: 360, id: 2 };
   const room = { x: 0, y: 0, w: 600, h: 400 };
   assert.deepEqual(rangedStep(enemy, { x: 1, y: 0 }, 400, 10, room), { x: 26, y: 120 });
+  assert.deepEqual(rangedStep(enemy, { x: 1, y: 0 }, 363, 10, room), { x: 20, y: 120 });
+  const inRange = rangedStep(enemy, { x: 1, y: 0 }, 350, 10, room);
+  assert.equal(inRange.x, enemy.x);
+  assert.ok(inRange.y > enemy.y);
   assert.deepEqual(rangedStep({ ...enemy, x: 40 }, { x: 1, y: 0 }, 110, 10, room), { x: 30, y: 120 });
   const lateral = rangedStep(enemy, { x: 1, y: 0 }, 110, 10, room);
   assert.equal(lateral.x, enemy.x);
