@@ -5,6 +5,7 @@ import { EquipmentPickup } from './components/EquipmentPickup';
 import { eventNpcPortrait } from './game/sprites/eventNpcs';
 import { PetPortrait } from './components/PetPortrait';
 import { TouchJoystick } from './components/TouchJoystick';
+import { TouchActionButton } from './components/TouchActionButton';
 import { MinimapLegend, MinimapView } from './components/Minimap';
 import { BusLobby, type BusService } from './components/BusLobby';
 import { BusCasino } from './components/BusCasino';
@@ -374,6 +375,9 @@ function RunLoadout({ build }: { build: BuildStats }) {
 export default function App({ debugTools = false }: { debugTools?: boolean }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const engineRef = useRef<GameEngine | null>(null);
+  const pressTouchAction = useCallback((action: Parameters<GameEngine['pressTouchAction']>[0]) => {
+    engineRef.current?.pressTouchAction(action);
+  }, []);
   const [screen, setScreen] = useState<GameScreen>('menu');
   const firePointer = useRef<number | null>(null);
   const [busService, setBusService] = useState<BusService | null>(null);
@@ -945,31 +949,21 @@ export default function App({ debugTools = false }: { debugTools?: boolean }) {
           </div>
           <TouchJoystick onMove={(x, y) => engineRef.current?.setTouchMove(x, y, x !== 0 || y !== 0)} />
           <div className="touch-buttons">
-            <button type="button" className="touch-btn touch-interact" aria-label="Interactuar" disabled={!nearbyPrompt}
-              onClick={() => engineRef.current?.pressTouchAction('interact')}>
+            <TouchActionButton className="touch-btn touch-interact" aria-label="Interactuar" aria-disabled={!nearbyPrompt}
+              action="interact" onAction={pressTouchAction}>
               <span className="touch-symbol" aria-hidden="true" />
-            </button>
-            {!stats.inAbyss && <button type="button" className="touch-btn touch-ultimate" aria-label={ultimateReady ? 'Ultimate' : `Ultimate · ${ultimateTouchLabel}`}
-              aria-disabled={!ultimateReady} onClick={() => engineRef.current?.pressTouchAction('ultimate')}>
+            </TouchActionButton>
+            {!stats.inAbyss && <TouchActionButton className="touch-btn touch-ultimate" aria-label={ultimateReady ? 'Ultimate' : `Ultimate · ${ultimateTouchLabel}`}
+              aria-disabled={!ultimateReady} action="ultimate" onAction={pressTouchAction}>
               <span className="touch-symbol" aria-hidden="true" />
               {!ultimateReady && <small aria-hidden="true">{ultimateTouchLabel}</small>}
-            </button>}
-            <button type="button" className="touch-btn dash"
+            </TouchActionButton>}
+            <TouchActionButton className="touch-btn dash"
               aria-label={dashReady ? 'Dash' : `Dash · ${Math.floor(stats.dashPct * 100)}%`}
-              aria-disabled={!dashReady}
-              onPointerDown={(event) => {
-                if (event.button !== 0) return;
-                event.preventDefault();
-                // Un contacto secundario puede no generar click. El motor decide si el dash está listo.
-                engineRef.current?.pressTouchAction('dash');
-              }}
-              onClick={(event) => {
-                // Activación por teclado o tecnología de asistencia.
-                if (event.detail === 0) engineRef.current?.pressTouchAction('dash');
-              }}>
+              aria-disabled={!dashReady} action="dash" onAction={pressTouchAction}>
               <span className="touch-symbol" aria-hidden="true" />
               {!dashReady && <small aria-hidden="true">{Math.floor(stats.dashPct * 100)}%</small>}
-            </button>
+            </TouchActionButton>
             {!stats.inAbyss && <button type="button" className="touch-btn touch-fire" aria-label="Disparar"
               onPointerDown={(event) => {
                 if (event.button !== 0 || firePointer.current !== null) return;
@@ -984,9 +978,9 @@ export default function App({ debugTools = false }: { debugTools?: boolean }) {
               <span className="touch-symbol" aria-hidden="true" />
             </button>}
             {!stats.inAbyss && stats.build?.reserveWeaponBaseId && (
-              <button type="button" className="touch-btn touch-swap"
+              <TouchActionButton className="touch-btn touch-swap"
                 aria-label={`Cambiar a ${stats.build.reserveWeaponName}`}
-                onClick={() => engineRef.current?.pressTouchAction('swapWeapon')}>
+                action="swapWeapon" onAction={pressTouchAction}>
                 <img alt="" src={`${import.meta.env.BASE_URL}assets/sprites/weapons/${stats.build.reserveWeaponBaseId}.png`}
                   onError={(event) => {
                     event.currentTarget.hidden = true;
@@ -994,7 +988,7 @@ export default function App({ debugTools = false }: { debugTools?: boolean }) {
                     event.currentTarget.hidden = false;
                   }} />
                 <span aria-hidden="true">Cambiar</span>
-              </button>
+              </TouchActionButton>
             )}
           </div>
         </div>

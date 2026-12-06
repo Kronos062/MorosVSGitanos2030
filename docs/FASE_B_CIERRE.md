@@ -35,6 +35,20 @@ En Edge con entrada táctil emulada, la regresión pasa a 568 × 320, 740 × 360
 La repetición de la prueba debe hacerse en la nueva versión pública. Apunta cuántos intentos con el dash cargado funcionan con dos dedos y cuántos con tres, y registra si al soltar dash se mantiene el disparo o el movimiento. [Protocolo de Android físico](FASE_B_PRUEBA_ANDROID.md).
 
 
+## Segunda prueba en Android físico · incidencia P1
+
+Kronos acotó el fallo al mantener pulsado el joystick. El disparo seguía funcionando, mientras que dash, definitiva e interacción no respondían. El fallo seguía presente para él después del primer cambio de dash. No comunicó un resultado nuevo de FPS.
+
+En Edge se reprodujo el fallo de la definitiva al tocarla y soltarla con el joystick todavía activo. El disparo ya se iniciaba al bajar su propio puntero. Definitiva e interacción esperaban un `click`, y el dash dependía de `pointerdown` tras la primera corrección. La nueva ruta comparte una única activación por `touchstart` para dash, definitiva, interacción y cambio de arma en navegadores con Touch Events. En los demás casos usa `pointerdown` o la activación accesible del botón. La captura del joystick y del disparo sigue asociada al identificador de su dedo. Los eventos táctiles del canvas y la liberación táctil global quedan fuera del estado del ratón.
+
+La interacción se solicita directamente al motor y este comprueba el alcance en el mismo paso de simulación. El aviso del HUD sigue siendo informativo. Se conservan el enfriamiento, los costes y las condiciones de uso de las habilidades, además de los ajustes visuales de la primera corrección móvil.
+
+La regresión con eventos táctiles de confianza de Edge cubre 568 × 320, 740 × 360 y 844 × 390. Verifica movimiento con disparo, dash, definitiva, apertura de cofre y cambio de arma. Comprueba también movimiento más disparo más dash o definitiva, la liberación de los contactos y el dash cuando la prueba suprime la entrega de `pointerdown` pero conserva `touchstart`. La carga de definitiva, la posición del cofre y el arma de reserva se preparan en la escena de prueba. [Regresión multitáctil](../tests/e2e/mobile_controls_e2e.py).
+
+
+La confirmación de la incidencia P1 requiere volver a probar la versión pública en el Android de Kronos. [Protocolo de Android físico](FASE_B_PRUEBA_ANDROID.md).
+
+
 ## Pendiente
 
 - Repetir la [prueba en Android físico](FASE_B_PRUEBA_ANDROID.md) con la corrección publicada y recibir los resultados. Quedan por validar el disparo simultáneo con movimiento, el dash, la definitiva, el cambio de arma, la interacción y la visibilidad de los controles bajo carga real. La guía incluye una muestra en reposo y dos de combate, con FPS estimados y tiempos entre frames cuando esté disponible la medición.

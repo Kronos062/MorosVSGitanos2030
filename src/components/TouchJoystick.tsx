@@ -5,7 +5,17 @@ export function TouchJoystick({ onMove }: { onMove: (x: number, y: number) => vo
   const origin = useRef<{ id: number; x: number; y: number } | null>(null);
   const handler = useRef(onMove);
   handler.current = onMove;
-  useEffect(() => () => handler.current(0, 0), []);
+  useEffect(() => {
+    const reset = () => {
+      origin.current = null;
+      handler.current(0, 0);
+    };
+    window.addEventListener('blur', reset);
+    return () => {
+      window.removeEventListener('blur', reset);
+      reset();
+    };
+  }, []);
 
   const end = (event: PointerEvent<HTMLDivElement>) => {
     if (origin.current?.id !== event.pointerId) return;
@@ -15,7 +25,7 @@ export function TouchJoystick({ onMove }: { onMove: (x: number, y: number) => vo
 
   return <div className="joystick" aria-hidden="true"
     onPointerDown={event => {
-      if (origin.current) return;
+      if (event.button !== 0 || origin.current) return;
       origin.current = { id: event.pointerId, x: event.clientX, y: event.clientY };
       event.currentTarget.setPointerCapture(event.pointerId);
     }}
