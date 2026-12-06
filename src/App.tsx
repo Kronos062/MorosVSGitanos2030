@@ -11,7 +11,7 @@ import { BusCasino } from './components/BusCasino';
 import { BusGacha } from './components/BusGacha';
 import { BusMuseum } from './components/BusMuseum';
 import { AbyssAudience, Chronicles, GardenNote, HispaniaHistory, InscriptionDialog } from './components/Chronicles';
-import { KronosFinale } from './components/KronosFinale';
+import { RunResults } from './components/RunResults';
 import { MONUMENTS, type Monument } from './content/monuments';
 import { getAbyssAudience, type AbyssAudienceScript } from './content/abyss';
 import { hasCompleteChronicle } from './content/hispaniaHistory';
@@ -64,7 +64,7 @@ import {
   importSaveFromJson,
   type SaveData,
 } from './game/persistence';
-import { newRunProgress } from './game/runProgress';
+import { newRunProgress, type RunSnapshot } from './game/runProgress';
 import { ACHIEVEMENTS, type AchievementFlags } from './game/achievements';
 
 const emptyStats: GameStats = {
@@ -388,7 +388,7 @@ export default function App() {
   const [selectedChar, setSelectedChar] = useState('tariq');
   const [stats, setStats] = useState<GameStats>(emptyStats);
   const [skillChoices, setSkillChoices] = useState<SkillChoice[]>([]);
-  const [endResult, setEndResult] = useState<'victory' | 'defeat' | null>(null);
+  const [endSnapshot, setEndSnapshot] = useState<RunSnapshot | null>(null);
   const [rebinding, setRebinding] = useState<InputAction | null>(null);
   const [factionConfirm, setFactionConfirm] = useState(false);
   const [itemPickup, setItemPickup] = useState<{ item: ItemPickupData; equipped: BuildItemEntry[]; resolve: (slot: EquipSlot | null) => void } | null>(null);
@@ -401,8 +401,10 @@ export default function App() {
   const [gardenMessage, setGardenMessage] = useState<{ title: string; text: string } | null>(null);
   const [pauseSection, setPauseSection] = useState<PauseSection>('overview');
   const [mapOrigin, setMapOrigin] = useState<'playing' | 'paused'>('playing');
-  const runStartRef = useRef<{ armory: Record<string, boolean>; bestiary: Record<string, number>; highestAscension: number; topScore: number; achievements: AchievementFlags }>({
-    armory: {}, bestiary: {}, highestAscension: 0, topScore: 0, achievements: {},
+  const runStartRef = useRef<Pick<SaveData, 'armory' | 'relics' | 'pets' | 'bestiary' | 'highestAscension'> & {
+    topScore: number; achievements: AchievementFlags;
+  }>({
+    armory: {}, relics: {}, pets: {}, bestiary: {}, highestAscension: 0, topScore: 0, achievements: {},
   });
   const runIdRef = useRef<string | null>(null);
   const [seedInput, setSeedInput] = useState('');
@@ -499,7 +501,7 @@ export default function App() {
     });
     const offEnd = engine.onEnd((result, s, snapshot) => {
       flushKills();
-      setEndResult(result); setStats(s);
+      setEndSnapshot(snapshot); setStats(s);
       setScreen(result === 'victory' ? 'victory' : 'gameover');
       const date = runIdRef.current ?? new Date().toISOString();
       runIdRef.current = date;
@@ -650,7 +652,9 @@ export default function App() {
     audio.play('button'); audio.resume();
     music.resume();
     runStartRef.current = {
-      armory: { ...save.armory },
+      armory: save.armory,
+      relics: save.relics,
+      pets: save.pets,
       bestiary: { ...save.bestiary },
       highestAscension: save.highestAscension,
       topScore: (selectedChar === KRONOS_ID ? save.abyssScores : save.highScores)[0]?.score ?? 0,
@@ -672,8 +676,8 @@ export default function App() {
     }
     setSeedInput('');
     setRescuedPet(null);
-    setEndResult(null); setSkillChoices([]); setScreen('playing');
-  }, [selectedChar, save.upgrades, save.bindings, save.equippedPet, save.activeAscension, save.assistMode, save.armory, save.bestiary, save.highestAscension, save.highScores, save.abyssScores, save.progress.achievements, save.pets, save.monuments, save.abyss, seedInput]);
+    setEndSnapshot(null); setSkillChoices([]); setScreen('playing');
+  }, [selectedChar, save.upgrades, save.bindings, save.equippedPet, save.activeAscension, save.assistMode, save.armory, save.bestiary, save.highestAscension, save.highScores, save.abyssScores, save.progress.achievements, save.pets, save.relics, save.monuments, save.abyss, seedInput]);
 
   const playFromMenu = () => {
     if (window.matchMedia('(hover: none) and (pointer: coarse)').matches &&
@@ -1739,98 +1743,34 @@ export default function App() {
           </div>
         )}
 
-        {(screen === 'gameover' || screen === 'victory') && (
-          <div className="screen">
-            <div className={isKronos ? 'screen-content kronos-results' : 'screen-content'}>
-              {isKronos
-                ? <KronosFinale won={screen === 'victory'} fell={screen === 'gameover' && stats.hp <= 0} />
-                : <h2 className="section-title" style={{ color: endResult === 'victory' ? '#39ff88' : '#ff2a4b' }}>{endResult === 'victory' ? 'VICTORIA 2030' : 'CAÍDA EN LAS CALLES'}</h2>}
-              <div className="detail-box">
-                <div className="stat-row"><span>Puntos</span><span className="stat-value score">{stats.score.toLocaleString()}</span></div>
-                <div className="stat-row"><span>Salas</span><span className="stat-value">{stats.roomsCleared}/{stats.roomsTotal}</span></div>
-                <div className="stat-row"><span>Bajas</span><span className="stat-value">{stats.kills}</span></div>
-                <div className="stat-row"><span>Monedas ganadas</span><span className="stat-value"><CoinMark /> {stats.goldEarned}</span></div>
-                {!!stats.victoryGoldBonus && (
-                  <div className="stat-row"><span>Incluye el bono de La Gran Cacería</span><span className="stat-value"><CoinMark /> {stats.victoryGoldBonus}</span></div>
-                )}
-              </div>
-
-              {(() => {
-                const start = runStartRef.current;
-                const runUnlocks = {
-                  weapons: Object.keys(save.armory).filter(id => save.armory[id] && !start.armory[id]),
-                  bestiary: CHARACTERS.filter(({ id }) => {
-                    const key = rivalRecordKey(id);
-                    return (save.bestiary[key] ?? 0) > 0 && (start.bestiary[key] ?? 0) === 0;
-                  }).map(({ id }) => id),
-                  ascension: save.highestAscension > start.highestAscension ? save.highestAscension : null,
-                  newHighScore: stats.score > start.topScore,
-                  achievements: ACHIEVEMENTS.filter(({ id }) => save.progress.achievements[id] && !start.achievements[id]),
-                };
-                const hasUnlocks =
-                  runUnlocks.weapons.length > 0 ||
-                  runUnlocks.bestiary.length > 0 ||
-                  runUnlocks.ascension !== null ||
-                  runUnlocks.achievements.length > 0 ||
-                  runUnlocks.newHighScore;
-                if (!hasUnlocks) return null;
-                return (
-                  <div className="detail-box" style={isKronos ? undefined : { borderColor: 'rgba(255,204,0,0.4)' }}>
-                    <div style={{ fontWeight: 800, color: isKronos ? '#e5c4ff' : '#ffe14a', letterSpacing: '0.12em', marginBottom: 8 }}>
-                      DESBLOQUEOS DE ESTA PARTIDA
-                    </div>
-                    {runUnlocks.newHighScore && (
-                      <div style={{ fontSize: '0.85rem', color: '#39ff88', marginBottom: 6 }}>NUEVO RÉCORD DE PUNTUACIÓN</div>
-                    )}
-                    {runUnlocks.achievements.length > 0 && (
-                      <p><strong>Logros desbloqueados</strong> · {runUnlocks.achievements.map(achievement => achievement.name).join(' · ')}</p>
-                    )}
-                    {runUnlocks.ascension !== null && (() => {
-                      const al = ASCENSION_LEVELS.find((l) => l.level === runUnlocks.ascension);
-                      return (
-                        <div style={{ fontSize: '0.85rem', color: '#00c8ff', marginBottom: 6 }}>
-                          Ascensión desbloqueada: {al ? <>{al.icon} {al.name} (Nivel {al.level})</> : `Nivel ${runUnlocks.ascension}`}
-                        </div>
-                      );
-                    })()}
-                    {runUnlocks.weapons.length > 0 && (
-                      <div style={{ marginBottom: 6 }}>
-                        <div style={{ fontSize: '0.72rem', color: '#8891b8', letterSpacing: '0.1em' }}>ARMAS NUEVAS (ARMERÍA)</div>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
-                          {runUnlocks.weapons.map((id) => {
-                            const w = id === ABYSS_WEAPON.id ? ABYSS_WEAPON : WEAPON_BASES.find((b) => b.id === id);
-                            return (
-                              <span key={id} style={{ fontSize: '0.78rem', padding: '2px 8px', borderRadius: 3, border: `1px solid ${w?.color ?? '#888'}55`, color: w?.color ?? '#e2e8f0' }}>
-                                {w?.name ?? id}
-                              </span>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-                    {runUnlocks.bestiary.length > 0 && (
-                      <div>
-                        <div style={{ fontSize: '0.72rem', color: '#8891b8', letterSpacing: '0.1em' }}>ENEMIGOS DESCUBIERTOS (BESTIARIO)</div>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 4 }}>
-                          {runUnlocks.bestiary.map((id) => {
-                            const rival = getCharacter(id);
-                            return (
-                              <span key={id} style={{ fontSize: '0.78rem', padding: '2px 8px', borderRadius: 3, border: '1px solid rgba(255,59,92,0.3)', color: '#ff3b5c' }}>
-                                {rival.name}
-                              </span>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-                  </div>
-                );
-              })()}
-
+        {(screen === 'gameover' || screen === 'victory') && endSnapshot && (() => {
+          const start = runStartRef.current;
+          const discovered = (current: Record<string, boolean>, previous: Record<string, boolean>) =>
+            Object.keys(current).filter(id => current[id] && !previous[id]);
+          const discoveries = [
+            { label: 'Logros desbloqueados', entries: ACHIEVEMENTS
+              .filter(({ id }) => save.progress.achievements[id] && !start.achievements[id]).map(entry => entry.name) },
+            { label: 'Ascensión desbloqueada', entries: save.highestAscension > start.highestAscension
+              ? [ASCENSION_LEVELS.find(level => level.level === save.highestAscension)?.name ?? `Nivel ${save.highestAscension}`]
+              : [] },
+            { label: 'Armas nuevas en la armería', entries: discovered(save.armory, start.armory).map(id =>
+              (id === ABYSS_WEAPON.id ? ABYSS_WEAPON : WEAPON_BASES.find(weapon => weapon.id === id))?.name ?? id) },
+            { label: 'Reliquias nuevas en el museo', entries: discovered(save.relics, start.relics).map(id => getRelic(id)?.name ?? id) },
+            { label: 'Mascotas rescatadas', entries: discovered(save.pets, start.pets).map(id => getPet(id)?.name ?? id) },
+            { label: 'Rivales nuevos en el bestiario', entries: CHARACTERS.filter(({ id }) => {
+              const key = rivalRecordKey(id);
+              return (save.bestiary[key] ?? 0) > 0 && (start.bestiary[key] ?? 0) === 0;
+            }).map(character => character.name) },
+          ];
+          return (
+            <RunResults stats={stats} snapshot={endSnapshot} character={selected}
+              newHighScore={stats.score > start.topScore} discoveries={discoveries}
+              onEndless={screen === 'victory' ? () => { audio.play('button'); setShowModifierChoice(true); } : undefined}
+              onRetry={startGame} onMenu={backToMenu}>
               {showModifierChoice && (
-                <div className="screen" style={{ zIndex: 20 }}>
+                <div className="screen" role="dialog" aria-modal="true" aria-labelledby="endless-modifier-title" style={{ zIndex: 20 }}>
                   <div className="screen-content">
-                    <h2 className="section-title" style={{ color: '#b04dff' }}>ELIGE UN MODIFICADOR</h2>
+                    <h2 id="endless-modifier-title" className="section-title" style={{ color: '#b04dff' }}>ELIGE UN MODIFICADOR</h2>
                     <p style={{ color: '#94a3b8', fontSize: '0.85rem', marginBottom: 12 }}>
                       Se acumula con los que ya tengas activos en esta partida.
                     </p>
@@ -1846,7 +1786,7 @@ export default function App() {
                             engineRef.current?.applyEndlessModifier(mod.id);
                             engineRef.current?.continueEndless();
                             setShowModifierChoice(false);
-                            setEndResult(null);
+                            setEndSnapshot(null);
                             setScreen('playing');
                           }}
                         >
@@ -1857,11 +1797,12 @@ export default function App() {
                       <button
                         type="button"
                         className="menu-btn primary full-width"
+                        autoFocus
                         onClick={() => {
                           audio.play('button');
                           engineRef.current?.continueEndless();
                           setShowModifierChoice(false);
-                          setEndResult(null);
+                          setEndSnapshot(null);
                           setScreen('playing');
                         }}
                       >
@@ -1871,24 +1812,9 @@ export default function App() {
                   </div>
                 </div>
               )}
-
-              <div className="menu-grid">
-                {endResult === 'victory' && (
-                  <button
-                    type="button"
-                    className="menu-btn primary full-width"
-                    style={{ borderColor: '#b04dff' }}
-                    onClick={() => { audio.play('button'); setShowModifierChoice(true); }}
-                  >
-                    Continuar · Ciclo {(stats.cycle ?? 1) + 1}
-                  </button>
-                )}
-                <button type="button" className="menu-btn primary" onClick={startGame}>Reintentar</button>
-                <button type="button" className="menu-btn" onClick={backToMenu}>Menú</button>
-              </div>
-            </div>
-          </div>
-        )}
+            </RunResults>
+          );
+        })()}
       </div>
     </div>
   );

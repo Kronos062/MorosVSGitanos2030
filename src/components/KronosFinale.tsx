@@ -12,7 +12,7 @@ export function KronosFinale({ won, fell }: { won: boolean; fell: boolean }) {
       </div>
       <div>
         <span className="kronos-finale-result">{won ? 'Victoria de Kronos' : 'Fin de la partida'}</span>
-        <h2 className="section-title">{title}</h2>
+        <h2 id="run-results-title" className="section-title">{title}</h2>
       </div>
     </header>
   );

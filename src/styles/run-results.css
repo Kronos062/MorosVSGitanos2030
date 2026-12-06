@@ -1,0 +1,133 @@
+.overlay .screen .screen-content.run-results {
+  --result-accent: #d5ba89;
+  --result-edge: #8a6e4a;
+  width: min(100%, 1060px);
+  max-width: 1060px;
+  padding: clamp(8px, 2.8dvh, 30px);
+  text-align: left;
+}
+
+.overlay .screen .screen-content.run-results.kronos-results {
+  --result-accent: #e6acf7;
+  --result-edge: #825ba6;
+  background: linear-gradient(160deg, #281939, #120e1c 76%);
+  border: 1px solid var(--result-edge);
+  box-shadow: inset 0 2px #4e3467, 0 12px 32px rgb(7 3 12 / 65%);
+}
+.overlay .screen .screen-content.run-results[data-outcome='victory']:not(.kronos-results) { --result-accent: #efd18d; }
+.overlay .screen .screen-content.run-results[data-outcome='defeat']:not(.kronos-results) { --result-accent: #f0aca2; }
+
+.run-results-header {
+  display: flex;
+  align-items: center;
+  gap: clamp(9px, 3vw, 22px);
+  padding-bottom: 5px;
+  border-bottom: 1px solid var(--result-edge);
+}
+.run-results-header h2 {
+  margin: 0;
+  color: var(--result-accent);
+  font: 700 clamp(1.6rem, 5.2dvh, 3rem)/1.02 var(--px-font);
+}
+.overlay .screen .screen-content .run-results-header p { margin: 0 0 3px; }
+.run-results-portrait {
+  display: grid;
+  place-items: center;
+  width: clamp(56px, 14dvh, 104px);
+  height: clamp(52px, 15dvh, 112px);
+  flex: none;
+  background: linear-gradient(0deg, #66482d45, transparent);
+}
+.run-results-portrait .pixel-portrait {
+  width: 100%;
+  height: 100%;
+  max-height: 100%;
+  min-height: 0;
+  object-fit: contain;
+  image-rendering: pixelated;
+}
+.overlay .screen .screen-content .run-results-location {
+  margin: 6px 0 12px;
+  color: #dec8a5;
+  font: .9rem/1.2 var(--px-font);
+}
+
+.run-results-body {
+  display: grid;
+  gap: 12px clamp(14px, 3vw, 28px);
+}
+.run-results-featured,
+.run-results-metrics {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+  margin: 0;
+}
+.run-results-featured > div {
+  padding: 6px 0 8px;
+  border-top: 2px solid var(--result-edge);
+}
+.run-results dt { color: #cdbfa9; font: .86rem/1.1 var(--px-font); }
+.run-results dd { margin: 0; color: #f6e8d0; font: 700 1rem/1.2 var(--px-font); }
+.run-results-featured dd { color: var(--result-accent); font-size: clamp(1.3rem, 5.5dvh, 2.25rem); }
+.run-results-featured :is(.run-results-record, .run-results-bonus) {
+  font: .78rem/1.2 var(--px-font);
+}
+.run-results-featured .run-results-record { color: #bbdbad; }
+
+.run-results-metrics > div {
+  padding-top: 5px;
+  border-top: 1px solid rgb(174 146 107 / 35%);
+}
+.run-results-discoveries {
+  padding-top: 7px;
+  border-top: 2px solid var(--result-edge);
+}
+.run-results-discoveries :is(h3, h4) {
+  margin: 0 0 3px;
+  font: 700 .88rem/1.1 var(--px-font);
+}
+.run-results-discoveries h3 { margin-bottom: 8px; color: var(--result-accent); }
+.run-results-discoveries h4 { color: #dac2a0; }
+.run-results-discoveries ul {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 10px;
+  margin: 0 0 7px;
+  padding-left: 1em;
+  list-style-type: square;
+  font: .85rem/1.2 var(--px-font);
+}
+
+.run-results-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px 10px;
+  margin-top: 12px;
+}
+.overlay .screen .screen-content.run-results .run-results-actions .menu-btn { min-height: 44px; padding: 5px 13px; }
+.overlay .screen .screen-content.kronos-results .run-results-actions .menu-btn.primary {
+  color: #f4e3ff;
+  background: #422667;
+  border-color: #986bc4;
+}
+.overlay .screen .screen-content.kronos-results .run-results-actions .menu-btn.primary:is(:hover, :focus-visible) {
+  background: #603691;
+}
+
+@media (min-width: 700px), (min-width: 540px) and (orientation: landscape) {
+  .run-results-body[data-discoveries] { grid-template-columns: 1fr 1fr; }
+  .run-results-discoveries {
+    max-height: min(50dvh, 360px);
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding-right: 5px;
+    scrollbar-color: var(--result-edge) #201a18;
+  }
+}
+@media (orientation: landscape) and (max-height: 470px) {
+  .run-results .kronos-finale { margin-bottom: 6px; }
+  .run-results .kronos-finale-art { height: clamp(48px, 16dvh, 70px); }
+  .overlay .screen .screen-content .run-results-location { margin-bottom: 7px; }
+  .run-results-actions { margin-top: 9px; }
+}
