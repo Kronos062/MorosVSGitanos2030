@@ -1,6 +1,7 @@
 """E2E de las correcciones de jugabilidad (Playwright). Ejecutar: python3 tests/e2e/gameplay_fixes_e2e.py
 Arranca Vite en desarrollo si no hay servidor en :4173."""
 import os, sys
+from pathlib import Path
 from playwright.sync_api import sync_playwright
 from browser_flow import board_bus, depart, ensure_dev_server, launch_browser, log_console_errors, open_roster, stop_server
 
@@ -9,6 +10,32 @@ URL = 'http://127.0.0.1:4173/?spritedebug'
 RES = []
 def check(name, ok, detail=''):
     RES.append(bool(ok)); print(('PASS' if ok else 'FAIL'), '-', name, ('· ' + str(detail)) if detail != '' else '')
+
+def check_ranged_geometry(pg):
+    pg.goto(URL)
+    open_roster(pg)
+    board_bus(pg)
+    depart(pg, debug=True)
+    result = pg.evaluate(Path(__file__).with_name('ranged_geometry.js').read_text(encoding='utf-8'))
+    for case in result['cases']:
+        label = f"Tirador {case['label']} en {case['geometry']} (paridad {case['parity']})"
+        check(f'{label}: permanece en la sala, apunta y dispara',
+              case['inBounds'] and case['aimed'] and case['shots'] >= 2, case)
+        if case['geometry'] == 'esquina':
+            status = 'XPASS' if case['displacement'] >= 5 else 'XFAIL'
+            print(f"{status} - {label}: desplazamiento en diagonal {case['displacement']} (objetivo ≥5)")
+            recovery = case['recovery']
+            check(f'{label}: retrocede cuando queda espacio hacia el interior',
+                  recovery['inBounds'] and recovery['displacement'] >= 5, recovery)
+        else:
+            check(f'{label}: se recoloca por el lateral', case['displacement'] >= 5, case)
+    door = result['door']
+    outside, inside = door['outside'], door['inside']
+    check('Tirador junto a la puerta: cancela la mira en el pasillo con el combate activo',
+          door['closed'] and door['lockedToRoom'] and door['startedAim'] and door['inCorridor'] and
+          outside['inBounds'] and not outside['aimed'] and outside['shots'] == 0, door)
+    check('Tirador junto a la puerta: se recoloca y vuelve a disparar con objetivo en la sala',
+          inside['inBounds'] and inside['displacement'] >= 5 and inside['aimed'] and inside['shots'] >= 2, inside)
 
 def check_nested_anomalies(pg):
     """Prepare a discovered chain, then traverse each real portal with E."""
@@ -305,6 +332,11 @@ def main():
             log_console_errors(anomaly_page, logs['console'])
             anomaly_page.on('pageerror', lambda e: logs['page'].append(str(e)))
             check_nested_anomalies(anomaly_page)
+            anomaly_page.close()
+            ranged_page = b.new_page(viewport={'width': 1280, 'height': 720})
+            log_console_errors(ranged_page, logs['console'])
+            ranged_page.on('pageerror', lambda e: logs['page'].append(str(e)))
+            check_ranged_geometry(ranged_page)
             check('Sin errores de consola ni de página', not logs['console'] and not logs['page'], logs)
             b.close()
     finally:
