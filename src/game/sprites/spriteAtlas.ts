@@ -1,6 +1,7 @@
 import { DEFAULT_STORED_DIRS, MIRROR, dirFromVector, resolveDirection } from './direction';
-import { KRONOS_ID } from '../../content/kronos';
+import { ABYSS_WEAPON, KRONOS_ID } from '../../content/kronos';
 import { drawKronosActor } from './kronosActor';
+import { drawDivineHand } from './divineHand';
 import type {
   ActorDrawOptions,
   AnimMeta,
@@ -644,7 +645,11 @@ export class SpriteAtlas {
   drawCharacter(ctx: CanvasRenderingContext2D, characterId: string, actor: object, x: number, y: number, o: ActorDrawOptions) {
     if (characterId === KRONOS_ID) {
       drawKronosActor(ctx, actor, x, y, o);
-      if (o.weaponId && !o.dead) this.drawHeldWeapon(ctx, o.weaponId, x, y, o.aimAngle ?? Math.atan2(o.faceY, o.faceX), o.alpha);
+      if (o.weaponId && !o.dead) {
+        const angle = o.aimAngle ?? Math.atan2(o.faceY, o.faceX);
+        if (o.weaponId === ABYSS_WEAPON.id) drawDivineHand(ctx, x, y, angle, o.alpha);
+        else this.drawHeldWeapon(ctx, o.weaponId, x, y, angle, o.alpha);
+      }
       return true;
     }
     const set = this.characters.get(characterId);

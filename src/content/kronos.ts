@@ -19,7 +19,7 @@ export const ABYSS_WEAPON: WeaponBase = {
   tags: ['void', 'energy', 'precision'],
   mythic: {
     power: 'abyss', name: 'Onda de obsidiana',
-    description: 'Lanza una onda morada que atraviesa enemigos.',
+    description: 'Lanza desde la mano una onda morada que atraviesa enemigos.',
     lore: 'Los mortales necesitan armas para imponer su voluntad. Yo solo necesitaba algo con lo que entretenerme.',
   },
 };

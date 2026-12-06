@@ -453,6 +453,8 @@ export interface BuildStats {
   weaponColor: string;
   weaponRarity: string;
   reserveWeaponName: string | null;
+  reserveWeaponBaseId: string | null;
+  canRestoreDivineHand: boolean;
   weaponAffixName?: string;
   weaponAffixColor?: string;
   weaponAffixDescription?: string;

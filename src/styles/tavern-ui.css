@@ -332,11 +332,90 @@ button:focus-visible, input:focus-visible, select:focus-visible {
 .joystick-thumb { width: 100%; height: 100%; background: transparent; border: 0; border-radius: 0; box-shadow: none; }
 .touch-toolbar { position: absolute; top: max(10px, env(safe-area-inset-top)); right: max(12px, env(safe-area-inset-right)); display: flex; gap: 8px; pointer-events: auto; }
 .touch-controls .touch-toolbar .touch-btn { width: auto; min-width: 72px; min-height: 38px; height: 38px; padding: 5px 11px; font: 600 .75rem var(--px-font); border: 1px solid rgb(140 166 154 / 58%); border-radius: 2px; background: rgb(20 28 27 / 62%); box-shadow: none; }
-.touch-buttons { position: absolute; right: max(16px, env(safe-area-inset-right)); bottom: max(15px, env(safe-area-inset-bottom)); display: grid; grid-template-columns: repeat(2, minmax(82px, 106px)); grid-template-rows: repeat(2, minmax(54px, 68px)); gap: 8px; pointer-events: auto; }
-.touch-controls .touch-buttons .touch-btn { width: 100%; height: 100%; min-height: 54px; padding: 6px 8px; color: #f1e7d1; font: 700 clamp(.74rem, 2vh, .92rem) var(--px-font); letter-spacing: .015em; white-space: nowrap; background: rgb(21 29 29 / 60%); border: 1px solid rgb(185 197 177 / 68%); border-bottom: 3px solid rgb(9 12 12 / 88%); border-radius: 3px; box-shadow: 0 3px 8px rgb(0 0 0 / 35%); text-shadow: 0 1px #111; touch-action: none; }
-.touch-controls .touch-buttons .touch-ultimate { color: #e7d5a8; border-color: rgb(207 171 107 / 82%); background-color: rgb(67 47 30 / 70%); }
-.touch-controls .touch-buttons .dash { color: #b8d8bc; border-color: rgb(118 166 131 / 78%); background-color: rgb(29 54 43 / 68%); }
-.touch-controls .touch-buttons .touch-fire { color: #e8b099; border-color: rgb(191 112 81 / 80%); background-color: rgb(71 38 29 / 70%); }
+.touch-buttons {
+  --touch-size: clamp(44px, 13dvh, 54px);
+  --touch-fire-size: calc(var(--touch-size) + 18px);
+  --touch-ring: clamp(119px, 34dvh, 145px);
+  --touch-inset: calc((var(--touch-fire-size) - var(--touch-size)) / 2);
+  position: absolute;
+  right: max(14px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  width: calc(var(--touch-ring) + var(--touch-fire-size));
+  height: calc(var(--touch-ring) + var(--touch-fire-size));
+  pointer-events: none;
+}
+.touch-controls .touch-buttons .touch-btn {
+  position: absolute;
+  width: var(--touch-size);
+  height: var(--touch-size);
+  min-height: 0;
+  right: calc(var(--touch-inset) + var(--touch-ring) * var(--arc-x, 0));
+  bottom: calc(var(--touch-inset) + var(--touch-ring) * var(--arc-y, 0));
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  padding: 3px;
+  color: #f1e7d1;
+  font: 700 clamp(.62rem, 2.7dvh, .76rem)/1.05 var(--px-font);
+  background: rgb(27 24 33 / 49%);
+  border: 2px solid rgb(204 199 214 / 74%);
+  border-bottom-color: rgb(148 139 163 / 84%);
+  border-radius: 50%;
+  box-shadow: 0 2px 6px rgb(0 0 0 / 35%);
+  text-shadow: 0 1px #111;
+  pointer-events: auto;
+  touch-action: none;
+}
+.touch-buttons .touch-ultimate { --arc-y: 1; }
+.touch-buttons .touch-interact { --arc-x: .5; --arc-y: .866; }
+.touch-buttons .dash { --arc-x: .866; --arc-y: .5; }
+.touch-buttons .touch-swap { --arc-x: 1; }
+.touch-swap img { width: 28px; height: 19px; object-fit: contain; image-rendering: pixelated; margin-inline: auto; }
+.touch-swap span { font-size: .59rem; }
+.touch-controls .touch-buttons .touch-btn.touch-fire {
+  width: var(--touch-fire-size);
+  height: var(--touch-fire-size);
+  right: 0;
+  bottom: 0;
+  border-width: 3px;
+  box-shadow: inset 0 0 0 2px rgb(200 195 213 / 20%), 0 2px 6px rgb(0 0 0 / 35%);
+}
+.touch-symbol {
+  width: 20px;
+  height: 20px;
+  background: url('/assets/sprites/ui/combat-controls.png') 0 var(--touch-icon-row, 0) no-repeat;
+  image-rendering: pixelated;
+}
+.touch-ultimate .touch-symbol { --touch-icon-row: -20px; }
+.touch-interact .touch-symbol { --touch-icon-row: -40px; }
+.dash .touch-symbol { --touch-icon-row: -60px; }
+.touch-fire .touch-symbol { transform: scale(1.4); }
+.touch-buttons small { font-size: .59rem; line-height: 1; }
+.run-recover-hand {
+  position: absolute;
+  z-index: 8;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  min-height: 44px;
+  max-width: 180px;
+  padding: 5px 12px;
+  border: 1px solid #aa72d0;
+  border-radius: 3px;
+  background: rgb(35 17 51 / 92%);
+  color: #f1d9ff;
+  font: 700 .8rem/1.05 var(--px-font);
+  cursor: pointer;
+}
+@media (hover: none) and (pointer: coarse) and (max-width: 650px) {
+  .run-recover-hand { bottom: max(14px, env(safe-area-inset-bottom)); max-width: 130px; }
+}
+@media (hover: none) and (pointer: coarse) and (max-width: 530px) {
+  .run-recover-hand { bottom: calc(max(14px, env(safe-area-inset-bottom)) + 114px); }
+}
+.touch-controls .touch-buttons .touch-ultimate { color: #e7d5a8; border-color: rgb(204 162 231 / 82%); background-color: rgb(49 35 64 / 51%); }
+.touch-controls .touch-buttons .dash { color: #b8d8bc; border-color: rgb(142 189 172 / 79%); background-color: rgb(29 54 47 / 50%); }
+.touch-controls .touch-buttons .touch-fire { color: #e8b099; border-color: rgb(220 213 227 / 84%); background-color: rgb(53 47 66 / 49%); }
 .touch-controls .touch-buttons .touch-btn:is(:disabled, [aria-disabled="true"]) { color: rgb(218 211 192 / 58%); opacity: .62; }
 .touch-controls .touch-buttons .touch-btn:active { transform: translateY(2px); }
 
@@ -422,7 +501,6 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   .health-bar-container { width: 200px; }
   .abilities { gap: 6px; }
   .ability { width: 46px; height: 46px; }
-  .touch-controls .touch-buttons .touch-btn { min-height: 52px; }
 }
 
 @media (max-width: 540px) and (orientation: portrait) {
