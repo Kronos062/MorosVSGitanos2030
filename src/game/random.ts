@@ -1,6 +1,7 @@
 export type RandomStream =
   | 'map'
   | 'loot'
+  | 'healing'
   | 'encounter'
   | 'event'
   | 'worldEvent'
