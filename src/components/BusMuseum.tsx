@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { getBossPhases } from '../content/bosses';
-import { ALTERNATE_BOSSES, BOSSES, SUNKEN_WARDEN } from '../content/enemies';
+import { ALTERNATE_BOSSES, BOSSES, SUNKEN_WARDEN, getEnemy } from '../content/enemies';
 import { ARCHIVE_RELIC, CHANGED_RELICS, DIMENSION_RELICS, ECHO_RELIC, FORGE_RELIC, GARDEN_RELIC, getLegacyRelic, HOLLOW_SUN_RELIC, ITEMS, LEGACY_RELICS, MINUTE_RELIC, SUNKEN_RELIC, VOID_RELIC } from '../content/items';
 import { getRelicFamily, RELIC_FAMILIES } from '../content/relicFamilies';
-import { PET_DEFS, PET_RARITY_COLORS, PET_RARITY_NAMES } from '../content/pets';
+import { PET_DEFS, PET_RARITY_COLORS, PET_RARITY_NAMES, getPet } from '../content/pets';
+import { ANCESTRAL_RESONANCES } from '../content/ancestralResonances';
 import { getWeaponLegacyKind, WEAPON_LEGACIES, type WeaponLegacyKind } from '../content/weaponLegacies';
 import { RARITY_COLORS, WEAPON_BASES } from '../content/weapons';
 import { ABYSS_WEAPON } from '../content/kronos';
@@ -15,7 +16,7 @@ import { PetPortrait } from './PetPortrait';
 import '../styles/museum.css';
 
 const SECTIONS = [
-  ['relics', 'Reliquias'], ['legacies', 'Legados'], ['bosses', 'Jefes'], ['pets', 'Mascotas'], ['events', 'Eventos'],
+  ['relics', 'Reliquias'], ['legacies', 'Legados'], ['resonances', 'Resonancias'], ['bosses', 'Jefes'], ['pets', 'Mascotas'], ['events', 'Eventos'],
 ] as const;
 const RELIC_GROUPS = [
   { name: 'Ancestrales', entries: LEGACY_RELICS },
@@ -96,6 +97,13 @@ export function BusMuseum({ save, onArmory, onClose }: {
                         <p>{relic.description}</p>
                         {family && <small style={{ color: RELIC_FAMILIES[family].color }}>{RELIC_FAMILIES[family].name} · </small>}
                         <small className="museum-state" data-found={discovered}>{discovered ? 'Registrada' : 'Por encontrar'}</small>
+                        {legacy && (
+                          <details>
+                            <summary>Cómo encontrarla</summary>
+                            <p>Consigue un arma de este legado en la ruta normal. Desde entonces, las reliquias de jefes o de cofres de armería y de jefe pueden ser de este legado.</p>
+                            <p>Si es el primer legado que completas en la partida, también puedes conseguir su reliquia al superar la Fragua de los Seis.</p>
+                          </details>
+                        )}
                       </div>
                     </article>;
                   })}
@@ -129,6 +137,8 @@ export function BusMuseum({ save, onArmory, onClose }: {
             </div>
           </section>
         )}
+
+        {section === 'resonances' && <MuseumResonances save={save} />}
 
         {section === 'bosses' && (
           <section className="museum-group" aria-labelledby="museum-boss-title">
@@ -228,5 +238,38 @@ export function BusMuseum({ save, onArmory, onClose }: {
         </footer>
       </div>
     </div>
+  );
+}
+
+function MuseumResonances({ save }: { save: Pick<SaveData, 'bestiary' | 'pets'> }) {
+  return (
+    <section className="museum-group museum-resonances" aria-labelledby="museum-resonance-title">
+      <h3 id="museum-resonance-title">Resonancias ancestrales</h3>
+      <p>Reúne las armas, la reliquia y la victoria contra el jefe en una misma partida. La mascota debe estar en tu colección. Puedes elegir y cambiar una resonancia activa desde Pausa.</p>
+      <div className="museum-grid">
+        {ANCESTRAL_RESONANCES.map(({ id, name, description, color, requires }) => {
+          const pet = getPet(requires.petId);
+          const petOwned = !!save.pets[requires.petId];
+          const relic = getLegacyRelic(requires.relicId);
+          const bossSeen = (save.bestiary[requires.bossId] ?? 0) > 0;
+          const bossName = bossSeen ? getEnemy(requires.bossId)?.name : undefined;
+          return (
+            <article key={id} className="museum-entry">
+              <span className="museum-exhibit" aria-hidden="true"><LegacyMark kind={requires.legacy} /></span>
+              <div>
+                <h4 style={{ color }}>{name}</h4>
+                <p>{description}</p>
+                <dl>
+                  <div><dt>Armas</dt><dd>{requires.pieces} distintas · {WEAPON_LEGACIES[requires.legacy].name}</dd></div>
+                  <div><dt>Reliquia</dt><dd>{relic?.name ?? 'Reliquia del legado'}</dd></div>
+                  <div><dt>Mascota</dt><dd>{pet?.rarity === 'secret' && !petOwned ? 'Mascota secreta por descubrir' : pet?.name ?? 'Mascota del legado'}<small className="museum-state" data-found={petOwned}>{petOwned ? 'En tu colección' : 'Por conseguir'}</small></dd></div>
+                  <div><dt>Jefe</dt><dd>{bossName ?? 'Jefe por descubrir'}</dd></div>
+                </dl>
+              </div>
+            </article>
+          );
+        })}
+      </div>
+    </section>
   );
 }
