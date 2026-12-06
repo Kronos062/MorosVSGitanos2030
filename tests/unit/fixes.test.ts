@@ -804,7 +804,8 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
   const all = recordRunResult(save, finalEntry, won);
   assert.equal(all.progress.achievements.quiet_sun, undefined);
   const mainRunAchievements = ACHIEVEMENTS.filter(({ id }) =>
-    id !== 'quiet_sun' && !id.startsWith('abyss_') && !NARRATIVE_ACHIEVEMENTS.some(entry => entry.id === id));
+    id !== 'quiet_sun' && !id.startsWith('abyss_') && !id.startsWith('secret_') &&
+    !NARRATIVE_ACHIEVEMENTS.some(entry => entry.id === id));
   assert.ok(mainRunAchievements.every(({ id }) => all.progress.achievements[id]));
   assert.equal(Object.keys(all.progress.achievements).length, mainRunAchievements.length);
   assert.deepEqual(recordRunResult(loadSave(), finalEntry, won), all);
