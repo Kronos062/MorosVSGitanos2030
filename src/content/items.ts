@@ -37,6 +37,36 @@ export interface ItemDef {
   mods: StatMod[];
 }
 
+export const TRAVELLER_RELICS: ItemDef[] = [
+  {
+    id: 'item_forge_tooth', name: 'Colmillo de la Fragua', rarity: 'rare', icon: '', color: '#e98273',
+    description: '+12 puntos de probabilidad de crítico y +0,20 al multiplicador crítico. −12 % de daño base.',
+    mods: [
+      { stat: 'critChance', op: 'add', value: .12 },
+      { stat: 'critDamageMult', op: 'add', value: .20 },
+      { stat: 'damageMult', op: 'mult', value: -.12 },
+    ],
+  },
+  {
+    id: 'item_wayfarer_buckler', name: 'Broquel del Caminante', rarity: 'rare', icon: '', color: '#80ccd0',
+    description: '+4 de armadura y capacidad para una carga más de escudo. −8 % de velocidad base.',
+    mods: [
+      { stat: 'armor', op: 'add', value: 4 },
+      { stat: 'shield', op: 'add', value: 1 },
+      { stat: 'speed', op: 'mult', value: -.08 },
+    ],
+  },
+  {
+    id: 'item_storm_vial', name: 'Ampolleta de Tormenta', rarity: 'rare', icon: '', color: '#c4a0ed',
+    description: '+0,40 de energía regenerada por segundo y −0,14 s de recarga del dash. −12 % de cadencia base.',
+    mods: [
+      { stat: 'energyRegen', op: 'add', value: .40 },
+      { stat: 'dashCooldown', op: 'add', value: -.14 },
+      { stat: 'fireRateMult', op: 'mult', value: -.12 },
+    ],
+  },
+];
+
 export const ITEMS: ItemDef[] = [
   // ===== COMMON =====
   {
@@ -93,6 +123,7 @@ export const ITEMS: ItemDef[] = [
   },
 
   // ===== RARE =====
+  ...TRAVELLER_RELICS,
   {
     id: 'item_blood_pact', name: 'Pacto de Sangre', rarity: 'rare',
     icon: '🩸', description: '+30 HP, +8% Robo de vida.', color: '#ff2a4b',

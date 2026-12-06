@@ -16,7 +16,7 @@ import { getAbyssAudience, type AbyssAudienceScript } from './content/abyss';
 import { hasCompleteChronicle } from './content/hispaniaHistory';
 import { ABYSS_WEAPON, KRONOS_ID } from './content/kronos';
 import { BusRecords } from './components/BusRecords';
-import { getLegacyRelic, LEGACY_RELICS } from './content/items';
+import { getLegacyRelic, getRelic, LEGACY_RELICS, TRAVELLER_RELICS } from './content/items';
 import { DragonMark, LegacyMark, LegacyProgress, LegacyRelic, VoidMark } from './components/DragonLegacy';
 import { DEFAULT_ULTIMATE_ENERGY_COST, getWeaponLegacyKind, WEAPON_LEGACIES } from './content/weaponLegacies';
 import { CHARACTERS, getCharacter, getCharactersByFaction, getPlayableCharacters, factionColor, factionName, formatPassiveMod } from './content/characters';
@@ -216,6 +216,19 @@ function BuildPanel({ build, section, onSelectResonance }: {
         </div>
 
         <div className="pause-catalog" hidden={section !== 'relics'}>
+          <h3 className="pause-relic-heading">Reliquias del viaje</h3>
+          {build.collectedRelicIds.length === 0 && <p className="pause-relic-heading">Todavía no has recogido ninguna.</p>}
+          {[...new Set(build.collectedRelicIds)].map(id => {
+            const relic = getRelic(id);
+            if (!relic) return null;
+            const count = build.collectedRelicIds.filter(collected => collected === id).length;
+            const sprite = TRAVELLER_RELICS.some(entry => entry.id === id) ? id : 'pickup_relic';
+            return <article className="legacy-relic" key={id} data-state="owned">
+              <img src={`${import.meta.env.BASE_URL}assets/sprites/objects/${sprite}.png`} alt="" width={48} height={48} />
+              <div><h3>{relic.name}{count > 1 ? ` ×${count}` : ''}</h3><p>{relic.description}</p></div>
+            </article>;
+          })}
+          <h3 className="pause-relic-heading">Reliquias ancestrales</h3>
           {LEGACY_RELICS.map(relic => (
             <LegacyRelic key={relic.id} relic={relic} eligible={legacyWeapons[relic.legacy].length > 0}
               owned={build.legacyRelics.includes(relic.id)} />

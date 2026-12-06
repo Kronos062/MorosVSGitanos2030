@@ -212,6 +212,24 @@
         "y": 0.5
       }
     },
+    "item_forge_tooth": {
+      "image": "objects/item_forge_tooth.png",
+      "frames": 1,
+      "pixelScale": 2,
+      "anchor": { "x": 0.5, "y": 0.5 }
+    },
+    "item_wayfarer_buckler": {
+      "image": "objects/item_wayfarer_buckler.png",
+      "frames": 1,
+      "pixelScale": 2,
+      "anchor": { "x": 0.5, "y": 0.5 }
+    },
+    "item_storm_vial": {
+      "image": "objects/item_storm_vial.png",
+      "frames": 1,
+      "pixelScale": 2,
+      "anchor": { "x": 0.5, "y": 0.5 }
+    },
     "pickup_weapon": {
       "image": "objects/pickup_weapon.png",
       "frames": 1,

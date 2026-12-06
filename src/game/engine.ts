@@ -50,7 +50,7 @@ import {
   pickDirectedItem,
   type BuildContext,
 } from './lootDirector';
-import { ARCHIVE_RELIC, ECHO_RELIC, FORGE_RELIC, GARDEN_RELIC, getItem, getLegacyRelic, HOLLOW_SUN_RELIC, LEGACY_RELICS, MINUTE_RELIC, SUNKEN_RELIC, VOID_RELIC, type ItemDef } from '../content/items';
+import { ARCHIVE_RELIC, ECHO_RELIC, FORGE_RELIC, GARDEN_RELIC, getItem, getLegacyRelic, getRelic, HOLLOW_SUN_RELIC, LEGACY_RELICS, MINUTE_RELIC, SUNKEN_RELIC, VOID_RELIC, type ItemDef } from '../content/items';
 import { getRelicFamily, type RelicFamily } from '../content/relicFamilies';
 import { availableAncestralResonances, type AncestralResonance } from '../content/ancestralResonances';
 import {
@@ -978,6 +978,7 @@ export class GameEngine {
       colossusGuardCooldown: this.colossusWeapons.size >= 5 ? this.colossusGuardCooldown : null,
       berserkerRage: this.hasBerserkerLowHp() || this.worldTime < this.berserkerFrenzyUntil || !!this.ancestralFury(),
       legacyRelics: [...this.collectedLegacyRelics],
+      collectedRelicIds: this.acquiredSkills.filter(skill => getRelic(skill.id) && !getLegacyRelic(skill.id)).map(skill => skill.id),
       ancestralResonanceId: this.ancestralResonance?.id ?? null,
       ancestralFuryRemaining: Math.max(0, this.ancestralFuryUntil - this.worldTime),
       ancestralArcaneEchoes: this.activeAncestralEchoes()?.remaining ?? 0,

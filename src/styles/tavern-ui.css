@@ -623,6 +623,7 @@ button:focus-visible, input:focus-visible, select:focus-visible {
   gap: 12px 22px;
 }
 .pause-catalog .dragon-legacy { margin: 0; background: none; border-left-width: 2px; }
+.pause-catalog .pause-relic-heading { grid-column: 1 / -1; margin: 0; }
 .pause-catalog .legacy-relic { margin: 0; border: 0; border-bottom: 1px solid #685139; padding: 7px 0 11px; }
 .pause-catalog .legacy-relic img { flex-basis: 48px; }
 .pause-catalog .legacy-relic h3, .pause-reserve h3 { margin: 0; color: #edce91; font-family: var(--px-font); font-size: 1.1rem; }

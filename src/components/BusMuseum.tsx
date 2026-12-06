@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { getBossPhases } from '../content/bosses';
 import { ALTERNATE_BOSSES, BOSSES, SUNKEN_WARDEN, getEnemy } from '../content/enemies';
-import { ARCHIVE_RELIC, CHANGED_RELICS, DIMENSION_RELICS, ECHO_RELIC, FORGE_RELIC, GARDEN_RELIC, getLegacyRelic, HOLLOW_SUN_RELIC, ITEMS, LEGACY_RELICS, MINUTE_RELIC, SUNKEN_RELIC, VOID_RELIC } from '../content/items';
+import { ARCHIVE_RELIC, CHANGED_RELICS, DIMENSION_RELICS, ECHO_RELIC, FORGE_RELIC, GARDEN_RELIC, getLegacyRelic, HOLLOW_SUN_RELIC, ITEMS, LEGACY_RELICS, MINUTE_RELIC, SUNKEN_RELIC, TRAVELLER_RELICS, VOID_RELIC } from '../content/items';
 import { getRelicFamily, RELIC_FAMILIES } from '../content/relicFamilies';
 import { PET_DEFS, PET_RARITY_COLORS, PET_RARITY_NAMES, getPet } from '../content/pets';
 import { ANCESTRAL_RESONANCES } from '../content/ancestralResonances';
@@ -26,7 +26,7 @@ const LEGACY_GROUPS = (Object.keys(WEAPON_LEGACIES) as WeaponLegacyKind[]).map(k
   kind, ...WEAPON_LEGACIES[kind], weapons: WEAPON_BASES.filter(weapon => getWeaponLegacyKind(weapon.id) === kind),
 }));
 const objectSprite = (id: string) => `${import.meta.env.BASE_URL}assets/sprites/objects/${id}.png`;
-const relicSprites = new Set([...LEGACY_RELICS, ECHO_RELIC, SUNKEN_RELIC].map(relic => relic.id));
+const relicSprites = new Set([...LEGACY_RELICS, ...TRAVELLER_RELICS, ECHO_RELIC, SUNKEN_RELIC].map(relic => relic.id));
 const eventPercent = new Intl.NumberFormat('es-ES', { style: 'percent', maximumFractionDigits: 2 });
 const eventDate = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium' });
 const DISCOVERIES = [
