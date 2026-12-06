@@ -6,6 +6,7 @@ import { eventNpcPortrait } from './game/sprites/eventNpcs';
 import { PetPortrait } from './components/PetPortrait';
 import { TouchJoystick } from './components/TouchJoystick';
 import { TouchActionButton } from './components/TouchActionButton';
+import { getTouchDiagnostics, startTouchDiagnostics, touchDiagnosticsEnabled } from './game/touchDiagnostics';
 import { MinimapLegend, MinimapView } from './components/Minimap';
 import { BusLobby, type BusService } from './components/BusLobby';
 import { BusCasino } from './components/BusCasino';
@@ -379,6 +380,7 @@ export default function App({ debugTools = false }: { debugTools?: boolean }) {
     engineRef.current?.pressTouchAction(action);
   }, []);
   const [screen, setScreen] = useState<GameScreen>('menu');
+  useEffect(startTouchDiagnostics, []);
   const firePointer = useRef<number | null>(null);
   const [busService, setBusService] = useState<BusService | null>(null);
   const [optionsOrigin, setOptionsOrigin] = useState<'menu' | 'paused'>('menu');
@@ -1570,6 +1572,11 @@ export default function App({ debugTools = false }: { debugTools?: boolean }) {
                   {pauseSection === 'overview' ? (
                     <div className="run-overview">
                       <h3>{stats.biomeName}</h3>
+                      {touchDiagnosticsEnabled && <details>
+                        <summary>Diagnóstico táctil</summary>
+                        <textarea aria-label="Informe táctil" readOnly value={getTouchDiagnostics()} rows={5}
+                          style={{ width: '100%', userSelect: 'text' }} />
+                      </details>}
                       <p>Mapa {stats.mapNumber}/{stats.totalMaps} · {stats.currentRoomLabel}</p>
                       {stats.worldEvent && <p><strong style={{ color: stats.worldEvent.color }}>{stats.worldEvent.name}</strong> · {stats.worldEvent.description}</p>}
                       <dl>

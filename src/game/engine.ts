@@ -92,6 +92,7 @@ import { EnemyDirector, type DirectorContext } from './enemyDirector';
 import { EventDirector, EVENT_DEFS } from './eventDirector';
 import { RunDirector, type RunTelemetry } from './runDirector';
 import { advanceRangedAim, beginRangedAim, bossVolleyAngles, rangedStep } from './rangedCombat';
+import { touchDiagnosticsEnabled, traceTouch } from './touchDiagnostics';
 import { beginGroundSlam, groundSlamContains, GROUND_SLAM_IMPACT_SECONDS, type GroundSlamPattern } from './groundSlam';
 import { beginTentacleStrike, TENTACLE_LINGER, type TentaclePattern } from './tentacleStrike';
 import { beginEyeSweep, eyeSweepHits, type EyeSweepPattern } from './eyeSweep';
@@ -627,6 +628,9 @@ export class GameEngine {
   setTouchMove(x: number, y: number, active: boolean) { this.touchMove = { x, y, active }; }
   setTouchShoot(v: boolean) { this.touchShoot = v; }
   pressTouchAction(action: 'dash' | 'interact' | 'ultimate' | 'swapWeapon') {
+    if (touchDiagnosticsEnabled) {
+      traceTouch('entrada', { action, queued: this.running, moving: this.touchMove.active, shooting: this.touchShoot });
+    }
     if (this.running) this.touchActions.add(action);
   }
   private clearTouchInput() {
@@ -2058,8 +2062,23 @@ export class GameEngine {
     const energyMult = this.runDirector.getWorldEvent()?.mods.energyRegen ?? 1;
     this.energy = Math.min(getCharacter(this.characterId).energy, this.energy + dt * (energyRegen + this.player.energyRegenBonus) * energyMult);
     const inAbyss = !!this.abyssRoom();
-    if (!inAbyss && this.isPressed('ultimate')) this.activateUltimate();
-    if (!inAbyss && this.isPressed('swapWeapon')) this.swapWeapon();
+    if (!inAbyss && this.isPressed('ultimate')) {
+      const before = touchDiagnosticsEnabled && this.touchActions.has('ultimate') ? {
+        energy: this.energy,
+        cost: this.ultimateEnergyCost(),
+        cooldown: this.ultimateCooldown,
+        positionBlock: this.ultimatePositionBlock(),
+      } : undefined;
+      this.activateUltimate();
+      if (before) traceTouch('motor', { action: 'ultimate', ...before, accepted: this.ultimateCooldown > before.cooldown });
+    }
+    if (!inAbyss && this.isPressed('swapWeapon')) {
+      const trace = touchDiagnosticsEnabled && this.touchActions.has('swapWeapon');
+      const weapon = this.player.weaponId;
+      const reserve = this.player.reserveWeaponId;
+      this.swapWeapon();
+      if (trace) traceTouch('motor', { action: 'swapWeapon', weapon, reserve, active: this.player.weaponId });
+    }
     this.playedSeconds += dt;
     const weaponId = this.player.weaponId;
     if (weaponId !== this.activeLegacyWeaponId) {
@@ -2088,7 +2107,20 @@ export class GameEngine {
     this.updateCamera(dt);
     this.handleCombat();
     this.revealNearbySecretGates();
+    const interaction = touchDiagnosticsEnabled && this.touchActions.has('interact') ? {
+      weapon: this.player.weaponId, chests: this.chestsOpenedThisRun, room: this.currentRoomId,
+      map: this.mapNumber, running: this.running,
+    } : undefined;
     this.handleInteractables(input);
+    if (interaction) {
+      traceTouch('motor', {
+        action: 'interact',
+        openedChest: interaction.chests !== this.chestsOpenedThisRun,
+        pickedUpWeapon: interaction.weapon !== this.player.weaponId,
+        changedRoom: interaction.room !== this.currentRoomId || interaction.map !== this.mapNumber,
+        openedDialog: interaction.running && !this.running,
+      });
+    }
     this.consumeEdges();
     if (this.comboTimer > 0) {
       this.comboTimer -= dt;
@@ -4567,6 +4599,14 @@ export class GameEngine {
     this.closestChestWins = !!(bestChest && (!nearby[0] || bestChestDist <= nearby[0].dist));
 
     if (!input.interact) return;
+    if (touchDiagnosticsEnabled && this.touchActions.has('interact')) {
+      traceTouch('alcance', {
+        action: 'interact', chest: bestChest?.id, chestDistance: bestChest ? bestChestDist : null,
+        pickup: nearby[0]?.pk.kind, pickupDistance: nearby[0]?.dist ?? null,
+        event: bestEvent?.instance.id, portal: portalInRange,
+        pending: !!(this.pendingItemPickup || this.pendingPickupChoice),
+      });
+    }
 
     // 4) Una única acción por pulsación de [E]
     const gardenSite = this.nearbyGardenSite();

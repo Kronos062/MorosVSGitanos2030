@@ -58,6 +58,12 @@ El bloque calcula el ritmo de los callbacks de animación del navegador mientras
 })();
 ```
 
+## Si un toque sigue fallando
+
+1. Abre el juego con el diagnóstico táctil activado y entra a una partida normal. [Abrir el diagnóstico en el juego](https://kronos062.github.io/MorosVSGitanos2030/?touchdiag=1).
+2. Con el joystick activo, prueba la definitiva cuando indique que está lista, fuera de pasillos y tras acabar el dash. Prueba Interactuar mientras el aviso del cofre o del objeto siga visible y Cambiar cuando se muestre el arma en reserva. Repite la definitiva con un tercer dedo cuando vuelva a estar lista.
+3. Inmediatamente después de un fallo, abre **Pausa → Resumen → Diagnóstico táctil**. Copia el texto del recuadro y anota qué botón tocaste. Si hay varios fallos, copia el informe después de cada uno, porque conserva únicamente los últimos 100 registros. El informe queda en el dispositivo hasta que decidas compartirlo.
+
 ## Qué enviarme
 
 ```text

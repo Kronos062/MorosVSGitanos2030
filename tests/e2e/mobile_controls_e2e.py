@@ -1,11 +1,12 @@
 """Regresión de entrada multitáctil real del navegador mediante CDP, en Edge/Chromium."""
+import json
 from pathlib import Path
 
 from playwright.sync_api import sync_playwright
 from browser_flow import board_bus, depart, ensure_dev_server, launch_browser, open_roster, stop_server
 
 ROOT = Path(__file__).resolve().parents[2]
-URL = 'http://127.0.0.1:4173/?spritedebug'
+URL = 'http://127.0.0.1:4173/?spritedebug&touchdiag=1'
 
 
 def center(page, selector):
@@ -84,6 +85,19 @@ def check_dash(page, fingers):
     assert page.evaluate(f'() => !{start}.isDashing && {start}.dashCooldown <= 0')
 
 
+def prefer_pointer_only(page, selector):
+    # Emula entrega parcial: se mantiene el pointerdown real y se oculta
+    # touchstart al botón elegido, sin cambiar el contacto del joystick.
+    page.evaluate("""selector => {
+        const stop = event => {
+            if (!(event.target instanceof Element) || !event.target.closest(selector)) return;
+            window.removeEventListener('touchstart', stop, true);
+            event.stopImmediatePropagation();
+        };
+        window.addEventListener('touchstart', stop, true);
+    }""", selector)
+
+
 def check_action_chords(page, fingers):
     joystick = center(page, '.joystick')
     fire = center(page, '.touch-fire')
@@ -100,13 +114,22 @@ def check_action_chords(page, fingers):
     fingers.up(2)
     page.wait_for_function('() => !window.__engine.player.isDashing')
 
-    def fire_ultimate(finger, shooting):
+    def fire_ultimate(finger, shooting, pointer_only=False):
         # Prepara la carga entre casos. La definitiva se dispara mediante un contacto real de CDP.
         page.evaluate("""() => {
             const e = window.__engine;
             e.ultimateCooldown = 0;
             e.energy = e.ultimateEnergyCost();
         }""")
+        page.wait_for_function("""() => {
+            const e = window.__engine;
+            return !e.ultimatePositionBlock() && e.ultimateCooldown <= 0 &&
+                e.energy >= e.ultimateEnergyCost() &&
+                document.querySelector('.touch-ultimate').getAttribute('aria-disabled') === 'false';
+        }""")
+
+        if pointer_only:
+            prefer_pointer_only(page, '.touch-ultimate')
         fingers.down(finger, ultimate)
         fingers.up(finger)
         page.wait_for_function("""shooting => {
@@ -117,7 +140,7 @@ def check_action_chords(page, fingers):
     fire_ultimate(2, False)
     fingers.down(2, fire)
     page.wait_for_function('() => window.__engine.touchShoot')
-    fire_ultimate(3, True)
+    fire_ultimate(3, True, pointer_only=True)
     fingers.up(2)
 
     # Acerca un cofre real al jugador. La interacción efectiva la resuelve el motor.
@@ -128,7 +151,8 @@ def check_action_chords(page, fingers):
         e.spawnChest('chest_street', x, y + 10, e.currentRoomId);
         return e.chests[0].id;
     }""")
-    page.locator('.touch-interact').wait_for()
+    page.wait_for_function("() => document.querySelector('.touch-interact').getAttribute('aria-disabled') === 'false'")
+    prefer_pointer_only(page, '.touch-interact')
     fingers.down(2, interact)
     fingers.up(2)
     page.wait_for_function("""id => {
@@ -136,14 +160,29 @@ def check_action_chords(page, fingers):
         return e.chests.find(chest => chest.id === id)?.opened && e.touchMove.active;
     }""", arg=chest, timeout=1600)
 
+    assert page.locator('.touch-swap').count() == 0
     previous_weapon = page.evaluate("""() => {
         const e = window.__engine;
-        e.player.reserveWeaponId = 'bat';
-        e.pushStats();
+        e.pickups.length = 0;
+        e.spawnPickup(e.player.x, e.player.y + 8, 'weapon', '#fff', 0, 'bat');
         return e.player.weaponId;
     }""")
     assert previous_weapon != 'bat'
-    fingers.down(2, center(page, '.touch-swap'))
+    fingers.down(2, interact)
+    fingers.up(2)
+    page.wait_for_function("""reserve => {
+        const e = window.__engine;
+        return e.player.weaponId === 'bat' && e.player.reserveWeaponId === reserve && e.touchMove.active;
+    }""", arg=previous_weapon, timeout=1600)
+
+    swap = center(page, '.touch-swap')
+    prefer_pointer_only(page, '.touch-swap')
+    fingers.down(2, swap)
+    fingers.up(2)
+    page.wait_for_function("""active => window.__engine.player.weaponId === active &&
+        window.__engine.touchMove.active""", arg=previous_weapon, timeout=1600)
+    # Con ambas vías presentes, el gesto mueve el arma una vez.
+    fingers.down(2, swap)
     fingers.up(2)
     page.wait_for_function("""() => window.__engine.player.weaponId === 'bat' &&
         window.__engine.touchMove.active""", timeout=1600)
@@ -217,6 +256,17 @@ def check_mobile_hud(page):
     }""")
     assert all(layout.values()), layout
     page.get_by_role('button', name='Pausa', exact=True).tap()
+    page.get_by_text('Diagnóstico táctil', exact=True).tap()
+    entries = json.loads(page.get_by_role('textbox', name='Informe táctil').input_value())['entries']
+    for action in ['ultimate', 'interact', 'swapWeapon']:
+        queued = [row for row in entries if row['stage'] == 'entrada' and row.get('action') == action]
+        assert len(queued) == 2 and all(row['queued'] and row['moving'] for row in queued), queued
+    engine = [row for row in entries if row['stage'] == 'motor']
+    assert len([row for row in engine if row['action'] == 'ultimate' and row['accepted']]) == 2
+    assert any(row.get('openedChest') for row in engine)
+    assert any(row.get('pickedUpWeapon') for row in engine)
+    assert len([row for row in engine if row['action'] == 'swapWeapon' and row['weapon'] != row['active']]) == 2
+
     page.get_by_role('button', name='Armas', exact=True).tap()
     assert page.locator('.run-pause-section .pause-build').is_visible()
     assert page.get_by_role('button', name='Mapa', exact=True).is_visible()
