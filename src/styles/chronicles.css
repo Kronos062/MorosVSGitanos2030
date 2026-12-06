@@ -1,5 +1,39 @@
 .overlay .screen .chronicles { width: min(94vw, 800px); }
 .overlay .screen .chronicles .chronicles-progress { margin: 3px 0 9px; }
+.chronicle-map-progress {
+  max-width: 720px;
+  margin: 12px auto 0;
+  color: #442d26;
+  background: #e9d4a9;
+  border: 2px solid #987049;
+  text-align: left;
+}
+.chronicle-map-progress summary {
+  min-height: 42px;
+  padding: 10px 14px;
+  color: #4b2929;
+  font: 700 1rem var(--px-font, monospace);
+  cursor: pointer;
+}
+.chronicle-map-progress summary:focus-visible { outline: 2px solid #82568c; outline-offset: -3px; }
+.overlay .screen .chronicle-map-progress p { margin: 0 14px 4px; color: #63443b; font-size: .85rem; }
+.chronicle-map-progress dl {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr));
+  column-gap: 18px;
+  margin: 0;
+  padding: 0 14px 12px;
+}
+.chronicle-map-progress dl div {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+  padding: 5px 0;
+  border-bottom: 1px solid #c7a77b;
+}
+.chronicle-map-progress dd { margin: 0; white-space: nowrap; font-family: var(--px-font, monospace); }
+.chronicle-map-progress [data-complete="true"] dd { color: #4d6237; font-weight: 700; }
 .chronicle-book {
   display: grid;
   grid-template-columns: minmax(0, 4fr) minmax(0, 6fr);
