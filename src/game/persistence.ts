@@ -23,6 +23,8 @@ export interface PermanentUpgrades {
   permDamageLevel: number;
   permArmorLevel?: number;
   permDashLevel?: number;
+  permCritLevel?: number;
+  permEnergyLevel?: number;
 }
 
 export interface SaveData {
@@ -225,6 +227,8 @@ function normalizeSave(input: unknown): SaveData {
       permDamageLevel: int(up.permDamageLevel, 0, 0, 1000),
       permArmorLevel: int(up.permArmorLevel, 0, 0, UPGRADES.armor.cap),
       permDashLevel: int(up.permDashLevel, 0, 0, UPGRADES.dash.cap),
+      permCritLevel: int(up.permCritLevel, 0, 0, UPGRADES.crit.cap),
+      permEnergyLevel: int(up.permEnergyLevel, 0, 0, UPGRADES.energy.cap),
     },
     highScores: sanitizeHighScores(parsed.highScores).filter(score => score.characterId !== KRONOS_ID),
     abyssScores: parsed.abyss === 'revealed'

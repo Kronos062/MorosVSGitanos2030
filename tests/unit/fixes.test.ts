@@ -877,7 +877,7 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
     for (const pixel of art.rows.replace(/[.\s]/g, '')) assert.ok(art.palette[pixel]);
   });
   assert.equal(changeWallet({ ...original, gold: 10 }, -11), null);
-  for (const kind of ['hp', 'damage', 'armor', 'dash'] as const) {
+  for (const kind of ['hp', 'damage', 'armor', 'dash', 'crit', 'energy'] as const) {
     const { field, cap } = UPGRADES[kind];
     let account = { ...original, upgrades: { ...original.upgrades, [field]: 0 } };
     for (let level = 0; level < cap; level++) {
@@ -888,6 +888,12 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
     }
     assert.equal(buyUpgrade(account, kind), null);
   }
+  assert.deepEqual(Array.from({ length: 5 }, (_, i) => upgradeCost('hp', i)), [140, 560, 1540, 3360, 6020]);
+  const legacy = importSaveFromJson('{"upgrades":{"permHpLevel":8,"permDamageLevel":7,"permCritLevel":30,"permEnergyLevel":-5}}')!;
+  assert.equal(legacy.upgrades.permHpLevel, 8);
+  assert.equal(legacy.upgrades.permDamageLevel, 7);
+  assert.equal(legacy.upgrades.permCritLevel, UPGRADES.crit.cap);
+  assert.equal(legacy.upgrades.permEnergyLevel, 0);
   store.clear();
 }
 
