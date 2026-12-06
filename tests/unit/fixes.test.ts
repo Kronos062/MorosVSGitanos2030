@@ -70,6 +70,18 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
 }
 
 {
+  const profile = importSaveFromJson('{"gold":0}')!;
+  const discovered = discoverRelic(discoverRelic(profile, ECHO_RELIC.id), ARCHIVE_RELIC.id);
+  const loaded = importSaveFromJson(exportSaveToJson(discovered))!;
+  assert.equal(loaded.relics[ECHO_RELIC.id], true);
+  assert.equal(loaded.relics[ARCHIVE_RELIC.id], true);
+  assert.equal(loaded.progress.achievements.secret_first_find, true);
+  assert.equal(discoverRelic(loaded, ECHO_RELIC.id), loaded);
+  assert.equal(discoverRelic(loaded, ARCHIVE_RELIC.id), loaded);
+  store.clear();
+}
+
+{
   const room = { x: 100, y: 200, w: 400, h: 300 };
   const straight = { x: 500, y: 320, w: 160, h: 60 };
   const elbow = { x: 100, y: 320, w: 560, h: 60 };

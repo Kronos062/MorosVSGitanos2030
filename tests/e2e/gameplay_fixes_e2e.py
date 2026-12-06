@@ -10,6 +10,141 @@ RES = []
 def check(name, ok, detail=''):
     RES.append(bool(ok)); print(('PASS' if ok else 'FAIL'), '-', name, ('· ' + str(detail)) if detail != '' else '')
 
+def check_nested_anomalies(pg):
+    """Prepare a discovered chain, then traverse each real portal with E."""
+    pg.goto(URL)
+    open_roster(pg)
+    board_bus(pg)
+    depart(pg, debug=True)
+    setup = pg.evaluate("""() => {
+        const e = window.__engine;
+        const origin = e.rooms[0];
+        const rewards = [];
+        e.onRelicDiscover(id => rewards.push(id));
+        window.__nestedFixture = { origin, roomCount: e.rooms.length, rewards, corridors: JSON.stringify(e.corridors) };
+        e.chestsOpenedThisRun = 7;
+        e.placeArchiveGate({ ...origin, kind: 'combat' });
+        e.echoFamily = 'offense';
+        e.placeEchoGate(origin);
+        return { rooms: e.rooms.length, archive: !!e.secretGate, echo: !!e.echoGate };
+    }""")
+    check('Anomalías: siete cofres no abren el Archivo ni instancian la Cámara',
+          setup['echo'] and not setup['archive'] and setup['rooms'] > 1, setup)
+
+    def approach(kind, returning):
+        return pg.evaluate("""([kind, returning]) => {
+            const e = window.__engine;
+            const door = e.visibleSecretGates().find(portal => portal.kind === kind && portal.returning === returning);
+            if (!door) return null;
+            e.player.x = door.x;
+            e.player.y = door.y;
+            return { label: door.label, origin: door.gate.origin.id, destination: door.gate.chamber?.id };
+        }""", [kind, returning])
+
+    def active_room():
+        return pg.evaluate('() => window.__engine.currentRoomId')
+
+    def cross_to(room_id):
+        pg.keyboard.press('KeyE')
+        pg.wait_for_function('id => window.__engine.currentRoomId === id', arg=room_id)
+
+    echo_entrance = approach('echo', False)
+    check('Anomalías: entrada de Ecos visible desde su origen', bool(echo_entrance), echo_entrance)
+    pg.keyboard.press('KeyE')
+    pg.wait_for_function('() => !!window.__engine.echoGate.chamber')
+    echo_room = active_room()
+
+    eligibility = pg.evaluate("""() => {
+        const e = window.__engine, room = e.echoGate.chamber;
+        e.chestsOpenedThisRun = 8;
+        e.placeArchiveGate(room);
+        return { status: room.status, exits: e.visibleSecretGates().length, archive: !!e.secretGate };
+    }""")
+    check('Anomalías: el combate de Ecos mantiene cerrados la salida y el acceso anidado',
+          eligibility == {'status': 'active', 'exits': 0, 'archive': False}, eligibility)
+
+    def clear_and_collect():
+        return pg.evaluate("""() => {
+            const e = window.__engine;
+            const room = e.rooms.find(room => room.id === e.currentRoomId);
+            e.enemies.length = 0;
+            e.enemiesToSpawn.length = 0;
+            const before = e.goldGross;
+            e.clearRoom(room);
+            e.clearRoom(room);
+            e.handleInteractables({ interact: false });
+            e.revealNearbySecretGates();
+            return {
+                gold: e.goldGross - before,
+                rewards: [...window.__nestedFixture.rewards],
+                gates: e.visibleSecretGates().map(({ kind, returning }) => [kind, returning]),
+                minimap: e.buildMinimap().rooms.map(({ id, revealedSecretEntrance }) => [id, revealedSecretEntrance]),
+            };
+        }""")
+
+    echo_clear = clear_and_collect()
+    archive_entrance = approach('archive', False)
+    check('Anomalías: Ecos despejada tiene dos accesos distintos y marca el Archivo en el mapa',
+          echo_clear['gates'] == [['archive', False], ['echo', True]]
+          and echo_clear['minimap'] == [[echo_room, True]]
+          and archive_entrance is not None and archive_entrance['label'] == 'Examinar la pared'
+          and archive_entrance['origin'] == echo_room and archive_entrance['destination'] is None, echo_clear)
+    pg.keyboard.press('KeyE')
+    pg.wait_for_function('() => !!window.__engine.secretGate.chamber')
+    archive_room = active_room()
+    check('Anomalías: el Archivo mantiene cerrada la salida durante el combate',
+          approach('archive', True) is None)
+    archive_clear = clear_and_collect()
+    check('Anomalías: cada reliquia y las 45 monedas del Archivo se conceden una vez',
+          echo_clear['rewards'] == ['relic_echo_sigil'] and archive_clear['rewards'] == ['relic_echo_sigil', 'relic_archive_key']
+          and archive_clear['gold'] == 45 and archive_clear['gates'] == [['archive', True]], archive_clear)
+
+    approach('archive', True)
+    cross_to(echo_room)
+    approach('archive', False)
+    cross_to(archive_room)
+    repeat = clear_and_collect()
+    check('Anomalías: volver al Archivo reutiliza su sala y sus recompensas',
+          repeat['gold'] == 0 and repeat['rewards'] == archive_clear['rewards'], repeat)
+    approach('archive', True)
+    cross_to(echo_room)
+    approach('echo', True)
+    cross_to(echo_entrance['origin'])
+    approach('echo', False)
+    cross_to(echo_room)
+    echo_repeat = clear_and_collect()
+    check('Anomalías: volver a Ecos tampoco concede una segunda reliquia',
+          echo_repeat['gold'] == 0 and echo_repeat['rewards'] == archive_clear['rewards'], echo_repeat)
+    approach('echo', True)
+    cross_to(echo_entrance['origin'])
+    result = pg.evaluate("""() => {
+        const e = window.__engine, fixture = window.__nestedFixture;
+        e.placeArchiveGate(fixture.origin);
+        e.placeEchoGate(fixture.origin);
+        return {
+            rooms: e.rooms.length - fixture.roomCount,
+            gates: e.secretGates().map(gate => gate.kind).sort(),
+            mapRooms: e.buildMinimap().rooms.length,
+            expectedMapRooms: fixture.roomCount,
+            corridors: JSON.stringify(e.corridors) === fixture.corridors,
+        };
+    }""")
+    check('Anomalías: los retornos restauran el recorrido principal y conservan solo dos salas secretas',
+          result['rooms'] == 2 and result['gates'] == ['archive', 'echo']
+          and result['mapRooms'] == result['expectedMapRooms'] and result['corridors'], result)
+    next_map = pg.evaluate("""() => {
+        const e = window.__engine;
+        e.advanceToNextMap();
+        const ordinary = e.rooms.find(room => room.kind === 'combat');
+        ordinary.status = 'cleared';
+        e.placeArchiveGate(ordinary);
+        e.placeEchoGate(e.rooms[0]);
+        return { map: e.mapNumber, repeats: e.secretGates().filter(gate => ['archive', 'echo'].includes(gate.kind)).length };
+    }""")
+    check('Anomalías: el avance al mapa siguiente conserva los límites de la partida',
+          next_map == {'map': 2, 'repeats': 0}, next_map)
+
+
 def main():
     proc = ensure_dev_server(ROOT)
     try:
@@ -166,6 +301,10 @@ def main():
                 e.continueEndless(); e.score += 50; e.endRun('victory', true); return { first, second: e.score }; }""")
             check('Endless: ×2 sobre lo ganado en cada final (100→200, +50→+100)', r['first'] == 200 and r['second'] == 300, r)
 
+            anomaly_page = b.new_page(viewport={'width': 1280, 'height': 720})
+            log_console_errors(anomaly_page, logs['console'])
+            anomaly_page.on('pageerror', lambda e: logs['page'].append(str(e)))
+            check_nested_anomalies(anomaly_page)
             check('Sin errores de consola ni de página', not logs['console'] and not logs['page'], logs)
             b.close()
     finally:
