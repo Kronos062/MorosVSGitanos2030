@@ -1,40 +1,27 @@
 """E2E de las correcciones de jugabilidad (Playwright). Ejecutar: python3 tests/e2e/gameplay_fixes_e2e.py
 Arranca Vite en desarrollo si no hay servidor en :4173."""
-import os, subprocess, sys, time, urllib.request
+import os, sys
 from playwright.sync_api import sync_playwright
+from browser_flow import board_bus, depart, ensure_dev_server, launch_browser, log_console_errors, open_roster, stop_server
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
-URL = 'http://localhost:4173/?spritedebug'
+URL = 'http://127.0.0.1:4173/?spritedebug'
 RES = []
 def check(name, ok, detail=''):
     RES.append(bool(ok)); print(('PASS' if ok else 'FAIL'), '-', name, ('· ' + str(detail)) if detail != '' else '')
 
-def ensure_server():
-    try: urllib.request.urlopen('http://localhost:4173/', timeout=1); return None
-    except Exception: pass
-    proc = subprocess.Popen(['npx', 'vite', '--port', '4173', '--strictPort'], cwd=ROOT,
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-    for _ in range(40):
-        time.sleep(0.5)
-        try: urllib.request.urlopen('http://localhost:4173/', timeout=1); return proc
-        except Exception: pass
-    raise RuntimeError('no arranca el servidor de desarrollo de Vite')
-
 def main():
-    proc = ensure_server()
+    proc = ensure_dev_server(ROOT)
     try:
         with sync_playwright() as p:
-            b = p.chromium.launch(); pg = b.new_page(viewport={'width': 1280, 'height': 720})
+            b = launch_browser(p); pg = b.new_page(viewport={'width': 1280, 'height': 720})
             logs = {'console': [], 'page': []}
-            pg.on('console', lambda m: logs['console'].append(m.text) if m.type == 'error' else None)
+            log_console_errors(pg, logs['console'])
             pg.on('pageerror', lambda e: logs['page'].append(str(e)))
-            pg.goto(URL); pg.wait_for_timeout(500)
-            pg.get_by_role('button').filter(has_text='MOROS').first.click(); pg.wait_for_timeout(250)
-            if pg.get_by_role('button', name='ENTENDIDO').count(): pg.get_by_role('button', name='ENTENDIDO').click(); pg.wait_for_timeout(150)
-            pg.get_by_role('button').filter(has_text='JUGAR').first.click(); pg.wait_for_timeout(300)
-            pg.locator('.char-card').first.click()
-            pg.get_by_role('button', name='Seleccionar', exact=True).click()
-            pg.get_by_role('button', name='Jugar', exact=True).click(); pg.wait_for_timeout(900)
+            pg.goto(URL)
+            open_roster(pg)
+            board_bus(pg)
+            depart(pg, debug=True)
             # Escena limpia (sin enemigos que molesten) y jugador inmortal
             pg.evaluate("""() => { const e = window.__engine;
                 const sweep = () => { e.enemies.length = 0; for (let i = e.projectiles.length - 1; i >= 0; i--) if (e.projectiles[i].owner === 'enemy') e.projectiles.splice(i, 1); e.player.hp = e.player.maxHp; };
@@ -141,7 +128,7 @@ def main():
             r = pg.evaluate("""() => { const e = window.__engine; const p = e.player; e.enemies.length = 0;
                 e.getEquippedPetDef = () => ({ id: 'test', color: '#fff', stats: { orbitRadius: 0, orbitSpeed: 0, size: 1 }, effects: [
                   { kind: 'apply_status', key: 'fire', value: 3, radius: 900, interval: 0.1 }, { kind: 'slow_aura', radius: 900, interval: 0.1 } ] });
-                e.pet = { x: p.x, y: p.y, angle: 0, timers: { apply_statusfire: 0, slow_aura: 0 } };
+                e.pet = { x: p.x, y: p.y, trail: [], timers: { apply_statusfire: 0, slow_aura: 0 } };
                 e.spawnEnemyInRoom({ id: 'x', name: 'x', hp: 99999, speed: 0, damage: 0, size: 10, color: '#fff', glow: '#fff', shape: 'circle_pulse', score: 1, xp: 1, aiProfile: 'chaser', attackRange: 10, attackCooldown: 9, tags: [], lore: '', threat: 1, cost: 1, role: 'swarm' }, false);
                 const en = e.enemies[0]; en.burnDps = 500; en.burnTimer = 10; en.slowTimer = 9;
                 e.updatePet(0.2); e.updatePet(0.2);
@@ -155,11 +142,23 @@ def main():
                 return { critFlag: crit.every(q => q._isCrit), critColor: crit[0].color, normalFlag: normal.some(q => q._isCrit), normalColor: normal[0].color }; }""")
             check('Crítico: color distinto al normal en armas amarillas', r['critFlag'] and not r['normalFlag'] and r['critColor'] != r['normalColor'], r)
 
-            # --- Mapa determinista: regenerar el mapa tras consumir el flujo aleatorio da el mismo resultado
-            r = pg.evaluate("""() => { const e = window.__engine; const sig = () => JSON.stringify(e.rooms.map(q => [q.kind, q.bounds.x, q.bounds.y, q.bounds.w, q.bounds.h, q.eventId ?? null]));
-                e.newMapLayout(); const a = sig(); const rng = e.seededRandom('map'); for (let i = 0; i < 25; i++) rng();
-                e.newMapLayout(); const b = sig(); return { same: a === b, rooms: e.rooms.length }; }""")
-            check('Mapa: misma semilla/mapa → mismo diseño aunque se haya consumido el RNG', r['same'], r)
+            # Los límites de repetición de eventos son parte del contexto del mapa.
+            r = pg.evaluate("""() => {
+                const e = window.__engine;
+                const layout = () => {
+                    e.eventDirector.resetRun();
+                    e.newMapLayout();
+                    return JSON.stringify({
+                        rooms: e.rooms.map(room => [room.id, room.kind, room.bounds, room.eventId, room.monumentId]),
+                        corridors: e.corridors.map(corridor => [corridor.from, corridor.to, corridor.bounds]),
+                    });
+                };
+                const baseline = layout();
+                const rng = e.seededRandom('map');
+                for (let i = 0; i < 25; i++) rng();
+                return { same: baseline === layout(), rooms: e.rooms.length };
+            }""")
+            check('Mapa: misma semilla y contexto reproducen salas y pasillos', r['same'], r)
 
             # --- Puntuación Endless: el multiplicador no se compone ni se pierde
             r = pg.evaluate("""() => { const e = window.__engine; const st = e.runDirector.getAscensionState(); st.scoreMult = 2;
@@ -170,7 +169,7 @@ def main():
             check('Sin errores de consola ni de página', not logs['console'] and not logs['page'], logs)
             b.close()
     finally:
-        if proc: proc.terminate()
+        stop_server(proc)
     ok = sum(RES); print(f'\n{ok}/{len(RES)} comprobaciones OK'); sys.exit(0 if ok == len(RES) else 1)
 
 if __name__ == '__main__': main()

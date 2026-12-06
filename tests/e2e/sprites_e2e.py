@@ -4,41 +4,27 @@ Ejecutar desde la raíz del proyecto:  python3 tests/e2e/sprites_e2e.py
 Arranca Vite en desarrollo si no hay servidor en :4173.
 
 Modos:
-  A  producción: manifiesto real (objetos del mundo) -> cofres/portal con sprite; el resto, primitivas originales
+  A  catálogo del juego: manifiesto real, sprites y equipo
   B  fixture:    tests/fixtures/sprites   -> verifica todo el pipeline por píxel
   C  roto:       manifiesto que apunta a archivos inexistentes / basura -> fallback sin errores
 
 Los sprites de tests/fixtures son SINTÉTICOS de diagnóstico, no arte del juego.
 """
-import io, json, os, subprocess, sys, time, urllib.request
+import io, json, os, sys
 import numpy as np
 from PIL import Image
 from playwright.sync_api import sync_playwright
+from browser_flow import board_bus, depart, ensure_dev_server, launch_browser, log_console_errors, open_roster, stop_server
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 FIX = os.path.join(ROOT, 'tests', 'fixtures', 'sprites')
-URL = 'http://localhost:4173/?spritedebug'
+URL = 'http://127.0.0.1:4173/?spritedebug'
 W, H = 1280, 720
 
 RES = []
 def check(name, ok, detail=''):
     RES.append((name, bool(ok), detail))
     print(('PASS' if ok else 'FAIL'), '-', name, ('· ' + str(detail)) if detail else '')
-
-def ensure_server():
-    try:
-        urllib.request.urlopen('http://localhost:4173/', timeout=1); return None
-    except Exception:
-        pass
-    proc = subprocess.Popen(['npx', 'vite', '--port', '4173', '--strictPort'], cwd=ROOT,
-                            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-    for _ in range(40):
-        time.sleep(0.5)
-        try:
-            urllib.request.urlopen('http://localhost:4173/', timeout=1); return proc
-        except Exception:
-            pass
-    raise RuntimeError('no arranca el servidor de desarrollo de Vite')
 
 # ───────────── utilidades de píxel ─────────────
 ANIM_COL = {'idle': (70, 130, 200), 'walk': (60, 170, 90), 'roll': (220, 160, 40), 'hurt': (220, 70, 70), 'death': (120, 120, 120)}
@@ -100,28 +86,23 @@ def serve(page, manifest_override=None, use_fixture=False, garbage=False):
     page.route('**/assets/sprites/**', handler)
 
 def open_game(pw, **serve_kw):
-    b = pw.chromium.launch()
+    b = launch_browser(pw)
     pg = b.new_page(viewport={'width': W, 'height': H})
     logs = {'console': [], 'page': [], 'bad_requests': []}
-    pg.on('console', lambda m: logs['console'].append(m.text) if m.type == 'error' else None)
+    log_console_errors(pg, logs['console'])
     pg.on('pageerror', lambda e: logs['page'].append(str(e)))
     pg.on('response', lambda r: logs['bad_requests'].append(f'{r.status} {r.url}') if r.status >= 400 and 'favicon' not in r.url else None)
     serve(pg, **serve_kw)
-    pg.goto(URL); pg.wait_for_timeout(300)
-    pg.evaluate('() => window.__sprites.load()')   # espera a que termine la carga completa de sprites
-    pg.wait_for_timeout(200)
+    pg.goto(URL)
+    pg.wait_for_function('() => !!window.__engine && !!window.__sprites')
+    pg.evaluate('() => window.__sprites.load()')
     return b, pg, logs
 
-def start_run(pg, faction='MOROS'):
-    pg.get_by_role('button').filter(has_text=faction).first.click(); pg.wait_for_timeout(250)
-    if pg.get_by_role('button', name='ENTENDIDO').count(): pg.get_by_role('button', name='ENTENDIDO').click(); pg.wait_for_timeout(150)
-    pg.get_by_role('button').filter(has_text='JUGAR').first.click(); pg.wait_for_timeout(300)
 
 def combat(pg):
-    if not pg.get_by_role('dialog').count():
-        pg.locator('.char-card').first.click()
-    pg.get_by_role('button', name='Seleccionar', exact=True).click()
-    pg.get_by_role('button', name='Jugar', exact=True).click(); pg.wait_for_timeout(900)
+    board_bus(pg)
+    depart(pg, debug=True)
+
 
 def clean_scene(pg):
     """Solo para pruebas: mantiene la escena sin enemigos ni proyectiles enemigos (no toca hp ni invuln del jugador)."""
@@ -163,27 +144,74 @@ def grab(pg, tries=6):
 def set_facing(pg, fx, fy):
     pg.evaluate(f"() => {{ const p = window.__engine.player; p.facingX = {fx}; p.facingY = {fy}; }}")
 
+def atlas_draws(pg, method):
+    """Registra las llamadas que dibujaron un recurso durante un frame real."""
+    return pg.evaluate("""method => {
+        const atlas = window.__sprites, original = atlas[method], drawn = [];
+        atlas[method] = function (...args) {
+            const result = original.apply(this, args);
+            if (result) drawn.push(args[1]);
+            return result;
+        };
+        try { window.__engine.render(); } finally { atlas[method] = original; }
+        return drawn;
+    }""", method)
+
+
+def drawn_weapon_images(pg):
+    """Observa la imagen efectiva y su orientación en el Canvas."""
+    return pg.evaluate("""() => {
+        const e = window.__engine, ctx = e.ctx, original = ctx.drawImage, drawn = [];
+        ctx.drawImage = function (image, ...args) {
+            const match = image.src?.match(/[/]weapons[/]([^/.]+)[.]png$/);
+            if (match) drawn.push({ id: match[1], facing: Math.sign(this.getTransform().a) });
+            return original.call(this, image, ...args);
+        };
+        try { e.render(); } finally { ctx.drawImage = original; }
+        return drawn;
+    }""")
+
+
 # ───────────── MODO A: producción ─────────────
 def mode_a(pw):
-    print('\n== MODO A · manifiesto de producción (solo objetos del mundo): fallback para personajes/enemigos ==')
+    print('\n== MODO A · catálogo actual del juego ==')
     b, pg, logs = open_game(pw)
-    st = pg.evaluate('() => window.__sprites.stats()')
-    exp_objs = {'chest_common_closed', 'chest_common_open', 'chest_rare_closed', 'chest_rare_open', 'chest_legendary_closed', 'chest_legendary_open', 'portal_descent', 'portal_final',
-                'pickup_heal', 'pickup_shield', 'pickup_score', 'pickup_relic', 'pickup_weapon',
-                'pickup_item_helm', 'pickup_item_chest', 'pickup_item_pants', 'pickup_item_boots'}
-    n_equip = len([k for k in st['objects'] if k.startswith('equip_')])
-    check('A: manifiesto real: 17 objetos del mundo + 84 de equipo (20 sets x 4 ranuras + 4 genéricos), sin personajes ni enemigos y sin problemas de carga',
-          exp_objs <= set(st['objects']) and n_equip == 84 and len(st['objects']) == 101 and not st['characters'] and not st['enemies'] and not st['problems'],
-          f"{len(st['objects'])} objetos, {n_equip} de equipo, problemas={st['problems'][:2]}")
-    check('A: manifiesto real: 59 armas y 59 proyectiles cargados', len(st['weapons']) == 59 and len(st['projectiles']) == 59 and 'iron_python' in st['weapons'],
-          f"{len(st['weapons'])} armas, {len(st['projectiles'])} proyectiles")
-    start_run(pg); combat(pg); clean_scene(pg)
-    col = pg.evaluate("() => window.__engine.player.color")
-    rgb = tuple(int(col[i:i + 2], 16) for i in (1, 3, 5))
-    shots = [shot(pg) for _ in range(8)]   # varias muestras: el parpadeo de invulnerabilidad alterna alfa
-    best = max(count(a, rgb) for a in shots)
-    check('A: jugador dibujado con la primitiva original (color propio presente; el arma en mano tapa parte)', best > 12, f'{col}: {best}px')
-    check('A: ningún píxel de fixture en producción', all(count(a, FEET) == 0 and count(a, PROJ_COL) == 0 for a in shots))
+    stats = pg.evaluate('() => window.__sprites.stats()')
+    manifest_path = os.path.join(ROOT, 'public', 'assets', 'sprites', 'manifest.json')
+    with open(manifest_path, encoding='utf-8') as file:
+        catalog = json.load(file)
+    for category in ('characters', 'portraits', 'enemies', 'objects', 'weapons', 'projectiles', 'worlds', 'effects'):
+        expected = set(catalog.get(category, {}))
+        loaded = set(stats[category])
+        check(f'A: catálogo de {category} cargado', loaded == expected,
+              f'{len(loaded)}/{len(expected)} · faltan {sorted(expected - loaded)} · sobran {sorted(loaded - expected)}')
+    check('A: manifiesto real sin problemas', not stats['problems'], stats['problems'])
+    playable_weapons = pg.evaluate("""async () => {
+        const { WEAPON_BASES } = await import('/src/content/weapons.ts');
+        const { ABYSS_WEAPON } = await import('/src/content/kronos.ts');
+        return [...WEAPON_BASES, ABYSS_WEAPON].map(weapon => weapon.id);
+    }""")
+    missing_weapon_art = set(playable_weapons) - set(stats['weapons'])
+    check('A: las armas jugables tienen sprite, incluida la Mano Divina',
+          not missing_weapon_art, f'{len(playable_weapons)} armas · faltan {sorted(missing_weapon_art)}')
+    open_roster(pg)
+    combat(pg)
+    clean_scene(pg)
+    drew_player = pg.evaluate("""() => {
+        const e = window.__engine;
+        const atlas = window.__sprites;
+        const draw = atlas.drawCharacter;
+        let drawn = false;
+        atlas.drawCharacter = function (...args) {
+            const result = draw.apply(this, args);
+            if (args[2] === e.player) drawn = result;
+            return result;
+        };
+        try { e.render(); } finally { atlas.drawCharacter = draw; }
+        return drawn;
+    }""")
+    check('A: el jugador se dibuja con su sprite real', drew_player)
+    check('A: no se mezclan píxeles de los fixtures con los recursos reales', count(shot(pg), FEET) == 0)
     # velocidad de movimiento de referencia (para compararla con el modo B)
     x0 = pg.evaluate('() => window.__engine.player.x'); pg.keyboard.down('KeyD'); pg.wait_for_timeout(1000); pg.keyboard.up('KeyD')
     x1 = pg.evaluate('() => window.__engine.player.x')
@@ -192,16 +220,13 @@ def mode_a(pw):
     info = pg.evaluate("() => { const e = window.__engine; const c = e.chests[0]; return c ? {n: e.chests.length, x: c.x, y: c.y, cam: [e.camera.x, e.camera.y]} : null; }")
     check('A: hay un cofre en la sala inicial para probar', info is not None, info)
     if info:
-        # IDs reales de partida (src/content/chests.ts); el motor los mapea a chest_common/rare/legendary del manifiesto.
-        BAND = {'chest_street': (195, 203, 232), 'chest_armory': (127, 216, 255), 'chest_boss': (255, 210, 74)}
-        for defid, col in BAND.items():
-            pg.evaluate(f"() => {{ const c = window.__engine.chests[0]; c.defId = '{defid}'; c.opened = false; }}"); pg.wait_for_timeout(250)
-            cx, cy = int(W / 2 + info['x'] - info['cam'][0]), int(H / 2 + info['y'] - info['cam'][1])
-            best = max(count(shot(pg)[max(0, cy - 40):cy + 20, max(0, cx - 40):cx + 40], col) for _ in range(6))
-            check(f'A: {defid} cerrado se dibuja con su sprite (banda metálica exacta)', best > 12, f'{best}px')
-            pg.evaluate("() => { window.__engine.chests[0].opened = true; }"); pg.wait_for_timeout(250)
-            reg = shot(pg)[max(0, cy - 40):cy + 20, max(0, cx - 40):cx + 40]
-            check(f'A: {defid} abierto se dibuja con su sprite (interior oscuro exacto)', count(reg, (42, 32, 64)) > 8, f'{count(reg, (42, 32, 64))}px')
+        variants = {'chest_street': 'common', 'chest_armory': 'rare', 'chest_boss': 'legendary'}
+        for chest, variant in variants.items():
+            for opened in (False, True):
+                pg.evaluate("""([id, opened]) => Object.assign(window.__engine.chests[0], { defId: id, opened })""", [chest, opened])
+                asset = f'chest_{variant}_{"open" if opened else "closed"}'
+                drawn = atlas_draws(pg, 'drawObject')
+                check(f'A: {chest} usa {asset}', asset in drawn, drawn)
         pos = pg.evaluate("() => { const c = window.__engine.chests[0]; return [c.x, c.y]; }")
         check('A: el sprite no mueve ni altera el cofre (posición intacta)', pos == [info['x'], info['y']], pos)
     # portal: ambos tipos, y animación
@@ -219,29 +244,23 @@ def mode_a(pw):
     pg.evaluate("() => { window.__engine.portal = null; }")
 
     # ── pickups: cada tipo con su sprite ──
-    CASES = [  # (nombre, kind, itemId, color exacto del sprite, mínimo de px, color que NO debe aparecer)
-        ('heal (botiquín)', 'heal', None, (94, 224, 160), 6, None),
-        ('shield (escudo)', 'shield', None, (58, 208, 238), 10, None),
-        ('score (moneda)', 'score', None, (255, 210, 74), 8, None),
-        ('relic (reliquia)', 'relic', 'x', (167, 123, 255), 10, None),
-        ('weapon (arma)', 'weapon', None, (116, 128, 176), 8, None),
-        ('item helm (casco, set Berserker)', 'item', 'set_berserker_helm', (255, 85, 0), 10, None),
-        ('item chest (pechera, set Berserker)', 'item', 'set_berserker_chest', (255, 85, 0), 14, None),
-        ('item pants (pantalón, set Berserker)', 'item', 'set_berserker_pants', (255, 85, 0), 14, None),
-        ('item boots (botas, set Berserker)', 'item', 'set_berserker_boots', (255, 85, 0), 14, None),
-        ('item helm (casco, set Francotirador)', 'item', 'set_sniper_helm', (0, 200, 255), 10, None),
+    pickups = [
+        ('heal', None, 'pickup_heal'),
+        ('shield', None, 'pickup_shield'),
+        ('score', None, 'pickup_score'),
+        ('relic', 'relic_low_tide_compass', 'relic_low_tide_compass'),
+        ('weapon', None, 'pickup_weapon'),
+        *(('item', f'set_berserker_{slot}', f'equip_set_berserker_{slot}') for slot in ('helm', 'chest', 'pants', 'boots')),
+        ('item', 'set_sniper_helm', 'equip_set_sniper_helm'),
     ]
-    for label, kind, item, col, need, absent in CASES:
-        arg = f", undefined, '{item}'" if (item and kind == 'item') else (", undefined, 'x'" if kind == 'relic' else "")
-        pg.evaluate(f"() => {{ const e = window.__engine; e.pickups.length = 0; e.spawnPickup(e.player.x + 90, e.player.y + 10, '{kind}', '#39ff88', 20{arg}); }}")
-        pg.wait_for_timeout(200)
-        off = pg.evaluate("() => { const e = window.__engine, k = e.pickups[0]; return [k.x - e.camera.x, k.y - e.camera.y]; }")
-        kx, ky = int(W / 2 + off[0]), int(H / 2 + off[1])
-        best, bad = 0, 0
-        for _ in range(8):
-            reg = shot(pg)[max(0, ky - 36):ky + 30, max(0, kx - 36):kx + 36]
-            best = max(best, count(reg, col)); bad = max(bad, count(reg, absent) if absent else 0)
-        check(f'A: pickup {label} dibujado con su sprite', best >= need and bad == 0, f'{best}px' + (f' | color ajeno {bad}px' if absent else ''))
+    for kind, item, asset in pickups:
+        pg.evaluate("""([kind, item]) => {
+            const e = window.__engine;
+            e.pickups.length = 0;
+            e.spawnPickup(e.player.x + 90, e.player.y + 10, kind, '#39ff88', 20, undefined, item);
+        }""", [kind, item])
+        drawn = atlas_draws(pg, 'drawObject')
+        check(f'A: botín en el suelo usa {asset}', asset in drawn, drawn)
     # la animación flotante es solo visual: la posición real del pickup no cambia
     y0, y1 = [pg.evaluate("() => window.__engine.pickups[0].y") for _ in range(1)] * 2
     pg.wait_for_timeout(400); y1 = pg.evaluate("() => window.__engine.pickups[0].y")
@@ -249,47 +268,49 @@ def mode_a(pw):
     pg.evaluate("() => { window.__engine.pickups.length = 0; }")
 
     # ── equipo: formas distintas por ranura, pantalla de objeto encontrado y build con el sprite de la pieza ──
-    hashes = {}
+    silhouettes = set()
     for slot in ('helm', 'chest', 'pants', 'boots'):
-        pg.evaluate(f"() => {{ const e = window.__engine; e.pickups.length = 0; e.spawnPickup(e.player.x + 90, e.player.y + 10, 'item', '#ff5500', 0, undefined, 'set_berserker_{slot}'); }}")
-        pg.wait_for_timeout(200)
-        off = pg.evaluate("() => { const e = window.__engine, k = e.pickups[0]; return [k.x - e.camera.x, k.y - e.camera.y]; }")
-        kx, ky = int(W / 2 + off[0]), int(H / 2 + off[1])
-        reg = shot(pg)[ky - 20:ky + 14, kx - 20:kx + 20]; hashes[slot] = (mask(reg, (255, 85, 0))).tobytes().__hash__()
-    check('A: las cuatro ranuras de un mismo set tienen silueta distinta', len(set(hashes.values())) == 4, len(set(hashes.values())))
+        meta = catalog['objects'][f'equip_set_berserker_{slot}']
+        with Image.open(os.path.join(ROOT, 'public', 'assets', 'sprites', meta['image'])) as img:
+            alpha = img.convert('RGBA').getchannel('A')
+            crop = alpha.crop(alpha.getbbox()).point(lambda value: 255 if value else 0)
+            silhouettes.add((crop.size, crop.tobytes()))
+    check('A: las cuatro ranuras de un mismo set tienen siluetas distintas', len(silhouettes) == 4, len(silhouettes))
     pg.evaluate("() => { const e = window.__engine; e.pickups.length = 0; e.spawnPickup(e.player.x + 12, e.player.y, 'item', '#ff5500', 0, undefined, 'set_berserker_helm'); }")
     pg.wait_for_timeout(300); pg.keyboard.press('KeyE'); pg.wait_for_timeout(700)
-    tiles = pg.evaluate("() => [...document.querySelectorAll('.screen .equip-tile .px-ico')].map(e => [getComputedStyle(e).backgroundImage, e.getBoundingClientRect().width])")
-    check('A: la pantalla de objeto encontrado muestra el sprite de la pieza (set Berserker, 32 px)',
-          len(tiles) >= 1 and all('equip_set_berserker_helm' in t[0] and t[1] == 32 for t in tiles), tiles)
+    tiles = pg.evaluate("() => [...document.querySelectorAll('.screen .equip-tile .equip-sprite')].map(e => [e.currentSrc, e.naturalWidth])")
+    check('A: la pantalla de objeto encontrado carga el casco Berserker',
+          len(tiles) >= 1 and all('equip_set_berserker_helm' in t[0] and t[1] > 0 for t in tiles), tiles)
     pg.locator('.screen .menu-btn.primary').first.click(); pg.wait_for_timeout(500)
     check('A: tras elegir, el juego se reanuda', pg.evaluate('() => window.__engine.running === true'))
     pg.keyboard.press('Escape'); pg.wait_for_timeout(400)
-    pg.get_by_role('button', name='Equipo', exact=True).first.click(); pg.wait_for_timeout(500)
-    bt = pg.evaluate("() => [...document.querySelectorAll('.build-equipment-section .equip-tile .px-ico')].map(e => getComputedStyle(e).backgroundImage)")
+    pg.get_by_role('button', name='Armadura', exact=True).click(); pg.wait_for_timeout(500)
+    bt = pg.evaluate("() => [...document.querySelectorAll('.build-equipment-section .equip-tile .equip-sprite')].map(e => e.currentSrc)")
     check('A: la pantalla de build muestra el sprite de la pieza equipada', len(bt) == 1 and 'equip_set_berserker_helm' in bt[0], bt)
-    pg.get_by_role('button', name='VOLVER').first.click(); pg.wait_for_timeout(300)
-    pg.get_by_role('button', name='CONTINUAR').first.click(); pg.wait_for_timeout(500)
+    pg.get_by_role('button', name='Continuar', exact=True).click()
     pg.evaluate("() => { window.__engine.pickups.length = 0; }")
 
-    # ── armas: en mano sobre la forma original, como pickup concreto y como proyectil ──
-    pg.mouse.move(W / 2 + 200, H / 2); pg.evaluate("() => { const p = window.__engine.player; p.facingX = 1; p.facingY = 0; }")
-    WEAPON_COLOR = {'minigun': (255, 136, 0), 'rail_driver': (255, 43, 214), 'bat': (148, 163, 184), 'nova_cannon': (255, 225, 74)}
-    pcx, pcy = W // 2, H // 2
-    for wid, col in WEAPON_COLOR.items():
-        pg.evaluate(f"() => {{ const p = window.__engine.player; p.weaponId = '{wid}'; p.facingX = 1; p.facingY = 0; p.invuln = 0; }}"); pg.wait_for_timeout(250)
-        best = max(count(shot(pg)[pcy - 50:pcy + 40, pcx - 30:pcx + 90], col) for _ in range(5))
-        check(f'A: {wid} se dibuja en mano sobre la forma del jugador (acento exacto)', best >= 6, f'{best}px')
-    pg.evaluate("() => { const p = window.__engine.player; p.facingX = -1; p.facingY = 0; p.weaponId = 'minigun'; }"); pg.wait_for_timeout(250)
-    left = max(count(shot(pg)[pcy - 50:pcy + 40, pcx - 90:pcx + 30], (255, 136, 0)) for _ in range(5))
-    check('A: al apuntar a la izquierda el arma se dibuja a ese lado', left >= 6, f'{left}px')
-    # pickup de arma concreta (no el genérico)
-    for wid, col in (('minigun', (255, 136, 0)), ('rail_driver', (255, 43, 214))):
-        pg.evaluate(f"() => {{ const e = window.__engine; e.pickups.length = 0; e.spawnPickup(e.player.x + 90, e.player.y + 10, 'weapon', '#ffe14a', 0, '{wid}'); }}"); pg.wait_for_timeout(200)
-        off = pg.evaluate("() => { const e = window.__engine, k = e.pickups[0]; return [k.x - e.camera.x, k.y - e.camera.y, k.weaponId]; }")
-        kx, ky = int(W / 2 + off[0]), int(H / 2 + off[1])
-        best = max(count(shot(pg)[max(0, ky - 40):ky + 30, max(0, kx - 50):kx + 50], col) for _ in range(6))
-        check(f'A: pickup de arma {wid} muestra el arma concreta', best >= 6, f'{best}px (weaponId={off[2]})')
+    # Armas en mano y en el suelo. Las animaciones y el espejo se comprueban por píxel con el fixture B.
+    for weapon in ('minigun', 'rail_driver', 'bat', 'nova_cannon'):
+        pg.evaluate("""id => {
+            const p = window.__engine.player;
+            Object.assign(p, { weaponId: id, facingX: 1, facingY: 0, invuln: 0 });
+        }""", weapon)
+        drawn = drawn_weapon_images(pg)
+        check(f'A: {weapon} usa su sprite en mano', any(draw['id'] == weapon for draw in drawn), drawn)
+    set_facing(pg, -1, 0)
+    drawn = drawn_weapon_images(pg)
+    check('A: al apuntar a la izquierda el ángulo del arma gira con el jugador',
+          any(draw['id'] == 'nova_cannon' and draw['facing'] == -1 for draw in drawn), drawn)
+
+    for weapon in ('minigun', 'rail_driver'):
+        pg.evaluate("""id => {
+            const e = window.__engine;
+            e.pickups.length = 0;
+            e.spawnPickup(e.player.x + 90, e.player.y + 10, 'weapon', '#ffe14a', 0, id);
+        }""", weapon)
+        drawn = atlas_draws(pg, 'drawWeaponIcon')
+        check(f'A: el arma {weapon} en el suelo conserva su sprite', weapon in drawn, drawn)
     pg.evaluate("() => { window.__engine.pickups.length = 0; }")
     # proyectiles: el sprite de proyectil de cada arma (clave = baseId) se dibuja con su núcleo crema exacto
     CORE = (255, 244, 214)
@@ -324,15 +345,24 @@ def mode_b(pw, ref):
     st = pg.evaluate('() => window.__sprites.stats()')
     check('B: manifiesto cargado sin problemas', st['characters'] == ['tariq'] and not st['problems'] and 'iron_python' in st['weapons'] and 'explosion' in st['effects'], st)
 
-    # retratos en selección de personaje
-    pg.get_by_role('button').filter(has_text='MOROS').first.click(); pg.wait_for_timeout(250)
-    if pg.get_by_role('button', name='ENTENDIDO').count(): pg.get_by_role('button', name='ENTENDIDO').click(); pg.wait_for_timeout(150)
-    pg.get_by_role('button').filter(has_text='JUGAR').first.click(); pg.wait_for_timeout(300)
-    icons = pg.evaluate("() => [...document.querySelectorAll('img.pixel-icon')].map(i => [i.naturalWidth, i.complete])")
-    port = pg.evaluate("() => [...document.querySelectorAll('img.pixel-portrait')].map(i => [i.naturalWidth, i.complete])")
-    check('B: icono de Tariq en su tarjeta y solo en ella', icons == [[16, True]], icons)
-    check('B: retrato de Tariq en el panel de detalle', port == [[64, True]], port)
-    pg.screenshot(path='/tmp/b_chars.png')
+    open_roster(pg)
+    pg.locator('.char-card').first.click()
+    assets = pg.evaluate("""async () => {
+        const selectors = ['.char-card .pixel-idle', '.character-sheet[open] .pixel-idle'];
+        const sprites = await Promise.all(selectors.map(async (selector) => {
+            const sprite = document.querySelector(selector);
+            const image = sprite instanceof HTMLImageElement ? sprite : new Image();
+            if (!(sprite instanceof HTMLImageElement)) image.src = getComputedStyle(sprite).backgroundImage.match(/url[(]"?([^")]+)"?[)]/)[1];
+            await image.decode();
+            return [image.naturalWidth, image.naturalHeight];
+        }));
+        const portrait = new Image();
+        portrait.src = window.__sprites.getPortraitUrl('tariq');
+        await portrait.decode();
+        return { sprites, portraitWidth: portrait.naturalWidth };
+    }""")
+    check('B: tarjeta y ficha usan el sprite de Tariq', assets['sprites'][0] == assets['sprites'][1] and assets['sprites'][0][0] > 0, assets)
+    check('B: el atlas conserva el retrato de Tariq de 64 píxeles', assets['portraitWidth'] == 64, assets)
     combat(pg); clean_scene(pg); pg.wait_for_timeout(200)
 
     # idle y anclaje de pies
@@ -438,7 +468,7 @@ def mode_b(pw, ref):
     check('B: animación death con hp ≤ 0', r.get('anim') == 'death', r.get('anim_px'))
 
     fps = pg.evaluate("() => new Promise(r => { let n=0; const t0=performance.now(); const f=()=>{ n++; performance.now()-t0<2000 ? requestAnimationFrame(f) : r(n/2) }; f(); })")
-    check('B: rendimiento comparable al fallback (≥70% de FPS)', fps >= 0.7 * ref['fps'], f"{fps:.1f} fps vs {ref['fps']:.1f} fps (fallback)")
+    check('B: rendimiento comparable al catálogo real (≥70% de FPS)', fps >= 0.7 * ref['fps'], f"{fps:.1f} fps vs {ref['fps']:.1f} fps (catálogo real)")
     check('B: sin errores de consola/página/red', not logs['console'] and not logs['page'] and not logs['bad_requests'], logs)
     b.close()
 
@@ -452,7 +482,7 @@ def mode_c(pw):
         b, pg, logs = open_game(pw, **kw)
         st = pg.evaluate('() => window.__sprites.stats()')
         check(f'C: {name}: atlas sin personajes', st['characters'] == [], st['problems'][:2])
-        start_run(pg); combat(pg); clean_scene(pg)
+        open_roster(pg); combat(pg); clean_scene(pg)
         a = shot(pg)
         check(f'C: {name}: partida arranca y se dibuja el fallback', count(a, FEET) == 0 and pg.evaluate('() => window.__engine.running !== false'))
         check(f'C: {name}: sin excepciones de página', not logs['page'], logs['page'])
@@ -467,14 +497,14 @@ def mode_c(pw):
     b.close()
 
 if __name__ == '__main__':
-    srv = ensure_server()
+    srv = ensure_dev_server(ROOT)
     try:
         with sync_playwright() as pw:
             ref = mode_a(pw)
             mode_b(pw, ref)
             mode_c(pw)
     finally:
-        if srv: srv.terminate()
+        stop_server(srv)
     fails = [r for r in RES if not r[1]]
     print(f'\n{len(RES) - len(fails)}/{len(RES)} comprobaciones OK')
     sys.exit(1 if fails else 0)
