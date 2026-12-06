@@ -3882,7 +3882,9 @@ export class GameEngine {
       const w = this.directedWeapon('enemy_boss');
       this.spawnPickup(e.x, e.y - 12, 'weapon', w.color, 0, w.genId);
       for (const cb of this.onWeaponDiscoverCbs) cb(w.baseId);
-      this.spawnPickup(e.x, e.y, 'heal', '#39ff88', 20);
+      if (def?.role !== 'miniboss' || runRandom.next('healing') < .35) {
+        this.spawnPickup(e.x, e.y, 'heal', '#39ff88', 20);
+      }
       this.spawnPickup(e.x - 10, e.y + 8, 'shield', '#00f0ff', 1);
       const relic = this.directedItem('enemy_boss');
       this.spawnPickup(e.x - 20, e.y - 20, 'relic', relic.color, 0, undefined, relic.id);
@@ -3896,7 +3898,7 @@ export class GameEngine {
           // El oro de la baja ya se abonó al jugador.
           break;
         case 'heal':
-          if (runRandom.next('loot') < Math.min(.75, .6 * luck)) {
+          if (runRandom.next('loot') < Math.min(.52, .38 * luck)) {
             this.spawnPickup(e.x, e.y, 'heal', '#39ff88', 18);
           }
           break;
@@ -4012,7 +4014,7 @@ export class GameEngine {
 
     def.basicLoot.forEach((kind, i) => {
       const ox = (i - 1) * 18;
-      if (kind === 'heal' && runRandom.next('loot') < (chest.defId === 'chest_boss' ? .45 : .22)) {
+      if (kind === 'heal' && runRandom.next('loot') < (def.id === 'chest_boss' ? .30 : .14)) {
         this.spawnPickup(chest.x + ox, chest.y + 20, 'heal', '#39ff88', 20);
       }
       if (kind === 'score') this.spawnPickup(chest.x + ox, chest.y + 24, 'score', '#ffe14a', 75);
