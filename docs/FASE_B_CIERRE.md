@@ -49,9 +49,23 @@ La regresión con eventos táctiles de confianza de Edge cubre 568 × 320, 740 �
 La confirmación de la incidencia P1 requiere volver a probar la versión pública en el Android de Kronos. [Protocolo de Android físico](FASE_B_PRUEBA_ANDROID.md).
 
 
+## Tercera prueba en Android físico · resultado parcial de la PR #116
+
+Kronos comunicó seis comprobaciones correctas. Funcionaron movimiento con disparo, movimiento con dash, movimiento con disparo y dash con tres dedos, vida y escudo arriba a la izquierda, Build en Pausa y el autobús simplificado. Fallaron cuatro combinaciones. No respondieron la definitiva, la interacción ni el cambio de arma con el joystick mantenido, ni la definitiva con movimiento y disparo simultáneos. El dash queda validado para esas combinaciones en el teléfono del jugador. La incidencia P1 sigue abierta.
+
+El dash de la PR #116 ya compartía componente y cola con las otras tres acciones. El disparo tiene su propio contacto sostenido por `pointerId`. Las diferencias de motor son específicas de cada acción. La definitiva comprueba energía, enfriamiento, pasillo y si hay un dash en curso. La interacción comprueba distancia y prioridad de los objetivos en el paso de simulación. El cambio comprueba que existe un arma de reserva e intercambia ambas posiciones. La corrección conserva esas reglas.
+
+La regresión emulada reproduce un caso de pérdida de la definitiva cuando se suprime únicamente la entrega de `touchstart` al botón y se mantiene el `pointerdown` real. Eso demuestra una dependencia de una sola vía en la PR #116. Todavía no identifica qué sucedió con cada toque en el Android del jugador. La corrección permite a definitiva, interacción y cambio de arma entrar por cualquiera de las dos vías y los dos eventos del mismo contacto cuentan como una sola acción. El dash y el disparo conservan sus rutas táctiles validadas.
+
+En Edge pasaron las combinaciones a 568 × 320, 740 × 360 y 844 × 390. Las pruebas verifican la carga de definitiva, la distancia al cofre, la recogida de un arma y el arma de reserva antes de cambiar. Simulan la entrega parcial de eventos para las tres acciones y comprueban en el diagnóstico que se encolan una sola vez por gesto y que el motor las ejecuta. También se conserva la regresión del dash, el disparo y la reasignación de teclas en PC. [Pruebas E2E](../tests/e2e/mobile_controls_e2e.py).
+
+
+El diagnóstico optativo registra el destinatario del contacto, la entrada a la cola y la decisión o el efecto observado en el motor. Se consulta en **Pausa → Resumen → Diagnóstico táctil**. Los datos se mantienen en la pestaña y solo salen si el jugador copia y comparte el informe. [Abrir la versión pública con diagnóstico](https://kronos062.github.io/MorosVSGitanos2030/?touchdiag=1).
+
+
 ## Pendiente
 
-- Repetir la [prueba en Android físico](FASE_B_PRUEBA_ANDROID.md) con la corrección publicada y recibir los resultados. Quedan por validar el disparo simultáneo con movimiento, el dash, la definitiva, el cambio de arma, la interacción y la visibilidad de los controles bajo carga real. La guía incluye una muestra en reposo y dos de combate, con FPS estimados y tiempos entre frames cuando esté disponible la medición.
+- Repetir la [prueba en Android físico](FASE_B_PRUEBA_ANDROID.md) con la corrección publicada y recibir los resultados. Quedan por confirmar la definitiva con dos y tres dedos, la interacción, el cambio de arma y el rendimiento bajo carga real. La nueva prueba mantiene el dash y el disparo como controles de referencia. La guía incluye una muestra en reposo y dos de combate, con FPS estimados y tiempos entre frames cuando esté disponible la medición.
 - Completar una partida automatizada de los mapas 1 a 10 con controles normales. Sigue en el backlog y por ahora permite avanzar el resto de la consolidación. La cobertura dirigida de la IA prueba dos perfiles y una geometría de puerta, y la validación del recorrido completo procede de la partida manual.
 
 ## Riesgos para la 1.0 y decisión
