@@ -24,7 +24,7 @@ export const MONUMENTS: readonly Monument[] = [
   { id: 'mon-001', map: 2, category: 'crown', art: 'throne', title: 'El rey de Hispania',
     inscription: 'Oski, soberano de Hispania y padre de “???”. Entregó su preciado mosquete a su heredero antes de que este se adentrara en las profundidades. Desde entonces, ningún registro ha vuelto a mencionar su paradero.' },
   { id: 'mon-002', map: 2, category: 'crown', art: 'staff', title: 'La reina de Hispania',
-    inscription: 'Valerosa soberana, esposa del rey Oski y madre de Tripablosker. Su poder era suficiente para doblegar a cualquiera que amenazara aquello que amaba.' },
+    inscription: 'Valerosa soberana, esposa del rey Oski y madre de Tripabloski. Su poder era suficiente para doblegar a cualquiera que amenazara aquello que amaba.' },
   { id: 'mon-003', map: 4, category: 'history', art: 'statue', title: 'La mujer olvidada',
     inscription: 'Hubo una mujer cuyo nombre desapareció de la historia. Algunos aseguran que abandonó Hispania. Otros sostienen que jamás perteneció al mundo de los mortales.' },
   { id: 'mon-004', map: 7, category: 'crown', art: 'crown', title: 'El heredero perdido',
