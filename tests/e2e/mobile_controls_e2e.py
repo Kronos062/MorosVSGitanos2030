@@ -84,6 +84,96 @@ def check_dash(page, fingers):
     assert page.evaluate(f'() => !{start}.isDashing && {start}.dashCooldown <= 0')
 
 
+def check_action_chords(page, fingers):
+    joystick = center(page, '.joystick')
+    fire = center(page, '.touch-fire')
+    dash = center(page, '.touch-btn.dash')
+    ultimate = center(page, '.touch-ultimate')
+    interact = center(page, '.touch-interact')
+    fingers.down(1, joystick)
+    fingers.move(1, 0, 30)
+    page.wait_for_function('() => window.__engine.touchMove.active')
+
+    fingers.down(2, dash)
+    page.wait_for_function('() => window.__engine.player.isDashing && window.__engine.touchMove.active',
+                           timeout=1500)
+    fingers.up(2)
+    page.wait_for_function('() => !window.__engine.player.isDashing')
+
+    def fire_ultimate(finger, shooting):
+        # Prepara la carga entre casos. La definitiva se dispara mediante un contacto real de CDP.
+        page.evaluate("""() => {
+            const e = window.__engine;
+            e.ultimateCooldown = 0;
+            e.energy = e.ultimateEnergyCost();
+        }""")
+        fingers.down(finger, ultimate)
+        fingers.up(finger)
+        page.wait_for_function("""shooting => {
+            const e = window.__engine;
+            return e.ultimateCooldown > 0 && e.touchMove.active && e.touchShoot === shooting;
+        }""", arg=shooting, timeout=1600)
+
+    fire_ultimate(2, False)
+    fingers.down(2, fire)
+    page.wait_for_function('() => window.__engine.touchShoot')
+    fire_ultimate(3, True)
+    fingers.up(2)
+
+    # Acerca un cofre real al jugador. La interacción efectiva la resuelve el motor.
+    chest = page.evaluate("""() => {
+        const e = window.__engine;
+        const { x, y } = e.player;
+        e.chests.length = 0;
+        e.spawnChest('chest_street', x, y + 10, e.currentRoomId);
+        return e.chests[0].id;
+    }""")
+    page.locator('.touch-interact').wait_for()
+    fingers.down(2, interact)
+    fingers.up(2)
+    page.wait_for_function("""id => {
+        const e = window.__engine;
+        return e.chests.find(chest => chest.id === id)?.opened && e.touchMove.active;
+    }""", arg=chest, timeout=1600)
+
+    previous_weapon = page.evaluate("""() => {
+        const e = window.__engine;
+        e.player.reserveWeaponId = 'bat';
+        e.pushStats();
+        return e.player.weaponId;
+    }""")
+    assert previous_weapon != 'bat'
+    fingers.down(2, center(page, '.touch-swap'))
+    fingers.up(2)
+    page.wait_for_function("""() => window.__engine.player.weaponId === 'bat' &&
+        window.__engine.touchMove.active""", timeout=1600)
+
+    # Suprime solo la entrega de pointerdown al dash. El navegador sigue enviando
+    # touchstart de confianza con tres contactos y el joystick conserva su captura.
+    fingers.down(2, fire)
+    page.wait_for_function('() => window.__engine.touchShoot')
+    page.wait_for_function('() => window.__engine.player.dashCooldown <= 0')
+    page.evaluate("""() => {
+        window.addEventListener('pointerdown', event => event.stopImmediatePropagation(),
+            { capture: true, once: true });
+        document.querySelector('.touch-btn.dash').addEventListener('touchstart', event => {
+            window.__dashTouch = [event.isTrusted, event.touches.length];
+        }, { once: true });
+    }""")
+    fingers.down(3, dash)
+    page.wait_for_function("""() => {
+        const e = window.__engine;
+        return e.player.isDashing && e.touchMove.active && e.touchShoot;
+    }""", timeout=1500)
+    assert page.evaluate('() => window.__dashTouch') == [True, 3]
+    fingers.up(3)
+    assert page.evaluate('() => window.__engine.touchMove.active && window.__engine.touchShoot')
+
+    fingers.cdp.send('Input.dispatchTouchEvent', {'type': 'touchCancel', 'touchPoints': []})
+    fingers.active.clear()
+    page.wait_for_function('() => !window.__engine.touchMove.active && !window.__engine.touchShoot')
+
+
 def check_bus(page, *, mobile):
     layout = page.locator('.bus-interior').evaluate("""interior => {
         const style = getComputedStyle(interior);
@@ -189,6 +279,8 @@ def main():
                 depart(page, debug=True)
                 check_dash(page, Fingers(context, page))
                 print(f'PASS - {width}×{height}: movimiento + disparo + dash y reutilización')
+                check_action_chords(page, Fingers(context, page))
+                print(f'PASS - {width}×{height}: definitiva, interacción, cambio y cancelación multitáctil')
                 check_mobile_hud(page)
                 print(f'PASS - {width}×{height}: HUD, Build en pausa y autobús')
                 context.close()

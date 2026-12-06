@@ -574,6 +574,7 @@ export class GameEngine {
     this.clearTouchInput();
   };
   private onPointerDown = (e: PointerEvent) => {
+    if (e.pointerType === 'touch') return;
     this.pointer.down = true;
     this.pointer.x = e.clientX;
     this.pointer.y = e.clientY;
@@ -584,10 +585,12 @@ export class GameEngine {
     }
   };
   private onPointerUp = (e?: PointerEvent) => {
+    if (e?.pointerType === 'touch') return;
     if (!e || (e.buttons ?? 0) === 0) this.pointer.down = false;
     if (!e || e.button === 0) this.keys.delete('Mouse0');
   };
   private onPointerMove = (e: PointerEvent) => {
+    if (e.pointerType === 'touch') return;
     this.pointer.x = e.clientX;
     this.pointer.y = e.clientY;
   };

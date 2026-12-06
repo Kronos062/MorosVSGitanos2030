@@ -6,8 +6,8 @@ Haz la prueba en horizontal, en Normal, con tu personaje habitual y los controle
 
 1. **Entrada.** Baja del autobús y quédate 20 segundos en la primera zona tranquila. Toma la muestra de referencia si tienes una forma de medir FPS. Mueve el personaje en cuatro direcciones y en diagonal. Haz cambios rápidos de sentido con el pulgar izquierdo y comprueba que al soltarlo deja de moverse.
 2. **Primera sala de combate.** Durante al menos tres oleadas, alterna mover y mantener pulsado el disparo con dos dedos. Suelta primero disparo y después movimiento. Repite al revés. Comprueba que cada acción se detiene por separado, que ninguna se queda pulsada y que los cambios de sentido siguen respondiendo bajo fuego.
-3. **Dash y definitiva.** En la versión actualizada, repite tres veces el dash con el joystick activo y otros tres intentos con movimiento y disparo mantenidos mientras tocas dash con un tercer dedo. Espera a que termine el enfriamiento antes de cada intento. Al soltar el dash, comprueba que los otros dedos siguen controlando el movimiento y el disparo. Anota por separado cuántas activaciones obtienes en cada combinación. Al cargar la definitiva, úsala en una oleada mientras te desplazas y observa si el efecto se activa y el botón refleja su nuevo estado.
-4. **Cambiar de arma e interactuar.** Abre un cofre con el botón táctil cuando quede despejada la sala. Cuando tengas dos opciones de arma al recoger equipo con normalidad, fíjate en el sprite de la reserva. Cambia en combate dos veces, verifica qué arma dispara después de cada cambio y si puedes seguir moviéndote. Si no consigues otra arma o no llegas a cargar la definitiva, marca ese control como pendiente.
+3. **Dash y definitiva.** En la versión actualizada, repite tres veces el dash con el joystick activo y otros tres intentos con movimiento y disparo mantenidos mientras tocas dash con un tercer dedo. Espera a que termine el enfriamiento antes de cada intento. Al soltar el dash, comprueba que los otros dedos siguen controlando el movimiento y el disparo. Anota por separado cuántas activaciones obtienes en cada combinación. Cuando cargues la definitiva, úsala mientras te desplazas. En otra ocasión con la definitiva disponible, mantén también el disparo y tócala con un tercer dedo. Prueba fuera de un pasillo y cuando el dash haya terminado. Anota si se activa en cada combinación.
+4. **Cambiar de arma e interactuar.** Con la sala despejada, acércate a un cofre o a un arma o una pieza de equipo en el suelo. Mantén el joystick activo y pulsa Interactuar mientras sigues dentro de su alcance. Cuando tengas dos opciones de arma al recoger equipo con normalidad, fíjate en el sprite de la reserva. Cambia en combate dos veces, verifica qué arma dispara después de cada cambio y si puedes seguir moviéndote. Si no consigues otra arma o no llegas a cargar la definitiva, marca ese control como pendiente.
 5. **Momento de más carga.** En una oleada con muchos enemigos, proyectiles y efectos a la vez, mide otros 20 segundos mientras sigues jugando. Si la oleada termina antes, indica qué parte de la muestra incluyó combate. Repite en otra oleada concurrida tras varios minutos de juego. Intenta reproducir cualquier congelación o toque perdido anotando qué estabas pulsando. Comprueba que el arco de botones, el arma en reserva y los indicadores se leen y quedan accesibles, también cerca de los bordes redondeados o del recorte de cámara si tu teléfono los tiene.
 
 ## Cómo medir
@@ -69,6 +69,8 @@ Combate más cargado (mismos datos):
 Segunda muestra en combate:
 Movimiento / disparo simultáneo / dash / definitiva / cambio de arma / interactuar:
 Dash de dos dedos y de tres dedos (aciertos/intentos con el dash cargado):
+Definitiva con movimiento / definitiva con movimiento y disparo:
+Interactuar con el joystick activo:
 Controles tapados, toques perdidos, tirones o congelaciones:
 Cómo repetirlo (arma, acción, sala y momento):
 ```
