@@ -9,6 +9,7 @@ let quotaFull = false;
   removeItem: (k: string) => { store.delete(k); },
 };
 import { runRandom } from '../../src/game/random';
+import { getMaxAscensionLevel } from '../../src/content/ascension';
 import { MONUMENTS } from '../../src/content/monuments';
 import { SECRET_DISCOVERIES } from '../../src/content/secretDiscoveries';
 import { hasCompleteChronicle, HISPANIA_CHAPTERS } from '../../src/content/hispaniaHistory';
@@ -45,7 +46,7 @@ import { dimensionBiome, DIMENSION_ENEMIES, DIMENSION_WARDEN } from '../../src/c
 import { changedWorldBiome, HOLLOW_SUN } from '../../src/content/changedWorld';
 import { getLootTable, LootMemory, pickDirectedEquipment, pickDirectedItem, pickDirectedWeapon, rollDirectedQuality, rollLootCategory } from '../../src/game/lootDirector';
 import { pickSkillChoices, skillWeight, SKILLS } from '../../src/content/skills';
-import { buyUpgrade, changeWallet, discoverRelic, discoverWeapon, drawPet, drawPets, equipPet, exportSaveToJson, importSaveFromJson, loadSave, recordAbyssPassage, recordAbyssAudience, recordAbyssHomecoming, recordMonument, recordRunResult, recordWorldEvent, rescuePet, setBinding, switchFaction, writeSave, recordKills } from '../../src/game/persistence';
+import { buyUpgrade, changeWallet, discoverRelic, discoverWeapon, drawPet, drawPets, equipPet, exportSaveToJson, importSaveFromJson, loadSave, recordAbyssPassage, recordAbyssAudience, recordAbyssHomecoming, recordMonument, recordRunResult, recordWorldEvent, rescuePet, setActiveAscension, setBinding, switchFaction, writeSave, recordKills } from '../../src/game/persistence';
 import { LEGACY_KINDS, LEGACY_LEVEL_MS, newRunProgress, type RunSnapshot } from '../../src/game/runProgress';
 import { advanceRangedAim, beginRangedAim, bossVolleyAngles, isRangedAimLocked, neonBeatAngles, plasmaFanAngles, rangedStep } from '../../src/game/rangedCombat';
 import { SECRET_PET_ART } from '../../src/game/sprites/secretPets';
@@ -727,6 +728,43 @@ import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, 
   const opposite = rangedStep({ ...enemy, y: 384 }, { x: 1, y: 0 }, 110, 10, room);
   assert.equal(opposite.x, enemy.x);
   assert.ok(opposite.y < 384);
+}
+
+{
+  const max = getMaxAscensionLevel();
+  const old = importSaveFromJson('{"faction":"bando_moros","gold":31,"highestAscension":4,"activeAscension":5,"abyss":"revealed","pets":{"pet_lantern_moth":true}}')!;
+  assert.equal(old.highestAscension, 4);
+  assert.equal(old.activeAscension, 4);
+  assert.equal(old.gold, 31);
+  assert.equal(old.abyss, 'revealed');
+  assert.equal(old.pets.pet_lantern_moth, true);
+  assert.deepEqual(importSaveFromJson(exportSaveToJson(old)), old);
+  assert.equal(importSaveFromJson('{"gold":1,"highestAscension":4,"activeAscension":99}')!.activeAscension, 4);
+  const invalid = importSaveFromJson('{"gold":1,"highestAscension":99,"activeAscension":99}')!;
+  assert.equal(invalid.highestAscension, 0);
+  assert.equal(invalid.activeAscension, 0);
+
+  const fresh = importSaveFromJson('{"gold":0}')!;
+  assert.equal(setActiveAscension(fresh, 1), fresh);
+  const result: RunSnapshot = { playedMs: 1, kills: 0, bosses: 0, gold: 0, cycle: 1, won: true, legacyMs: {} };
+  const entry = { date: '2026-12-03T15:00:00.000Z', characterId: CHARACTERS[0].id, score: 0, wave: 0, kills: 0 };
+  let unlocked = fresh;
+  for (let level = 0; level <= max; level++) {
+    assert.equal(unlocked.highestAscension, level);
+    assert.equal(setActiveAscension(unlocked, level + 1), unlocked);
+    assert.equal(setActiveAscension(unlocked, -1), unlocked);
+    assert.equal(setActiveAscension(unlocked, .5), unlocked);
+    const selected = setActiveAscension(unlocked, level);
+    assert.equal(selected.activeAscension, level);
+    const run = { ...entry, date: new Date(Date.parse(entry.date) + level * 1000).toISOString() };
+    assert.equal(recordRunResult(selected, run, { ...result, won: false }).highestAscension, level);
+    unlocked = recordRunResult(selected, run, result);
+    assert.equal(unlocked.highestAscension, Math.min(max, level + 1));
+  }
+  const lower = setActiveAscension(unlocked, 0);
+  assert.equal(recordRunResult(lower, entry, result).highestAscension, max);
+  assert.equal(loadSave().activeAscension, 0);
+  store.clear();
 }
 
 {

@@ -5,6 +5,7 @@ import { getRelic } from '../content/items';
 import { getPet } from '../content/pets';
 import { getMonument } from '../content/monuments';
 import type { AbyssProgress } from '../content/abyss';
+import { getMaxAscensionLevel } from '../content/ascension';
 import { KRONOS_ID } from '../content/kronos';
 import { ACHIEVEMENTS, checkAchievements, checkNarrativeAchievements, checkSecretDiscoveries, type AchievementFlags } from './achievements';
 import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_ROLL_PRICE, pickGachaPet, UPGRADES, upgradeCost, type PetDraw, type PetDrawCount, type UpgradeKind } from './lobbyEconomy';
@@ -46,7 +47,7 @@ export interface SaveData {
   pets: Record<string, boolean>;
   /** Currently equipped pet id, or null. Persists between runs. */
   equippedPet: string | null;
-  /** Highest ascension level beaten (0 = not beaten yet). Unlocks higher levels. */
+  /** Highest ascension level unlocked. Normal (0) is always unlocked. */
   highestAscension: number;
   /** Currently selected ascension level for the next run. */
   activeAscension: number;
@@ -215,6 +216,13 @@ function normalizeSave(input: unknown): SaveData {
   }));
   const relics = Object.fromEntries(Object.entries(boolRecord(parsed.relics)).filter(([id]) => getRelic(id)));
   const progress = sanitizeRunProgress(parsed.progress);
+  const highest = parsed.highestAscension;
+  const highestAscension = typeof highest === 'number' && Number.isInteger(highest) &&
+    highest >= 0 && highest <= getMaxAscensionLevel() ? highest : 0;
+  const active = parsed.activeAscension;
+  const activeAscension = typeof active === 'number' && Number.isInteger(active)
+    ? Math.max(0, Math.min(active, highestAscension))
+    : 0;
   return {
     faction: parsed.faction === 'bando_moros' || parsed.faction === 'bando_gitanos' ? parsed.faction : null,
     gold: int(parsed.gold, 0, 0, Number.MAX_SAFE_INTEGER),
@@ -242,8 +250,8 @@ function normalizeSave(input: unknown): SaveData {
     bindings: mergeBindingsSafe(parsed.bindings),
     pets: boolRecord(parsed.pets),
     equippedPet: typeof parsed.equippedPet === 'string' ? parsed.equippedPet : null,
-    highestAscension: int(parsed.highestAscension, 0, 0, 99),
-    activeAscension: int(parsed.activeAscension, 0, 0, 99),
+    highestAscension,
+    activeAscension,
     tutorialSeen: parsed.tutorialSeen === true,
     assistMode: parsed.assistMode === true,
     menuMusicId: typeof parsed.menuMusicId === 'string' ? parsed.menuMusicId : 'menu1',
@@ -390,6 +398,14 @@ export function buyUpgrade(data: SaveData, kind: UpgradeKind): SaveData | null {
   return next;
 }
 
+export function setActiveAscension(data: SaveData, level: number): SaveData {
+  if (!Number.isInteger(level) || level < 0 || level > data.highestAscension ||
+      level > getMaxAscensionLevel() || level === data.activeAscension) return data;
+  const next = { ...data, activeAscension: level };
+  writeSave(next);
+  return next;
+}
+
 export function recordRunResult(data: SaveData, entry: HighScore, snapshot: RunSnapshot): SaveData {
   const abyssRun = entry.characterId === KRONOS_ID;
   if (abyssRun && data.abyss !== 'revealed') return data;
@@ -402,10 +418,13 @@ export function recordRunResult(data: SaveData, entry: HighScore, snapshot: RunS
   if (index >= 0) highScores[index] = entry;
   else highScores.push(entry);
   highScores.sort((a, b) => b.score - a.score);
+  const highestAscension = !abyssRun && snapshot.won && data.activeAscension === data.highestAscension
+    ? Math.min(getMaxAscensionLevel(), data.highestAscension + 1)
+    : data.highestAscension;
   const next = {
     ...data, progress, [abyssRun ? 'abyssScores' : 'highScores']: highScores.slice(0, 10),
     gold: Math.min(Number.MAX_SAFE_INTEGER, data.gold + goldDelta),
-    highestAscension: !abyssRun && snapshot.won ? Math.max(data.highestAscension, Math.min(data.activeAscension + 1, 9)) : data.highestAscension,
+    highestAscension,
   };
   writeSave(next);
   return next;

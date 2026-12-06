@@ -48,6 +48,7 @@ import {
   recordKills,
   buyUpgrade,
   recordRunResult,
+  setActiveAscension,
   setVolume,
   setSfxVolume,
   setBinding,
@@ -1111,18 +1112,15 @@ export default function App() {
                 <label className="difficulty-field">
                   Nivel de ascensión
                   <select className="menu-btn" value={difficulty.level} onChange={(event) => {
-                    const activeAscension = Number(event.target.value);
-                    setSave(prev => {
-                      const next = { ...prev, activeAscension };
-                      writeSave(next);
-                      return next;
-                    });
+                    const level = Number(event.target.value);
+                    setSave(previous => setActiveAscension(previous, level));
                   }}>
-                    {ASCENSION_LEVELS.map(level => (
-                      <option key={level.level} value={level.level} disabled={level.level > save.highestAscension + 1}>
-                        {level.level} · {level.name}{level.level > save.highestAscension + 1 ? ' (bloqueado)' : ''}
-                      </option>
-                    ))}
+                    {ASCENSION_LEVELS.map(level => {
+                      const locked = level.level > save.highestAscension;
+                      return <option key={level.level} value={level.level} disabled={locked}>
+                        {level.level} · {level.name}{locked ? ' (bloqueado)' : ''}
+                      </option>;
+                    })}
                   </select>
                 </label>
                 <p className="difficulty-description">{difficulty.description}</p>
