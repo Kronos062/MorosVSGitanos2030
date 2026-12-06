@@ -6,7 +6,7 @@ import { getPet } from '../content/pets';
 import { getMonument } from '../content/monuments';
 import type { AbyssProgress } from '../content/abyss';
 import { KRONOS_ID } from '../content/kronos';
-import { ACHIEVEMENTS, checkAchievements, checkNarrativeAchievements, type AchievementFlags } from './achievements';
+import { ACHIEVEMENTS, checkAchievements, checkNarrativeAchievements, checkSecretDiscoveries, type AchievementFlags } from './achievements';
 import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_ROLL_PRICE, pickGachaPet, UPGRADES, upgradeCost, type PetDraw, type PetDrawCount, type UpgradeKind } from './lobbyEconomy';
 import { LEGACY_KINDS, newRunProgress, registerRunSnapshot, type LegacyPlaytime, type RunProgress, type RunSnapshot } from './runProgress';
 
@@ -213,12 +213,14 @@ function normalizeSave(input: unknown): SaveData {
     const lastSeen = typeof record.lastSeen === 'string' && Number.isFinite(Date.parse(record.lastSeen)) ? record.lastSeen : record.firstSeen;
     return [[id, { count, firstSeen: record.firstSeen, lastSeen }]];
   }));
+  const relics = Object.fromEntries(Object.entries(boolRecord(parsed.relics)).filter(([id]) => getRelic(id)));
+  const progress = sanitizeRunProgress(parsed.progress);
   return {
     faction: parsed.faction === 'bando_moros' || parsed.faction === 'bando_gitanos' ? parsed.faction : null,
     gold: int(parsed.gold, 0, 0, Number.MAX_SAFE_INTEGER),
     armory: { pulse_pistol: true, ...boolRecord(parsed.armory) },
     bestiary: numberRecord(parsed.bestiary),
-    relics: Object.fromEntries(Object.entries(boolRecord(parsed.relics)).filter(([id]) => getRelic(id))),
+    relics,
     worldEvents,
     monuments: Object.fromEntries(Object.entries(boolRecord(parsed.monuments)).filter(([id]) => getMonument(id))),
     abyss: parsed.abyss === 'open' || parsed.abyss === 'revealed' ? parsed.abyss : 'unseen',
@@ -234,7 +236,7 @@ function normalizeSave(input: unknown): SaveData {
     abyssScores: parsed.abyss === 'revealed'
       ? sanitizeHighScores(parsed.abyssScores).filter(score => score.characterId === KRONOS_ID)
       : [],
-    progress: sanitizeRunProgress(parsed.progress),
+    progress: { ...progress, achievements: checkSecretDiscoveries(progress.achievements, relics) },
     volume,
     sfxVolume: num(parsed.sfxVolume, volume, 0, 1),
     bindings: mergeBindingsSafe(parsed.bindings),
@@ -296,7 +298,9 @@ export function discoverWeapon(data: SaveData, weaponId: string): SaveData {
 
 export function discoverRelic(data: SaveData, relicId: string): SaveData {
   if (!getRelic(relicId) || data.relics[relicId]) return data;
-  const next = { ...data, relics: { ...data.relics, [relicId]: true } };
+  const relics = { ...data.relics, [relicId]: true };
+  const progress = { ...data.progress, achievements: checkSecretDiscoveries(data.progress.achievements, relics) };
+  const next = { ...data, relics, progress };
   writeSave(next);
   return next;
 }

@@ -1,9 +1,11 @@
 import { LEGACY_RELICS } from '../content/items';
+import { SECRET_DISCOVERIES } from '../content/secretDiscoveries';
 import { NARRATIVE_ACHIEVEMENTS, type NarrativeAchievementId } from '../content/narrativeAchievements';
 import { getWeaponLegacyKind, WEAPON_LEGACIES, type WeaponLegacyKind } from '../content/weaponLegacies';
 
 export type AchievementId =
   | 'first_victory' | 'endless_cycle' | 'single_legacy' | 'complete_build' | 'all_legacies' | 'quiet_sun'
+  | 'secret_first_find' | 'secret_collection'
   | NarrativeAchievementId | 'abyss_open' | 'abyss_revealed' | 'abyss_first_win' | 'abyss_homecoming'
   | `legacy_${WeaponLegacyKind}`;
 
@@ -39,6 +41,8 @@ export const ACHIEVEMENTS: readonly AchievementDef[] = [
   { id: 'single_legacy', name: 'Fiel a un legado', description: 'Gana una partida atacando únicamente con armas de un mismo legado.' },
   { id: 'complete_build', name: 'Build completa', description: 'Derrota al jefe del último mapa con un arma de un legado en mano, cinco armas distintas de ese legado registradas y su reliquia activa.' },
   { id: 'quiet_sun', name: 'El sol también se apaga', description: 'Derrota al Sol Hueco tras la última puerta del Faro.', hidden: true },
+  { id: 'secret_first_find', name: 'Tras la pared', description: 'Registra tu primera reliquia de las salas secretas de la ruta normal.' },
+  { id: 'secret_collection', name: 'Cartógrafo de lo oculto', description: 'Registra las seis reliquias de las salas secretas de la ruta normal.', hidden: true },
   ...NARRATIVE_ACHIEVEMENTS,
   { id: 'abyss_open', name: 'Más allá de lo imposible', description: 'Supera Ocaso Final, la décima dificultad.' },
   { id: 'abyss_revealed', name: 'El Dios sin Corona', description: 'Descubre quién ha estado escribiendo tu historia.', hidden: true },
@@ -54,6 +58,16 @@ export function checkNarrativeAchievements(existing: AchievementFlags, monuments
     if (earned) next[achievement.id] = true;
   }
   return next;
+}
+
+export function checkSecretDiscoveries(existing: AchievementFlags, relics: Readonly<Record<string, boolean>>): AchievementFlags {
+  const found = SECRET_DISCOVERIES.filter(({ relic }) => relics[relic.id] === true).length;
+  if (!found) return existing;
+  return {
+    ...existing,
+    secret_first_find: true,
+    ...(found === SECRET_DISCOVERIES.length ? { secret_collection: true as const } : {}),
+  };
 }
 
 /** Records the legacy of the weapons actually fired. False means this run used mixed or unaligned weapons. */

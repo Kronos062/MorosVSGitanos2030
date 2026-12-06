@@ -1,7 +1,8 @@
 import { useState } from 'react';
 import { getBossPhases } from '../content/bosses';
 import { ALTERNATE_BOSSES, BOSSES, SUNKEN_WARDEN, getEnemy } from '../content/enemies';
-import { ARCHIVE_RELIC, CHANGED_RELICS, DIMENSION_RELICS, ECHO_RELIC, FORGE_RELIC, GARDEN_RELIC, getLegacyRelic, HOLLOW_SUN_RELIC, ITEMS, LEGACY_RELICS, MINUTE_RELIC, SUNKEN_RELIC, TRAVELLER_RELICS, VOID_RELIC } from '../content/items';
+import { CHANGED_RELICS, DIMENSION_RELICS, ECHO_RELIC, getLegacyRelic, HOLLOW_SUN_RELIC, ITEMS, LEGACY_RELICS, SUNKEN_RELIC, TRAVELLER_RELICS, VOID_RELIC } from '../content/items';
+import { SECRET_DISCOVERIES } from '../content/secretDiscoveries';
 import { getRelicFamily, RELIC_FAMILIES } from '../content/relicFamilies';
 import { PET_DEFS, PET_RARITY_COLORS, PET_RARITY_NAMES, getPet } from '../content/pets';
 import { ANCESTRAL_RESONANCES } from '../content/ancestralResonances';
@@ -29,27 +30,6 @@ const objectSprite = (id: string) => `${import.meta.env.BASE_URL}assets/sprites/
 const relicSprites = new Set([...LEGACY_RELICS, ...TRAVELLER_RELICS, ECHO_RELIC, SUNKEN_RELIC].map(relic => relic.id));
 const eventPercent = new Intl.NumberFormat('es-ES', { style: 'percent', maximumFractionDigits: 2 });
 const eventDate = new Intl.DateTimeFormat('es-ES', { dateStyle: 'medium' });
-const DISCOVERIES = [
-  { relic: ARCHIVE_RELIC, name: 'Archivo del Último Inventario',
-    detail: 'Al abrir ocho cofres durante una partida, una pared falsa puede ceder en una sala despejada.',
-    reward: 'Llave del Archivo y 45 monedas.' },
-  { relic: MINUTE_RELIC, name: 'Andén del Minuto Perdido',
-    detail: 'A partir del mapa 4, derrota al jefe en un máximo de 30 segundos y despeja su sala.',
-    reward: 'Aguja del Minuto Perdido.' },
-  { relic: GARDEN_RELIC, name: 'Invernadero Sellado',
-    detail: 'Cruza dos mapas consecutivos sin perder vida por daño. Busca una celosía en la entrada del mapa siguiente.',
-    reward: 'Semilla de Vidrio.' },
-  { relic: FORGE_RELIC, name: 'Fragua de los Seis',
-    detail: 'Reúne cinco armas distintas del mismo legado en una partida y supera las dos oleadas de la fragua.',
-    reward: 'Broche del Temple y la reliquia de ese legado si aún te falta.' },
-  { relic: ECHO_RELIC, name: 'Cámara de los Tres Ecos',
-    detail: 'Recoge tres reliquias distintas de una misma familia en una partida y derrota a los guardianes de la cámara.',
-    reward: 'Sigilo del Eco.' },
-  { relic: SUNKEN_RELIC, name: 'Cripta de Bajamar',
-    detail: 'Busca el umbral inundado en una sala despejada entre los mapas 5 y 9. Dentro te espera el Campanero Hundido.',
-    reward: 'Brújula de Bajamar.' },
-];
-
 export function BusMuseum({ save, onArmory, onClose }: {
   save: Pick<SaveData, 'armory' | 'bestiary' | 'relics' | 'pets' | 'worldEvents' | 'abyss'>;
   onArmory: () => void;
@@ -58,9 +38,9 @@ export function BusMuseum({ save, onArmory, onClose }: {
   const [section, setSection] = useState<(typeof SECTIONS)[number][0]>('relics');
   const armoryWeapons = save.abyss === 'revealed' ? [...WEAPON_BASES, ABYSS_WEAPON] : WEAPON_BASES;
   const weaponsFound = armoryWeapons.filter(weapon => save.armory[weapon.id]).length;
-  const secretRelics = [VOID_RELIC, ...DIMENSION_RELICS, ...CHANGED_RELICS, HOLLOW_SUN_RELIC, ...DISCOVERIES.map(entry => entry.relic)]
+  const secretRelics = [VOID_RELIC, ...DIMENSION_RELICS, ...CHANGED_RELICS, HOLLOW_SUN_RELIC, ...SECRET_DISCOVERIES.map(entry => entry.relic)]
     .filter(relic => save.relics[relic.id]);
-  const discoveries = DISCOVERIES.filter(entry => save.relics[entry.relic.id]);
+  const discoveries = SECRET_DISCOVERIES.filter(entry => save.relics[entry.relic.id]);
   const bosses = [...BOSSES, ...[...ALTERNATE_BOSSES, SUNKEN_WARDEN].filter(boss => save.bestiary[boss.id])];
 
   return (
@@ -215,9 +195,9 @@ export function BusMuseum({ save, onArmory, onClose }: {
                 </article>;
               }))}
             </div>
-            {discoveries.length > 0 && (
-              <>
-                <h3>Secretos descubiertos</h3>
+            <section className="museum-group" aria-labelledby="museum-secret-title">
+                <h3 id="museum-secret-title">Salas secretas <span>{discoveries.length}/{SECRET_DISCOVERIES.length}</span></h3>
+                {discoveries.length === 0 && <p>Recoge la reliquia de una sala secreta para registrarla.</p>}
                 <div className="museum-grid">
                   {discoveries.map(({ relic, name, detail, reward }) => <article className="museum-entry" key={relic.id}>
                     <span className="museum-exhibit" aria-hidden="true">
@@ -229,8 +209,7 @@ export function BusMuseum({ save, onArmory, onClose }: {
                     </div>
                   </article>)}
                 </div>
-              </>
-            )}
+            </section>
           </section>
         )}
         <footer className="museum-footer">
