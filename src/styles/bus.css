@@ -252,6 +252,17 @@
   .bus-header button, .bus-controls button { padding-inline: 8px; font-size: .8rem; }
 }
 
+@media (hover: none) and (pointer: coarse) {
+  .bus-lobby {
+    gap: 4px;
+    padding: max(4px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right))
+      max(4px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left));
+  }
+  .bus-interior { border: 0; border-radius: 0; background: transparent; }
+  .bus-controls .bus-interact { min-height: 44px; }
+  .bus-dialog { border-width: 1px 0 0; border-radius: 0; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .bus-lobby .pixel-idle[data-animated="true"] { animation: none; }
 }
