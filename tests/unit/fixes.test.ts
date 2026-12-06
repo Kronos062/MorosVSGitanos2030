@@ -12,6 +12,7 @@ import { runRandom } from '../../src/game/random';
 import { MONUMENTS } from '../../src/content/monuments';
 import { hasCompleteChronicle, HISPANIA_CHAPTERS } from '../../src/content/hispaniaHistory';
 import { distanceToMonument, monumentFootprint, movePastMonument, placeMemoryMonuments } from '../../src/game/memoryRooms';
+import { getRoomDoors, mergeRoomDoor } from '../../src/game/sprites/roomDoors';
 import { APPROVED_NPC_ART } from '../../src/game/sprites/approvedNpcArt';
 import { NARRATIVE_ACHIEVEMENTS } from '../../src/content/narrativeAchievements';
 import { ABYSS_DIALOGUE, ABYSS_REVEAL_LINE, ABYSS_WEAPON_REMARKS, getAbyssAudience } from '../../src/content/abyss';
@@ -49,6 +50,20 @@ import { advanceRangedAim, beginRangedAim, bossVolleyAngles, isRangedAimLocked, 
 import { SECRET_PET_ART } from '../../src/game/sprites/secretPets';
 import { blackjackPayout, blackjackResult, finishDealer, handScore, roulettePayout, shuffledDeck } from '../../src/game/casino';
 import { PET_BATCH_SIZE, PET_DUPLICATE_REFUND, PET_GACHA_POOL, PET_GACHA_TOTAL, PET_ROLL_PRICE, UPGRADES, upgradeCost } from '../../src/game/lobbyEconomy';
+
+{
+  const room = { x: 100, y: 200, w: 400, h: 300 };
+  const straight = { x: 500, y: 320, w: 160, h: 60 };
+  const elbow = { x: 100, y: 320, w: 560, h: 60 };
+  const open = getRoomDoors(straight, room, true);
+  assert.deepEqual(open, [{ vertical: false, center: 350, edge: 500, width: 60, open: true }]);
+  assert.deepEqual(getRoomDoors(elbow, room, true), open);
+  const [closed] = getRoomDoors({ ...elbow, y: 310, h: 80 }, room, false);
+  assert.equal(mergeRoomDoor(closed, open[0]), open[0]);
+  assert.equal(mergeRoomDoor(open[0], closed), open[0]);
+  assert.deepEqual(getRoomDoors({ x: 270, y: 70, w: 60, h: 430 }, room, true),
+    [{ vertical: true, center: 300, edge: 200, width: 60, open: true }]);
+}
 
 {
   const context = {

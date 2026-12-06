@@ -5,7 +5,7 @@ import { KRONOS_MONUMENT_NOTES } from '../content/kronosMonumentNotes';
 import { drawPetSprite } from './sprites/petSprites';
 import { drawEventNpc, drawEventNpcFigure, EVENT_NPC_DEPARTURE_DURATION, getEventNpc } from './sprites/eventNpcs';
 import { spriteAtlas } from './sprites/spriteAtlas';
-import { drawHostileShot, drawRoomDoors } from './sprites/roomDoors';
+import { drawHostileShot, drawRoomDoor, getRoomDoors, mergeRoomDoor, type RoomDoor } from './sprites/roomDoors';
 import { drawEnemyAim, drawSpreadAim } from './sprites/enemyAim';
 import { drawGroundSlamImpact, drawGroundSlamWarning } from './sprites/groundSlam';
 import { drawTentacleStrike } from './sprites/tentacleStrike';
@@ -5734,13 +5734,19 @@ export class GameEngine {
   }
 
   private drawDoors(ctx: CanvasRenderingContext2D) {
+    const doors = new Map<string, RoomDoor>();
     for (const corridor of this.corridors) {
       const from = this.rooms.find(room => room.id === corridor.from)!;
       const to = this.rooms.find(room => room.id === corridor.to)!;
       const open = this.isConnectionOpen(from, to);
-      drawRoomDoors(ctx, corridor.bounds, from.bounds, open);
-      drawRoomDoors(ctx, corridor.bounds, to.bounds, open);
+      for (const room of [from, to]) {
+        for (const door of getRoomDoors(corridor.bounds, room.bounds, open)) {
+          const key = `${room.id}:${door.vertical}:${door.edge}:${door.center}`;
+          doors.set(key, mergeRoomDoor(doors.get(key), door));
+        }
+      }
     }
+    for (const door of doors.values()) drawRoomDoor(ctx, door);
   }
 
   private drawGardenPuzzle(ctx: CanvasRenderingContext2D, bounds: RoomBounds) {
