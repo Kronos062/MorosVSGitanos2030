@@ -1,7 +1,7 @@
 """E2E del sistema de sprites (Playwright para Python + numpy + Pillow).
 
 Ejecutar desde la raíz del proyecto:  python3 tests/e2e/sprites_e2e.py
-Arranca `vite preview` si no hay servidor en :4173 (haz `npm run build` antes).
+Arranca Vite en desarrollo si no hay servidor en :4173.
 
 Modos:
   A  producción: manifiesto real (objetos del mundo) -> cofres/portal con sprite; el resto, primitivas originales
@@ -30,7 +30,7 @@ def ensure_server():
         urllib.request.urlopen('http://localhost:4173/', timeout=1); return None
     except Exception:
         pass
-    proc = subprocess.Popen(['npx', 'vite', 'preview', '--port', '4173', '--strictPort'], cwd=ROOT,
+    proc = subprocess.Popen(['npx', 'vite', '--port', '4173', '--strictPort'], cwd=ROOT,
                             stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     for _ in range(40):
         time.sleep(0.5)
@@ -38,7 +38,7 @@ def ensure_server():
             urllib.request.urlopen('http://localhost:4173/', timeout=1); return proc
         except Exception:
             pass
-    raise RuntimeError('no arranca vite preview')
+    raise RuntimeError('no arranca el servidor de desarrollo de Vite')
 
 # ───────────── utilidades de píxel ─────────────
 ANIM_COL = {'idle': (70, 130, 200), 'walk': (60, 170, 90), 'roll': (220, 160, 40), 'hurt': (220, 70, 70), 'death': (120, 120, 120)}

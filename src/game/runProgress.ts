@@ -11,10 +11,14 @@ export function formatPlaytime(milliseconds: number) {
   return hours ? `${hours.toLocaleString('es-ES')} h ${minutes} min` : `${minutes} min ${seconds % 60} s`;
 }
 
+export type RunOrigin = 'public' | 'manual-seed' | 'debug';
+
 export type LegacyPlaytime = Partial<Record<WeaponLegacyKind, number>>;
 
 /** Cumulative values since departure, including any previous Endless cycles. */
 export interface RunSnapshot {
+  /** Absent in snapshots stored before runs recorded their origin. */
+  origin?: RunOrigin;
   playedMs: number;
   kills: number;
   bosses: number;

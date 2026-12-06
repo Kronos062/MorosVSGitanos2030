@@ -34,5 +34,5 @@ python3 tests/e2e/prod_smoke.py https://tu-dominio/    # smoke test contra el si
 
 ## Notas
 - El juego guarda el progreso en el navegador del jugador (localStorage). No hay backend.
-- Con `?spritedebug` en la URL se exponen `window.__engine` y `window.__sprites` (herramientas de prueba). No afectan al juego sin ese parámetro.
+- En el servidor de desarrollo, `?spritedebug` habilita las herramientas de prueba y desactiva el guardado de progreso de la partida. Las semillas manuales también son de desarrollo y desactivan ese guardado. La semilla automática se puede consultar desde Pausa.
 - Los sprites se declaran en `assets/sprites/manifest.json`. El build copia el manifiesto y sus recursos desde `public/assets`.

@@ -407,6 +407,7 @@ export function setActiveAscension(data: SaveData, level: number): SaveData {
 }
 
 export function recordRunResult(data: SaveData, entry: HighScore, snapshot: RunSnapshot): SaveData {
+  if (snapshot.origin && snapshot.origin !== 'public') return data;
   const abyssRun = entry.characterId === KRONOS_ID;
   if (abyssRun && data.abyss !== 'revealed') return data;
   const { next: runProgress, goldDelta } = registerRunSnapshot(data.progress, entry.date, entry.characterId, snapshot);
