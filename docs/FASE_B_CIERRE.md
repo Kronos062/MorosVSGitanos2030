@@ -46,12 +46,12 @@ La interacción se solicita directamente al motor y este comprueba el alcance en
 La regresión con eventos táctiles de confianza de Edge cubre 568 × 320, 740 × 360 y 844 × 390. Verifica movimiento con disparo, dash, definitiva, apertura de cofre y cambio de arma. Comprueba también movimiento más disparo más dash o definitiva, la liberación de los contactos y el dash cuando la prueba suprime la entrega de `pointerdown` pero conserva `touchstart`. La carga de definitiva, la posición del cofre y el arma de reserva se preparan en la escena de prueba. [Regresión multitáctil](../tests/e2e/mobile_controls_e2e.py).
 
 
-La confirmación de la incidencia P1 requiere volver a probar la versión pública en el Android de Kronos. [Protocolo de Android físico](FASE_B_PRUEBA_ANDROID.md).
+Tras esa prueba, se dejó la P1 pendiente de volver a comprobar la versión pública en el Android de Kronos. [Protocolo de Android físico](FASE_B_PRUEBA_ANDROID.md).
 
 
 ## Tercera prueba en Android físico · resultado parcial de la PR #116
 
-Kronos comunicó seis comprobaciones correctas. Funcionaron movimiento con disparo, movimiento con dash, movimiento con disparo y dash con tres dedos, vida y escudo arriba a la izquierda, Build en Pausa y el autobús simplificado. Fallaron cuatro combinaciones. No respondieron la definitiva, la interacción ni el cambio de arma con el joystick mantenido, ni la definitiva con movimiento y disparo simultáneos. El dash queda validado para esas combinaciones en el teléfono del jugador. La incidencia P1 sigue abierta.
+Kronos comunicó seis comprobaciones correctas. Funcionaron movimiento con disparo, movimiento con dash, movimiento con disparo y dash con tres dedos, vida y escudo arriba a la izquierda, Build en Pausa y el autobús simplificado. Fallaron cuatro combinaciones. No respondieron la definitiva, la interacción ni el cambio de arma con el joystick mantenido, ni la definitiva con movimiento y disparo simultáneos. El dash queda validado para esas combinaciones en el teléfono del jugador. La incidencia P1 quedó abierta tras esa prueba.
 
 El dash de la PR #116 ya compartía componente y cola con las otras tres acciones. El disparo tiene su propio contacto sostenido por `pointerId`. Las diferencias de motor son específicas de cada acción. La definitiva comprueba energía, enfriamiento, pasillo y si hay un dash en curso. La interacción comprueba distancia y prioridad de los objetivos en el paso de simulación. El cambio comprueba que existe un arma de reserva e intercambia ambas posiciones. La corrección conserva esas reglas.
 
@@ -63,15 +63,36 @@ En Edge pasaron las combinaciones a 568 × 320, 740 × 360 y 844 × 390. Las pru
 El diagnóstico optativo registra el destinatario del contacto, la entrada a la cola y la decisión o el efecto observado en el motor. Se consulta en **Pausa → Resumen → Diagnóstico táctil**. Los datos se mantienen en la pestaña y solo salen si el jugador copia y comparte el informe. [Abrir la versión pública con diagnóstico](https://kronos062.github.io/MorosVSGitanos2030/?touchdiag=1).
 
 
-## Pendiente
+## Validación manual de la PR #117 y cierre de la P1
 
-- Repetir la [prueba en Android físico](FASE_B_PRUEBA_ANDROID.md) con la corrección publicada y recibir los resultados. Quedan por confirmar la definitiva con dos y tres dedos, la interacción, el cambio de arma y el rendimiento bajo carga real. La nueva prueba mantiene el dash y el disparo como controles de referencia. La guía incluye una muestra en reposo y dos de combate, con FPS estimados y tiempos entre frames cuando esté disponible la medición.
-- Completar una partida automatizada de los mapas 1 a 10 con controles normales. Sigue en el backlog y por ahora permite avanzar el resto de la consolidación. La cobertura dirigida de la IA prueba dos perfiles y una geometría de puerta, y la validación del recorrido completo procede de la partida manual.
+Kronos realizó esta comprobación en su dispositivo Android físico con la versión pública de la [PR #117](https://github.com/Kronos062/MorosVSGitanos2030/pull/117). Comunicó **4 de 4 pruebas correctas**, sin nuevos fallos durante la comprobación y sin utilizar el diagnóstico táctil.
 
-## Riesgos para la 1.0 y decisión
+| Combinación probada | Resultado |
+| --- | --- |
+| Joystick y definitiva cargada | Correcto |
+| Joystick e interacción con un cofre u objeto cercano | Correcto |
+| Joystick y cambio de arma con dos armas equipadas | Correcto |
+| Joystick, disparo y definitiva con tres dedos | Correcto |
 
-- **Android con carga y multitáctil.** Un solo ensayo emulado en la entrada no cubre escenas con muchos efectos, diferencias entre teléfonos ni cancelaciones de toques. Una congelación reproducible, pérdida sostenida del control o botones inaccesibles durante el combate requiere resolver la incidencia antes de cerrar esta comprobación.
+Kronos autorizó el **cierre oficial de la incidencia P1 de los controles multitáctiles**. Los resultados complementan las seis comprobaciones físicas que ya habían pasado con la PR #116, incluido el dash con dos y tres dedos. La sesión de la PR #117 aporta evidencia funcional manual. Las pruebas automatizadas de Edge quedan registradas por separado.
+
+## Rendimiento pendiente en Android físico
+
+La referencia disponible es de 60 FPS y p95 de 16,8 ms en Edge de escritorio con emulación móvil, durante tres segundos por resolución y en la sala de entrada. El 4/4 de Android físico no incluyó mediciones de rendimiento ni describe una sesión prolongada bajo carga.
+
+Para cerrar esta comprobación quedan pendientes tres muestras según el protocolo de Android físico. Una de 20 segundos en la entrada y dos de unos 20 segundos en combates concurridos, una después de varios minutos de juego. Conviene registrar el método de medición, FPS, p95 y máximo del intervalo entre fotogramas, número de intervalos superiores a 50 y 250 ms, y si hubo tirones, congelaciones o pérdida de respuesta táctil. Sin contador se puede registrar la observación cualitativa y dejar los FPS como «sin medición». [Protocolo de Android físico](FASE_B_PRUEBA_ANDROID.md).
+
+## Backlog
+
+- Automatizar una partida de los mapas 1 a 10 con controles normales. La partida completa ya está validada manualmente. Esta tarea no bloquea el avance del proyecto.
+
+## Riesgos pendientes para la 1.0
+
+- **Android con carga y multitáctil.** Falta caracterizar los tirones, las congelaciones y la respuesta a los controles cuando coinciden muchos enemigos, proyectiles y efectos durante varias oleadas.
 - **Tiradores en las esquinas.** La recolocación casi nula es reproducible en una posición concreta. Los enemigos mantienen su capacidad de disparar y retroceden cuando el objetivo se sitúa entre ellos y la esquina. En ese escenario no se observó un bloqueo de partida. Queda por saber con qué frecuencia ocurre jugando con normalidad.
 
-La Fase B sigue abierta hasta incorporar el resultado de la nueva prueba en Android físico. La Fase C puede avanzar en paralelo. Su primera tarea propuesta es retirar del backlog activo la propuesta de cooperativo y conservar su referencia histórica en el apartado 10.12 del GDD. La revisión del GDD la sitúa como una expansión futura. [Revisión del GDD](REVISION_GDD.md).
+## Balance de la Fase B y estado de la Fase C
 
+La Fase B ha validado el recorrido principal con una partida manual completa, la regresión de anomalías anidadas y los controles multitáctiles en Android físico. La **P1 está cerrada**. El cierre definitivo de la Fase B queda pendiente de la evidencia de rendimiento en Android físico durante combates concurridos.
+
+**La Fase C puede comenzar en paralelo.** La revisión del repositorio y de sus PR no encontró un cierre de esa fase. La primera tarea del roadmap sigue siendo retirar la propuesta de cooperativo del backlog activo y conservar su referencia histórica en el apartado 10.12 del GDD, donde figura como expansión futura. [Revisión del GDD](REVISION_GDD.md).
