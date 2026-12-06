@@ -43,6 +43,11 @@
 .museum-entry details { margin-top: 4px; }
 .museum-entry .museum-state { color: #c5b191; }
 .museum-entry .museum-state[data-found="true"] { color: #a7d6ad; }
+.museum-resonances dl { display: grid; gap: 5px; margin: 8px 0 0; font-size: .85rem; }
+.museum-resonances dl div { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 6px; }
+.museum-resonances dt { color: #e4bc83; }
+.museum-resonances dd { min-width: 0; margin: 0; overflow-wrap: anywhere; }
+.museum-resonances dd small { display: block; }
 .museum-pet-unknown { color: #ff9a37; font-size: 1.5rem; }
 .museum-event-mark {
   display: block;
