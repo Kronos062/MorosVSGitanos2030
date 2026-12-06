@@ -4,6 +4,13 @@ import { checkAchievements, type AchievementFlags, type RunAchievementMilestones
 export const LEGACY_KINDS = Object.keys(WEAPON_LEGACIES) as WeaponLegacyKind[];
 export const LEGACY_LEVEL_MS = 5 * 60 * 1000;
 
+export function formatPlaytime(milliseconds: number) {
+  const seconds = Math.floor(milliseconds / 1000);
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor(seconds / 60) % 60;
+  return hours ? `${hours.toLocaleString('es-ES')} h ${minutes} min` : `${minutes} min ${seconds % 60} s`;
+}
+
 export type LegacyPlaytime = Partial<Record<WeaponLegacyKind, number>>;
 
 /** Cumulative values since departure, including any previous Endless cycles. */

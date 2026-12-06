@@ -4,20 +4,13 @@ import { WEAPON_LEGACIES } from '../content/weaponLegacies';
 import { audio } from '../game/audio';
 import { ACHIEVEMENTS } from '../game/achievements';
 import type { SaveData } from '../game/persistence';
-import { LEGACY_KINDS, LEGACY_LEVEL_MS } from '../game/runProgress';
+import { formatPlaytime, LEGACY_KINDS, LEGACY_LEVEL_MS } from '../game/runProgress';
 import { CharacterPortrait } from './CharacterPortrait';
 import { LegacyMark } from './DragonLegacy';
 import '../styles/records.css';
 
 const TABS = [['scores', 'Clasificación'], ['history', 'Historial'], ['mastery', 'Dominio'], ['achievements', 'Logros']] as const;
 const number = new Intl.NumberFormat('es-ES');
-
-function playtime(milliseconds: number) {
-  const seconds = Math.floor(milliseconds / 1000);
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor(seconds / 60) % 60;
-  return hours ? `${number.format(hours)} h ${minutes} min` : `${minutes} min ${seconds % 60} s`;
-}
 
 export function BusRecords({ save, onClose }: { save: Pick<SaveData, 'highScores' | 'abyssScores' | 'abyss' | 'progress'>; onClose: () => void }) {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>('scores');
@@ -32,7 +25,7 @@ export function BusRecords({ save, onClose }: { save: Pick<SaveData, 'highScores
   const history = [
     ['Partidas registradas', number.format(progress.runs)],
     ['Victorias', number.format(progress.wins)],
-    ['Tiempo de juego', playtime(progress.playedMs)],
+    ['Tiempo de juego', formatPlaytime(progress.playedMs)],
     ['Bajas', number.format(progress.kills)],
     ['Jefes derrotados', number.format(progress.bosses)],
     ['Monedas ganadas', number.format(progress.gold)],
@@ -99,7 +92,7 @@ export function BusRecords({ save, onClose }: { save: Pick<SaveData, 'highScores
                   <strong>Nivel {number.format(level)}</strong>
                   <progress value={time % LEGACY_LEVEL_MS} max={LEGACY_LEVEL_MS} style={{ color: legacy.color }}
                     aria-label={`Progreso de ${legacy.name} hasta el nivel ${level + 1}`} />
-                  <small>{playtime(time)} de uso</small>
+                  <small>{formatPlaytime(time)} de uso</small>
                 </li>;
               })}
             </ul>
