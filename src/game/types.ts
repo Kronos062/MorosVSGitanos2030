@@ -481,6 +481,7 @@ export interface BuildStats {
   colossusGuardCooldown: number | null;
   berserkerRage: boolean;
   legacyRelics: string[];
+  collectedRelicIds: string[];
   ancestralResonanceId: string | null;
   ancestralFuryRemaining: number;
   ancestralArcaneEchoes: number;
