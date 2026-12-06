@@ -7,6 +7,12 @@
 - La automatización leyó el HUD, el minimapa visible y los píxeles del Canvas. Envió pulsaciones y clics ordinarios. Se asignó Espacio a Atacar desde Ajustes para usar la puntería automática del teclado. El juego generó sus semillas. Las pruebas no escribieron en el guardado ni alteraron estados, estadísticas, enemigos, portales o resultados.
 - Los segundos de las evidencias se cuentan desde el inicio de cada prueba, incluido el acceso al juego. Las capturas y los registros detallados se adjuntan al informe de la sesión.
 
+## Validación manual del jugador
+
+Kronos informó que completó el recorrido en la versión pública con los controles normales. Derrotó a los jefes, comprobó que aparecían los cofres de jefe y de armería, recogió recompensas y pudo continuar hasta el final. No encontró ningún bloqueo que le impidiera terminar y manifestó estar satisfecho con la experiencia de juego. Esta validación manual se registra a partir de su relato.
+
+En esa partida encontró el acceso «[E] EXAMINAR LA PARED» dentro de la Cámara de los Tres Ecos. La entrada conducía al Archivo del Último Inventario y era distinta del portal de retorno de la Cámara. El anidamiento se conserva como comportamiento intencionado. La prueba de regresión reproduce este caso por separado en un escenario preparado.
+
 ## Evidencias de Ceuta
 
 - **Bombeta y Calle 1.** Se pasó de Entrada a Pasillo y de allí a Calle 1. La puerta tenía su tramo central cerrado y el intento de cruzar mantuvo al jugador en la sala activa durante la primera oleada. Entre los segundos 13,9 y 42,0 se jugaron las tres oleadas. Tras despejar la sala se vieron las puertas abiertas y el aviso Pasillo, se abrió el Cofre de Calle y se atravesó el pasillo hasta Calle 3. Capturas `combate-01-puerta.jpg` y `combate-01-despejada.jpg`.
@@ -23,15 +29,29 @@
 | Puertas durante las oleadas y tras despejar | El cierre durante la pelea y la apertura y el paso posteriores se observaron en Ceuta. |
 | Tiradores | Se registraron puntería y proyectiles en movimiento en las salas observadas. Queda verificar cada perfil y su capacidad para recolocarse cerca de esquinas, paredes y puertas en otros mapas. |
 | Jefes | Se observaron las tres fases de Pallico y los avisos y disparos de Cría de Gitano en Compás Inicial. Las tres partidas terminaron en el mapa 1. |
-| Derrota del jefe, recompensa y transición | Pendientes. Los cofres abiertos en las pruebas pertenecían a salas de combate. El cofre del jefe, su contenido, el portal de descenso y la entrada al mapa 2 requieren una victoria legítima. |
-| Recorrido hasta el mapa 10 | Pendiente. El controlador de teclado despejó encuentros normales, pero no completó una pelea de jefe en tres intentos. Hace falta jugar una partida pública completa y registrar jefes, portales y recompensas. |
+| Derrota del jefe, recompensa y transición | Validadas manualmente por el jugador. Los intentos automatizados sin depuración solo abrieron cofres de combate y no derrotaron al jefe. |
+| Recorrido hasta el mapa 10 | Completado manualmente por el jugador. La cobertura automatizada sin depuración sigue limitada a Ceuta. |
 
 En las partidas públicas no hubo excepciones de página ni apareció un bloqueo reproducible que justificara modificar el juego. La PR de esta tarea contiene el informe de validación.
 
+## Regresión de anomalías anidadas
+
+La Cámara y el Archivo tienen orígenes propios. Tras despejar la Cámara, pueden coexistir su salida y la pared del Archivo. Sus zonas de interacción están separadas. Al salir del Archivo se vuelve a la Cámara. Al salir de la Cámara se vuelve a la sala original del mapa.
+
+La Cámara y el Archivo conservan una sola instancia de cada sala en el mapa y registran la visita para toda la partida. El Archivo conserva su condición de ocho cofres y su requisito de una sala despejada. La salida de cada cámara aparece tras su combate. Los retornos reutilizan las salas despejadas. El mapa principal conserva sus conexiones.
+
+La regresión en Edge prepara el encuentro y usa E para cruzar en ambos sentidos, volver a entrar a las dos cámaras y verificar que se conserva el recorrido principal. Comprueba el Sigilo del Eco, la Llave del Archivo y las 45 monedas del Archivo sin una segunda concesión por revisita. Una prueba unitaria verifica que los dos descubrimientos conservan sus identificadores al exportar e importar el perfil y que volver a registrarlos es idempotente. El escenario preparado y la partida pública relatada por el jugador son evidencias distintas.
+
 ## Regresión y comprobación técnica
 
-Pasaron TypeScript, las dos suites unitarias y el build de producción. En Edge también pasaron las 22 comprobaciones de jugabilidad, las 96 de sprites y la prueba de arranque en GitHub Pages. Las suites históricas de regresión usan escenarios controlados por separado y sus resultados no cuentan como avances de las partidas públicas.
+Pasaron TypeScript, las dos suites unitarias y el build de producción. La revisión anterior validó el arranque en GitHub Pages. Con la regresión de anomalías pasan 32 comprobaciones de jugabilidad y 96 de sprites en Edge. Las suites históricas de regresión usan escenarios controlados por separado y sus resultados no cuentan como avances de las partidas públicas.
+
+## Medición inicial en móvil horizontal
+
+En la versión pública se comprobaron el desplazamiento con joystick invisible, el dash y la definitiva con entrada táctil emulada en Edge. Los cuatro botones del arco quedaron dentro del área visible en ambos tamaños. En la sala de entrada, durante tres segundos por tamaño, se midieron 60 FPS y 16,8 ms en el percentil 95 del intervalo entre frames tanto a 844 × 390 como a 568 × 320.
+
+La medición corresponde al navegador de escritorio con pantalla y entrada emuladas. Falta medir un móvil físico durante un combate concurrido y comprobar las interacciones y el cambio de arma durante ese combate.
 
 ## Siguiente comprobación
 
-Jugar manualmente en la versión pública hasta derrotar al primer jefe. Registrar la aparición y apertura del cofre, la recogida de una recompensa y el cruce al mapa 2. Continuar esa misma partida hasta el mapa 10 y anotar qué fases y ataques aparecen en cada jefe.
+Repetir la prueba en un móvil físico durante una sala con varias oleadas para medir rendimiento, alcance de los controles y uso simultáneo de movimiento y disparo. El recorrido completo queda validado manualmente según el informe del jugador. La automatización de extremo a extremo sigue pendiente.
